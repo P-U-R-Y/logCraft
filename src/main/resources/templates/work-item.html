@@ -41,7 +41,7 @@
                                 <option th:each="x : ${ {'상','중','하'} }" th:value="${x}" th:text="${x}" th:selected="${x == w.impact}"></option>
                             </select></div>
                         <div>
-                            <div class="check"><input type="checkbox" name="resumeCandidate" id="rc" th:checked="${w.resumeCandidate}"><label for="rc" style="margin:0">이력서 후보</label></div>
+                            <div class="check"><input type="checkbox" name="resumeCandidate" id="rc" th:checked="${w.resumeCandidate}"><label for="rc" style="margin:0">주요 성과</label></div>
                             <div class="check"><input type="checkbox" name="exportable" id="ex" th:checked="${w.exportable}"><label for="ex" style="margin:0">내보내기 가능 (확정된 작업만 나감)</label></div>
                         </div>
                     </div>

@@ -96,7 +96,7 @@ public class DocumentService {
             if (w.startedAt != null) sb.append("- 기간: ").append(w.startedAt.toLocalDate()).append(" ~ ").append(w.endedAt.toLocalDate()).append('\n');
             sb.append("- 상태: ").append(w.isConfirmed() ? "확정" : "초안")
                     .append(" / 영향: ").append(nz(w.impact, "-"))
-                    .append(" / 이력서 후보: ").append(w.resumeCandidate ? "예" : "아니오")
+                    .append(" / 주요 성과: ").append(w.resumeCandidate ? "예" : "아니오")
                     .append(" / 커밋 ").append(w.commitCount).append("개\n");
             if (w.problem != null) sb.append("- 문제: ").append(w.problem).append('\n');
             if (w.solution != null) sb.append("- 해결: ").append(w.solution).append('\n');

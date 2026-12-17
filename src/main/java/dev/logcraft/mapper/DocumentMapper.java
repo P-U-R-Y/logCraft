@@ -18,6 +18,9 @@ public interface DocumentMapper {
     @Insert("MERGE INTO document_source (document_id, work_item_id) KEY (document_id, work_item_id) VALUES (#{documentId}, #{workItemId})")
     void insertSource(@Param("documentId") long documentId, @Param("workItemId") long workItemId);
 
+    @Select("SELECT count(*) FROM document")
+    long count();
+
     @Select("SELECT * FROM document ORDER BY created_at DESC")
     List<Document> findAll();
 

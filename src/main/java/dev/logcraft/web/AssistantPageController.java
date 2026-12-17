@@ -30,8 +30,9 @@ public class AssistantPageController {
     private final Markdown md;
     private final UsageService usage;
     private final dev.logcraft.config.RuntimeConfig cfg;
+    private final DocumentMapper docs;
 
-    public AssistantPageController(dev.logcraft.config.RuntimeConfig cfg, RepoMapper repos, CommitMapper commits, WorkItemMapper items, NoteMapper notes, SettingsMapper settings, AssistantService assistant, LlmRouter llm, Markdown md, UsageService usage) {
+    public AssistantPageController(DocumentMapper docs, dev.logcraft.config.RuntimeConfig cfg, RepoMapper repos, CommitMapper commits, WorkItemMapper items, NoteMapper notes, SettingsMapper settings, AssistantService assistant, LlmRouter llm, Markdown md, UsageService usage) {
         this.repos = repos;
         this.commits = commits;
         this.items = items;
@@ -42,6 +43,7 @@ public class AssistantPageController {
         this.md = md;
         this.usage = usage;
         this.cfg = cfg;
+        this.docs = docs;
     }
 
     @GetMapping("/")
@@ -64,6 +66,8 @@ public class AssistantPageController {
         m.addAttribute("autoBlocked", usage.automaticBlockedReason());
         m.addAttribute("manualPaused", usage.isManuallyPaused());
         m.addAttribute("quickPrompts", cfg.quickPrompts());
+        m.addAttribute("llmOk", usage.hasSuccessfulCall());
+        m.addAttribute("docCount", docs.count());
         m.addAttribute("page", "home");
         return "assistant";
     }

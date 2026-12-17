@@ -8,7 +8,7 @@
     <div class="row">
         <div>
             <h1>타임라인</h1>
-            <p class="lead">커밋마다 요약과 이력서 문장 뼈대가 붙습니다. 대괄호 [ ]는 아직 모르는 값이에요.</p>
+            <p class="lead">커밋마다 요약과 성과 문장 초안이 붙습니다. 대괄호 [ ]는 아직 모르는 값이에요.</p>
         </div>
         <span class="spacer"></span>
         <form method="post" action="/analysis/retry-failed" style="margin-right:6px"><button type="submit">실패한 커밋 다시 시도</button></form>
@@ -29,7 +29,7 @@
                     <option value="">전체</option>
                     <option th:each="c : ${ {'기능','성능','장애 대응','연동','리팩터링','설정','테스트','문서'} }" th:value="${c}" th:text="${c}" th:selected="${c == f.category}"></option>
                 </select></div>
-            <div><label>이력서 가치</label>
+            <div><label>중요도</label>
                 <select name="resumeValue">
                     <option value="">전체</option>
                     <option th:each="c : ${ {'상','중','하','대상 아님'} }" th:value="${c}" th:text="${c}" th:selected="${c == f.resumeValue}"></option>
@@ -55,7 +55,7 @@
                 <code class="muted" th:text="${c.shortHash()}"></code>
                 <span class="spacer"></span>
                 <span class="badge" th:if="${c.category}" th:text="${c.category}"></span>
-                <span class="badge" th:if="${c.resumeValue}" th:classappend="${c.resumeValue}" th:text="'이력서 ' + ${c.resumeValue}"></span>
+                <span class="badge" th:if="${c.resumeValue}" th:classappend="${c.resumeValue}" th:text="'중요도 ' + ${c.resumeValue}"></span>
                 <span class="badge" th:classappend="${c.summaryStatus}" th:text="${@views.statusLabel(c.summaryStatus)}"></span>
             </div>
             <div class="title" th:text="${c.firstLine()}" style="margin-top:4px"></div>

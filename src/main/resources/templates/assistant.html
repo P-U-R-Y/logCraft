@@ -5,6 +5,15 @@
 <header th:replace="~{layout :: nav}"></header>
 <main>
     <div th:replace="~{layout :: flash}"></div>
+    <div class="card welcome" th:if="${repoCount == 0}">
+        <h1>logCraft에 오신 것을 환영합니다</h1>
+        <p class="lead">커밋할 때마다 바뀐 내용을 분석해 업무 기록으로 쌓고, 필요할 때 요약·보고·정리 문서로 만들어 줍니다.
+            모든 기록은 이 PC 안에만 저장됩니다.</p>
+        <div class="row" style="margin-top:12px">
+            <a class="btn primary" href="/repos" style="text-decoration:none">1. 저장소 등록하기</a>
+            <span class="muted small">프로젝트들이 있는 폴더를 고르면 git 저장소를 찾아 한 번에 등록합니다.</span>
+        </div>
+    </div>
     <div class="grid">
         <section>
             <div class="card">
@@ -77,16 +86,19 @@
             <div class="card">
                 <h2>시작하기</h2>
                 <ol class="steps">
-                    <li th:classappend="${!#lists.isEmpty(emails)} ? 'done'"><a href="/settings">본인 커밋 이메일 등록</a></li>
-                    <li th:classappend="${repoCount > 0} ? 'done'"><a href="/repos">저장소 등록 + 훅 설치</a></li>
+                    <li th:classappend="${repoCount > 0} ? 'done'"><a href="/repos">저장소 등록</a>
+                        <span class="muted small">— 커밋 이메일도 자동으로 찾아요</span></li>
+                    <li th:classappend="${llmOk} ? 'done'"><a href="/settings">LLM 연결 확인</a>
+                        <span class="muted small">— 설정의 '연결 테스트'</span></li>
                     <li th:classappend="${(counts['DONE'] ?: 0) > 0} ? 'done'"><a href="/timeline">커밋 분석 확인</a></li>
                     <li th:classappend="${itemCount > 0} ? 'done'"><a href="/work-items">작업으로 묶기</a></li>
                     <li th:classappend="${itemCount > 0 and openQuestions == 0} ? 'done'">
                         <a href="/questions">보강 질문에 답하기</a>
                         <span class="chip" th:if="${openQuestions > 0}" th:text="${openQuestions} + '개'"></span>
                     </li>
-                    <li><a href="/documents">문서 만들기</a> · <a href="/settings">내보내기 (선택)</a></li>
+                    <li th:classappend="${docCount > 0} ? 'done'"><a href="/documents">문서 만들기</a></li>
                 </ol>
+                <p class="muted small" style="margin-top:8px">정제한 기록을 별도 git 저장소에 쌓고 싶다면 <a href="/settings">내보내기</a>(선택)를 설정하세요.</p>
             </div>
         </aside>
     </div>

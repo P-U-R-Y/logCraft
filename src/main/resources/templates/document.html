@@ -36,7 +36,7 @@
         <aside>
             <div class="card">
                 <h2>근거 작업</h2>
-                <p class="muted small">문장 끝의 (근거: W번호)가 아래 작업입니다. 면접에서 설명할 수 있는지 확인하세요.</p>
+                <p class="muted small">문장 끝의 (근거: W번호)가 아래 작업입니다. 각 문장을 직접 설명할 수 있는지 확인하세요.</p>
                 <ul>
                     <li th:each="w : ${sources}">
                         <a th:href="@{/work-items/{id}(id=${w.id})}" th:text="'W' + ${w.id} + ' ' + ${w.title}"></a>

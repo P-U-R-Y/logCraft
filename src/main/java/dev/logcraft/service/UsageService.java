@@ -92,6 +92,11 @@ public class UsageService {
         return null;
     }
 
+    /** LLM 을 한 번이라도 제대로 불렀는지 (시작하기 안내용) */
+    public boolean hasSuccessfulCall() {
+        return mapper.anySuccess();
+    }
+
     public int automaticCallsToday() {
         return mapper.automaticCallsSince(startOfToday());
     }

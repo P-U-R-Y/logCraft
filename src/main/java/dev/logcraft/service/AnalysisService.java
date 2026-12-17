@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** 커밋 메시지와 diff를 LLM으로 분석해 요약과 이력서 문장 뼈대를 만든다. diff 원문은 저장하지 않는다. */
+/** 커밋 메시지와 diff를 LLM으로 분석해 요약·중요도·성과 문장 초안을 만든다. diff 원문은 저장하지 않는다. */
 @Service
 public class AnalysisService {
 

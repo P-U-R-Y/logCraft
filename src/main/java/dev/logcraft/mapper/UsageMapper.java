@@ -9,6 +9,9 @@ import java.util.List;
 @Mapper
 public interface UsageMapper {
 
+    @Select("SELECT count(*) > 0 FROM llm_usage WHERE success = TRUE")
+    boolean anySuccess();
+
     @Insert("""
             INSERT INTO llm_usage (task, engine, model, automatic, success, input_tokens, output_tokens,
                                    cache_creation_tokens, cache_read_tokens, cost_usd, duration_ms, error)

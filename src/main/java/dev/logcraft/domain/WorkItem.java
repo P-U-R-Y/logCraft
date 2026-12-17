@@ -2,7 +2,7 @@ package dev.logcraft.domain;
 
 import java.time.OffsetDateTime;
 
-/** 커밋을 묶은 작업 (평가·이력서는 이 단위로 쓴다) */
+/** 커밋을 묶은 작업 (보고·정리는 이 단위로 한다) */
 public class WorkItem {
     public Long id;
     public Long repositoryId;

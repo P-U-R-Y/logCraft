@@ -6,7 +6,7 @@
 <main>
     <div th:replace="~{layout :: flash}"></div>
     <h1>작업</h1>
-    <p class="lead">평가와 이력서는 커밋이 아니라 작업 단위로 씁니다. 묶음 제안을 받은 뒤 확인하고 '확정'하세요.</p>
+    <p class="lead">보고와 정리는 커밋보다 작업 단위가 자연스럽습니다. 묶음 제안을 받은 뒤 확인하고 '확정'하세요.</p>
 
     <div class="flash ok" th:if="${openQuestions > 0}">
         아직 답하지 않은 보강 질문이 <b th:text="${openQuestions}"></b>개 있어요.
@@ -47,7 +47,7 @@
                 <span class="muted small">고른 작업을</span>
                 <button type="submit" formaction="/work-items/bulk" name="action" value="confirm">확정</button>
                 <button type="submit" formaction="/work-items/bulk" name="action" value="draft">초안으로</button>
-                <button type="submit" formaction="/work-items/bulk" name="action" value="resume-on">이력서 후보</button>
+                <button type="submit" formaction="/work-items/bulk" name="action" value="resume-on">주요 성과로</button>
                 <button type="submit" formaction="/work-items/bulk" name="action" value="export-on">내보내기 가능</button>
                 <button type="submit" formaction="/work-items/bulk" name="action" value="export-off">내보내기 해제</button>
                 <button type="submit" formaction="/work-items/bulk" name="action" value="summarize">다시 요약</button>
@@ -61,7 +61,7 @@
                     <td>
                         <a th:href="@{/work-items/{id}(id=${w.id})}" th:text="${w.title}"></a>
                         <span class="muted small" th:text="'W' + ${w.id}"></span>
-                        <span class="badge good" th:if="${w.resumeCandidate}">이력서 후보</span>
+                        <span class="badge good" th:if="${w.resumeCandidate}">주요 성과</span>
                         <span class="badge" th:if="${w.exportable}">내보내기</span>
                     </td>
                     <td th:text="${w.repoName}"></td>
