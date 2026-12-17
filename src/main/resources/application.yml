@@ -1,0 +1,103 @@
+server:
+  address: 127.0.0.1        # 내 PC에서만 열림. 바꾸지 마세요.
+  port: 18080        # 회사 개발 서버(8080 등)와 겹치지 않게 18080 사용
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: career-log-assistant
+  # 내장 DB(H2). 설치할 것 없이 아래 파일 하나에 저장된다: 사용자 폴더\.career-log-assistant\db\careerlog.mv.db
+  # 백업은 프로그램을 끈 상태에서 이 파일을 복사하면 된다.
+  datasource:
+    url: jdbc:h2:file:~/.career-log-assistant/db/careerlog;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: careerlog
+    password: careerlog
+  # DB 내용을 직접 보고 싶을 때: http://127.0.0.1:18080/h2-console (JDBC URL은 위 url 그대로, 계정 careerlog/careerlog)
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  flyway:
+    enabled: true
+  thymeleaf:
+    cache: false
+  task:
+    scheduling:
+      pool:
+        size: 3
+
+mybatis:
+  type-handlers-package: dev.careerlog.config
+  configuration:
+    map-underscore-to-camel-case: true
+
+logging:
+  level:
+    dev.careerlog: INFO
+
+app:
+  # 주기 스캔: 훅이 빠뜨린 커밋을 회수 (기본 30분)
+  scan:
+    interval-ms: 1800000
+    scan-on-startup: true
+  # 커밋 분석 워커: 1분마다 PENDING 커밋을 batch-size 개씩 처리
+  analysis:
+    interval-ms: 60000
+    batch-size: 3
+    max-retry: 3
+  # LLM에 넣는 diff 크기 제한과 제외 파일
+  diff:
+    max-total-chars: 12000
+    max-file-chars: 3000
+    exclude-patterns:
+      - "**/package-lock.json"
+      - "**/yarn.lock"
+      - "**/pnpm-lock.yaml"
+      - "**/*.lock"
+      - "**/*.min.js"
+      - "**/*.min.css"
+      - "**/*.map"
+      - "**/node_modules/**"
+      - "**/build/**"
+      - "**/target/**"
+      - "**/dist/**"
+      - "**/generated/**"
+      - "**/gradle/wrapper/**"
+      - "**/*.png"
+      - "**/*.jpg"
+      - "**/*.gif"
+      - "**/*.ico"
+      - "**/*.svg"
+      - "**/*.woff*"
+      - "**/*.jar"
+  llm:
+    # 엔진: claude-cli / anthropic / ollama / mock
+    commit-engine: claude-cli     # 커밋 분석 (코드를 읽는 단계)
+    writer-engine: claude-cli     # 작업 요약, 문서 생성, AI 비서, 정제
+    claude-cli:
+      # claude 실행 명령. npm으로 설치했다면 ["cmd", "/c", "claude"] 로 바꾸세요.
+      command: ["claude"]
+      model: ""                   # 비우면 Claude Code 기본 모델
+      commit-model: ""            # 커밋 분석에만 다른 모델을 쓰려면 지정 (예: haiku)
+      timeout-seconds: 300
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      base-url: https://api.anthropic.com
+      model: claude-sonnet-5-5
+      commit-model: claude-haiku-5-5
+      max-tokens: 4096
+    ollama:
+      base-url: http://127.0.0.1:11434
+      model: qwen2.5-coder:7b
+      timeout-seconds: 300
+  export:
+    enabled: true
+    local-path: C:/career-log     # GitHub career-log 클론 위치
+    cron: "0 0 23 * * *"          # 매일 23시
+    push: true
+    llm-rewrite: true             # 규칙 마스킹 뒤 LLM으로 한 번 더 일반화
+  hook:
+    server-url: http://127.0.0.1:${server.port}   # 포트를 바꾸면 훅 주소도 따라 바뀜
