@@ -110,7 +110,7 @@ public class AnalysisService {
             Repo repo = repos.find(c.repositoryId);
             String diff = git.diffForAnalysis(repo.localPath, c.hash);
             String input = buildInput(repo, c, diff);
-            LlmRouter.Result res = llm.complete(LlmTask.COMMIT_ANALYSIS, Prompts.COMMIT_ANALYSIS, input, automatic);
+            LlmRouter.Result res = llm.complete(LlmTask.COMMIT_ANALYSIS, Prompts.COMMIT_ANALYSIS.text(), input, automatic);
             JsonNode j = JsonExtractor.extract(om, res.text());
 
             c.summary = JsonExtractor.textOrNull(j, "summary");
@@ -122,7 +122,7 @@ public class AnalysisService {
             c.draft = notTarget ? null : JsonExtractor.textOrNull(j, "draft");
             c.analysis = j.toString();
             c.model = res.model();
-            c.promptVersion = Prompts.VERSION;
+            c.promptVersion = Prompts.COMMIT_ANALYSIS.label();
             commits.updateAnalysis(c);
             lastEngineError = null;
             return true;

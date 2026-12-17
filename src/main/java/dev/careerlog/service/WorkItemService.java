@@ -85,7 +85,7 @@ public class WorkItemService {
                     .append(" | 요약: ").append(oneLine(c.summary))
                     .append(" | 경로: ").append(topDirs(c.files)).append('\n');
         }
-        LlmRouter.Result res = llm.complete(LlmTask.WORK_GROUPING, Prompts.WORK_GROUPING, sb.toString());
+        LlmRouter.Result res = llm.complete(LlmTask.WORK_GROUPING, Prompts.WORK_GROUPING.text(), sb.toString());
         JsonNode j = JsonExtractor.extract(om, res.text());
 
         Set<String> used = new HashSet<>();
@@ -146,7 +146,7 @@ public class WorkItemService {
         }
         if (!any) sb.append("(없음)\n");
 
-        LlmRouter.Result res = llm.complete(LlmTask.WORK_SUMMARY, Prompts.WORK_SUMMARY, sb.toString());
+        LlmRouter.Result res = llm.complete(LlmTask.WORK_SUMMARY, Prompts.WORK_SUMMARY.text(), sb.toString());
         JsonNode j = JsonExtractor.extract(om, res.text());
         w.problem = JsonExtractor.textOrNull(j, "problem");
         w.solution = JsonExtractor.textOrNull(j, "solution");
@@ -154,7 +154,7 @@ public class WorkItemService {
         w.techStack = array(j.get("tech_stack"));
         w.impact = JsonExtractor.textOrNull(j, "impact");
         w.model = res.model();
-        w.promptVersion = Prompts.VERSION;
+        w.promptVersion = Prompts.WORK_SUMMARY.label();
         items.updateSummary(w);
 
         // 새 질문은 기존 질문과 겹치지 않을 때만, 열린 질문이 3개를 넘지 않게

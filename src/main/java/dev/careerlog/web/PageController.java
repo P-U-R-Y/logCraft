@@ -625,8 +625,8 @@ public class PageController {
         m.addAttribute("engines", dev.careerlog.config.RuntimeConfig.ENGINES);
         m.addAttribute("backups", backup.list());
         m.addAttribute("backupDir", backup.directory().toString());
-        m.addAttribute("oldPrompt", commits.countOldPrompt(Prompts.VERSION));
-        m.addAttribute("promptVersion", Prompts.VERSION);
+        m.addAttribute("oldPrompt", commits.countOldPrompt(Prompts.COMMIT_ANALYSIS.label()));
+        m.addAttribute("prompts", Prompts.ALL);
         m.addAttribute("page", "settings");
         return "settings";
     }
@@ -733,7 +733,7 @@ public class PageController {
 
     @PostMapping("/analysis/reanalyze-old")
     public String reanalyzeOld(RedirectAttributes ra) {
-        return act(ra, "/settings", () -> "예전 프롬프트로 분석된 커밋 " + commits.resetOldPrompt(Prompts.VERSION)
+        return act(ra, "/settings", () -> "예전 프롬프트로 분석된 커밋 " + commits.resetOldPrompt(Prompts.COMMIT_ANALYSIS.label())
                 + "개를 다시 분석 대기로 돌렸습니다. 하루 자동 분석 한도 안에서 차례로 다시 분석합니다");
     }
 

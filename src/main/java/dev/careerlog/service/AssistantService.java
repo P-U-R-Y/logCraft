@@ -77,7 +77,7 @@ public class AssistantService {
         }
         sb.append("\n# 질문\n").append(question.trim()).append('\n');
 
-        LlmRouter.Result res = llm.complete(LlmTask.ASSISTANT, Prompts.ASSISTANT, sb.toString());
+        LlmRouter.Result res = llm.complete(LlmTask.ASSISTANT, Prompts.ASSISTANT.text(), sb.toString());
         String answer = res.text().strip();
         // 답을 받은 뒤에 저장한다 (실패한 질문이 기록에 남지 않게)
         settings.addMessage("user", question.trim());

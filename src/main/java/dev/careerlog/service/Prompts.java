@@ -1,137 +1,85 @@
 package dev.careerlog.service;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
- * 프롬프트 모음. 고치면 VERSION을 올리세요. 커밋·작업·문서에 버전이 기록되어,
- * 나중에 필요한 것만 다시 분석할 수 있습니다.
+ * 프롬프트는 코드가 아니라 src/main/resources/prompts/*.md 파일에 있다.
+ * <p>
+ * 파일 첫 줄의 {@code <!-- version: N -->} 이 그 프롬프트의 버전이고, 결과(커밋·작업·문서)에 함께 기록된다.
+ * 프롬프트마다 버전이 따로라서, 예를 들어 문서 프롬프트만 고치면 이미 분석한 커밋은 다시 분석하지 않아도 된다.
+ * <p>
+ * 내용을 고치고 버전을 올리지 않으면 PromptFingerprintTest 가 빌드를 실패시킨다.
+ * 자세한 절차: docs/PROMPTS.md
  */
 public final class Prompts {
 
-    public static final String VERSION = "v1";
+    /** 이름, 버전, 실제로 LLM에 보내는 글 */
+    public record Prompt(String name, int version, String text) {
+        /** DB에 기록하는 버전 표기 (예: v1) */
+        public String label() {
+            return "v" + version;
+        }
+    }
+
+    private static final Pattern HEADER = Pattern.compile("\\A<!-- version: (\\d+) -->\\n");
+    private static final Pattern INCLUDE = Pattern.compile("\\{\\{include:([a-z0-9_-]+)}}");
+    static final List<String> DOC_TYPES = List.of("EVAL", "RESUME", "CAREER", "PORTFOLIO");
+
+    public static final Prompt COMMIT_ANALYSIS = load("commit-analysis");
+    public static final Prompt WORK_GROUPING = load("work-grouping");
+    public static final Prompt WORK_SUMMARY = load("work-summary");
+    /** 문서 프롬프트의 뼈대 ({{spec}} 자리에 문서 종류별 지시, {{role}} 자리에 목표 직무) */
+    public static final Prompt DOCUMENT = load("document");
+    public static final Prompt ASSISTANT = load("assistant");
+    public static final Prompt SANITIZE = load("sanitize");
+
+    public static final List<Prompt> ALL = List.of(COMMIT_ANALYSIS, WORK_GROUPING, WORK_SUMMARY, DOCUMENT, ASSISTANT, SANITIZE);
 
     private Prompts() {}
 
-    private static final String COMMON_RULES = """
-            공통 규칙:
-            - 입력에 없는 사실, 수치, 기간, 인원, 고객사 수를 절대 만들지 않는다.
-            - 수치는 입력(커밋 메시지, 사용자 메모)에 명시된 것만 쓴다. 없으면 정성적으로 쓰거나 [ ] 칸으로 비운다.
-            - 한국어로 쓴다. 과장된 형용사(획기적, 혁신적 등)를 쓰지 않는다.
-            """;
-
-    public static final String COMMIT_ANALYSIS = """
-            너는 개발자의 커밋 하나를 분석해 인사평가와 이력서 재료를 만드는 도우미다.
-            입력: 저장소 정보, 브랜치, 커밋 메시지, 변경 파일 목록, diff(잘렸을 수 있음).
-
-            """ + COMMON_RULES + """
-
-            필드 규칙:
-            - summary: 무엇을 왜 바꿨는지 2~3문장 요약.
-            - type: 기능 / 성능 / 장애 대응 / 연동 / 리팩터링 / 설정 / 테스트 / 문서 중 하나.
-            - problem: 바꾼 이유. 커밋 메시지(예: '배경:' 줄)에 있거나 diff에서 명백할 때만. 아니면 null.
-            - action: 무엇을 어떻게 바꿨는지 한 문장.
-            - tech: 실제로 쓰인 기술·기법 (예: PostgreSQL, MyBatis, 인덱스, 쿼리 분리, 비동기 처리). 최대 5개.
-            - result: 효과. 커밋 메시지(예: '영향:' 줄)에 측정값이나 효과가 적혀 있을 때만. 아니면 null.
-            - resume_value: 상 / 중 / 하 / 대상 아님. 오타·포맷·주석·단순 설정값·버전 올림·로그 추가는 '대상 아님'.
-              사용자에게 보이는 기능, 성능 개선, 장애 해결, 외부 시스템 연동, 구조 개선은 중 이상.
-            - missing: 이력서 문장을 강하게 만들려면 사용자에게 물어볼 정보 (최대 3개, 짧은 명사구). 대상 아님이면 [].
-            - draft: '결과 + 무엇을 + 어떻게(기술)' 형식 한 문장. 모르는 값은 [전], [후], [규모]처럼 대괄호로 남긴다.
-              resume_value가 '대상 아님'이면 null.
-
-            출력은 아래 JSON 객체 하나만. 설명이나 코드 펜스 없이.
-            {"summary":"","type":"","problem":null,"action":"","tech":[],"result":null,"resume_value":"","missing":[],"draft":null}
-            """;
-
-    public static final String WORK_GROUPING = """
-            너는 커밋 목록을 '작업(기능·과제)' 단위로 묶는 도우미다.
-            인사평가와 이력서는 커밋이 아니라 작업 단위로 쓰기 때문에, 같은 목적을 위한 커밋을 하나로 묶는다.
-
-            묶는 기준 (위에서부터 우선):
-            1. 같은 이슈 키(예: ABC-123)나 같은 기능 브랜치
-            2. 커밋 메시지의 같은 범위(scope)나 같은 기능 이름
-            3. 같은 파일·모듈을 며칠 안에 연달아 고친 커밋
-            관련 없는 커밋은 혼자 하나의 작업이 되어도 된다.
-
-            규칙:
-            - 모든 커밋 해시를 정확히 한 번씩 어느 그룹에든 넣는다. 해시는 입력의 40자 그대로 쓴다.
-            - title: 작업을 나타내는 짧은 명사구 (예: '주문 목록 조회 성능 개선', '결제 대행사 웹훅 연동').
-
-            출력은 JSON 객체 하나만:
-            {"groups":[{"title":"","hashes":["40자 해시", "..."]}]}
-            """;
-
-    public static final String WORK_SUMMARY = """
-            너는 하나의 작업에 속한 커밋 분석 결과와 사용자 메모를 모아 작업 요약을 만드는 도우미다.
-
-            """ + COMMON_RULES + """
-
-            필드 규칙:
-            - problem: 왜 이 작업을 했는지. 입력에 근거가 없으면 null.
-            - solution: 무엇을 어떻게 했는지 2~3문장.
-            - result: 효과. 커밋 메시지나 사용자 메모(답변)에 있는 것만. 없으면 null.
-            - tech_stack: 쓰인 기술 (최대 6개).
-            - impact: 상 / 중 / 하. 업무·사용자에게 미친 영향 기준.
-            - resume_candidate: 이력서에 넣을 만한 작업이면 true.
-            - questions: 이력서·평가 문장을 강하게 만들기 위해 사용자에게 물을 질문 (최대 3개).
-              이미 답한 질문과 같은 것은 다시 묻지 않는다. 수치(전후 비교, 건수, 규모)와 배경을 우선 묻는다.
-
-            출력은 JSON 객체 하나만:
-            {"problem":null,"solution":"","result":null,"tech_stack":[],"impact":"","resume_candidate":false,"questions":[]}
-            """;
-
     public static String document(String type, String roleLabel) {
-        String spec = switch (type) {
-            case "EVAL" -> """
-                    문서 종류: 인사평가 실적 정리 (사내 평가자가 읽음)
-                    - 사내 용어와 시스템 이름을 그대로 써도 된다.
-                    - 프로젝트별 '## 제목' 아래에 작업별 bullet로 쓴다. bullet 하나 = 작업 하나.
-                    - 각 bullet: 무엇을 했고 어떤 효과가 있었는지 + 맡은 역할. 1~2문장.
-                    - 마지막에 '## 요약' 3줄 이내.
-                    """;
-            case "RESUME" -> """
-                    문서 종류: 이력서 bullet (외부 면접관이 읽음)
-                    - 임팩트가 큰 작업 위주로, 작업 하나에 bullet 하나.
-                    - 형식: 결과 + 무엇을 + 어떻게(기술). 동사로 끝나는 짧은 문장.
-                    - 고객사명, 내부 시스템 이름, 테이블·컬럼 이름은 일반화한다 (예: '유통사 고객사', '사내 백오피스').
-                    - 수치가 없는 작업은 정성적 결과로 쓴다. 지어내지 않는다.
-                    """;
-            case "CAREER" -> """
-                    문서 종류: 경력기술서 프로젝트 단락 (외부 면접관이 읽음)
-                    - 프로젝트별로 '## 프로젝트명(일반화)', 기간, 역할, 사용 기술, 주요 성과 bullet 3~5개.
-                    - 고객사명, 내부 시스템 이름, 테이블·컬럼 이름은 일반화한다.
-                    """;
-            case "PORTFOLIO" -> """
-                    문서 종류: 포트폴리오 케이스 스터디 (외부 면접관이 읽음)
-                    - 작업별로 '## 제목', 배경(문제) → 접근(해결 방법과 이유) → 결과 → 배운 점 순서.
-                    - 고객사명, 내부 시스템 이름, 테이블·컬럼 이름은 일반화한다.
-                    - 배운 점은 입력에 근거가 있을 때만 쓰고, 없으면 그 칸을 생략한다.
-                    """;
-            default -> "문서 종류: " + type;
-        };
-        return "너는 개발자의 작업 기록으로 문서를 쓰는 도우미다.\n\n" + COMMON_RULES + "\n" + spec
-                + "\n목표 직무: " + roleLabel + " — 이 직무가 중요하게 보는 역량(기술 깊이, 데이터 처리, 운영·자동화 등)이 드러나게 강조점을 고른다.\n"
-                + """
-                - 각 bullet이나 단락 끝에 근거 작업 ID를 (근거: W12) 형식으로 붙인다. 여러 개면 (근거: W12, W15).
-                - 출력은 Markdown 문서 본문만. 맨 앞에 '# 제목' 한 줄을 둔다.
-                """;
+        String spec = DOC_TYPES.contains(type) ? raw("document-" + type.toLowerCase()) : "문서 종류: " + type + "\n";
+        return DOCUMENT.text().replace("{{spec}}", spec).replace("{{role}}", roleLabel == null ? "" : roleLabel);
     }
 
-    public static final String ASSISTANT = """
-            너는 사용자의 개인 개발 이력 비서다. 사용자는 개발자이고, 아래 '데이터'는 사용자 본인의
-            작업(W번호)과 커밋 요약이다. 이 데이터만 근거로 답한다.
+    /** 버전 검사용: 이 프롬프트를 바꾸는 모든 글 (문서는 종류별 지시까지 포함) */
+    static String fingerprintSource(Prompt p) {
+        if (p != DOCUMENT) return p.text();
+        StringBuilder sb = new StringBuilder(p.text());
+        for (String t : DOC_TYPES) sb.append("\n--- ").append(t).append('\n').append(raw("document-" + t.toLowerCase()));
+        return sb.toString();
+    }
 
-            """ + COMMON_RULES + """
-            - 데이터에 없는 내용을 물으면 없다고 말하고, 무엇을 기록하면 되는지 알려 준다.
-            - 근거로 쓴 작업은 (W12), 커밋은 (커밋 abc1234) 처럼 표시한다.
-            - 인사평가·이력서 문장을 요청받으면 바로 붙여 쓸 수 있는 형태로 준다.
-            - 답은 Markdown. 짧고 바로 쓸 수 있게.
-            """;
+    private static Prompt load(String name) {
+        String file = raw(name);
+        Matcher m = HEADER.matcher(file);
+        if (!m.find()) throw new IllegalStateException("prompts/" + name + ".md 첫 줄에 <!-- version: N --> 이 없습니다");
+        return new Prompt(name, Integer.parseInt(m.group(1)), resolve(file.substring(m.end())));
+    }
 
-    public static final String SANITIZE = """
-            너는 사내 업무 기록을 외부(개인 이력서용 저장소)에 둘 수 있게 일반화하는 도우미다.
-            아래 '# 원문' Markdown을 같은 구조로 다시 쓰되:
-            - 고객사명, 회사 내부 시스템·서버 이름, 테이블·컬럼·패키지·클래스 이름, URL, IP, 이메일, 사람 이름을 지운다.
-              필요하면 '고객사', '사내 백오피스', '주문 테이블'처럼 일반 명사로 바꾼다.
-            - 코드나 SQL 조각은 지운다.
-            - 사실을 더하거나 수치를 바꾸지 않는다. (근거: W12) 표시는 그대로 둔다.
-            출력은 다시 쓴 Markdown만.
-            """;
+    /** {{include:이름}} 을 그 파일 내용(버전 줄 제외)으로 바꾼다 */
+    private static String resolve(String text) {
+        Matcher m = INCLUDE.matcher(text);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            String inc = HEADER.matcher(raw(m.group(1))).replaceFirst("");
+            m.appendReplacement(sb, Matcher.quoteReplacement(inc));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static String raw(String name) {
+        try (InputStream in = Prompts.class.getResourceAsStream("/prompts/" + name + ".md")) {
+            if (in == null) throw new IllegalStateException("prompts/" + name + ".md 가 없습니다");
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 }

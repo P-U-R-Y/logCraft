@@ -57,7 +57,7 @@ public class DocumentService {
         d.contentMd = res.text().strip();
         d.title = titleOf(d.contentMd, DocType.label(type) + " " + (from == null ? "전체" : from + " ~ " + to));
         d.model = res.model();
-        d.promptVersion = Prompts.VERSION;
+        d.promptVersion = Prompts.DOCUMENT.label();
         docs.insert(d);
 
         Set<Long> ids = new HashSet<>();

@@ -212,7 +212,7 @@ public class ExportService {
     }
 
     private String rewrite(String masked) {
-        LlmRouter.Result r = llm.complete(LlmTask.SANITIZE, Prompts.SANITIZE, "# 원문\n" + masked);
+        LlmRouter.Result r = llm.complete(LlmTask.SANITIZE, Prompts.SANITIZE.text(), "# 원문\n" + masked);
         return r.text().isBlank() ? masked : r.text();
     }
 
