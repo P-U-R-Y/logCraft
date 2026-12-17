@@ -10,7 +10,7 @@ src/main/resources/prompts/
 ├── commit-analysis.md      커밋 하나 분석 → 요약·유형·이력서 가치·문장 초안
 ├── work-grouping.md        커밋 → 작업 묶기
 ├── work-summary.md         작업 요약 + 보강 질문
-├── document.md             문서 뼈대 ({{spec}}, {{role}})
+├── document.md             문서 뼈대 ({{spec}}, {{focus}})
 ├── document-eval.md …      문서 종류별 지시 (document 버전에 포함)
 ├── assistant.md            AI 비서
 └── sanitize.md             내보내기 전 일반화

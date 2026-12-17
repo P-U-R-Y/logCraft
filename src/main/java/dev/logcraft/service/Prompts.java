@@ -33,7 +33,7 @@ public final class Prompts {
     public static final Prompt COMMIT_ANALYSIS = load("commit-analysis");
     public static final Prompt WORK_GROUPING = load("work-grouping");
     public static final Prompt WORK_SUMMARY = load("work-summary");
-    /** 문서 프롬프트의 뼈대 ({{spec}} 자리에 문서 종류별 지시, {{role}} 자리에 목표 직무) */
+    /** 문서 프롬프트의 뼈대 ({{spec}} 자리에 문서 종류별 지시, {{focus}} 자리에 강조할 관점) */
     public static final Prompt DOCUMENT = load("document");
     public static final Prompt ASSISTANT = load("assistant");
     public static final Prompt SANITIZE = load("sanitize");
@@ -42,9 +42,9 @@ public final class Prompts {
 
     private Prompts() {}
 
-    public static String document(String type, String roleLabel) {
+    public static String document(String type, String focus) {
         String spec = DOC_TYPES.contains(type) ? raw("document-" + type.toLowerCase()) : "문서 종류: " + type + "\n";
-        return DOCUMENT.text().replace("{{spec}}", spec).replace("{{role}}", roleLabel == null ? "" : roleLabel);
+        return DOCUMENT.text().replace("{{spec}}", spec).replace("{{focus}}", focus == null || focus.isBlank() ? "지정 없음" : focus.trim());
     }
 
     /** 버전 검사용: 이 프롬프트를 바꾸는 모든 글 (문서는 종류별 지시까지 포함) */

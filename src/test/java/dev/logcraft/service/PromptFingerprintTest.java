@@ -44,9 +44,10 @@ class PromptFingerprintTest {
 
     @Test
     void documentPromptFillsSpecAndRole() {
-        String s = Prompts.document("RESUME", "백엔드 개발자");
+        String s = Prompts.document("RESUME", "성능 개선 경험");
         assertTrue(s.contains("이력서 bullet"));
-        assertTrue(s.contains("목표 직무: 백엔드 개발자"));
+        assertTrue(s.contains("강조할 관점: 성능 개선 경험"));
+        assertTrue(Prompts.document("EVAL", " ").contains("강조할 관점: 지정 없음"));
         assertFalse(s.contains("{{"));
         assertTrue(Prompts.COMMIT_ANALYSIS.text().contains("공통 규칙:"));
     }
