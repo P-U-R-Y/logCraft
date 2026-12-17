@@ -1,0 +1,112 @@
+package dev.careerlog.service;
+
+import dev.careerlog.config.AppProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/** 주기 작업: 30분 주기 스캔, 1분 주기 분석, 하루 1회 내보내기 */
+@Component
+public class Jobs {
+
+    private static final Logger log = LoggerFactory.getLogger(Jobs.class);
+    private final ScanService scan;
+    private final AnalysisService analysis;
+    private final ExportService export;
+    private final AppProperties app;
+    private final int port;
+    private final boolean openBrowser;
+
+    private final BackupService backup;
+    private final dev.careerlog.mapper.SettingsMapper settings;
+    private final JobService jobs;
+    private final dev.careerlog.config.RuntimeConfig cfg;
+
+    public Jobs(dev.careerlog.mapper.SettingsMapper settings, BackupService backup, JobService jobs, dev.careerlog.config.RuntimeConfig cfg,
+                ScanService scan, AnalysisService analysis, ExportService export, AppProperties app,
+                @Value("${server.port}") int port, @Value("${app.open-browser:true}") boolean openBrowser) {
+        this.backup = backup;
+        this.settings = settings;
+        this.jobs = jobs;
+        this.cfg = cfg;
+        this.scan = scan;
+        this.analysis = analysis;
+        this.export = export;
+        this.app = app;
+        this.port = port;
+        this.openBrowser = openBrowser;
+    }
+
+    @Async
+    @EventListener(ApplicationReadyEvent.class)
+    public void onStartup() {
+        String url = "http://127.0.0.1:" + port;
+        log.info("============================================================");
+        log.info(" 개발 이력 비서가 켜졌습니다: {}", url);
+        log.info(" 이 창을 닫으면 프로그램도 꺼집니다.");
+        log.info("============================================================");
+        openBrowser(url);
+        int revived = analysis.reviveEngineFailures();
+        if (revived > 0) log.info("LLM 설정 문제로 실패했던 커밋 {}개를 다시 분석 대기로 돌렸습니다", revived);
+        if (app.scan().scanOnStartup()) scan.scanAll();
+    }
+
+    /** Windows면 기본 브라우저로 화면을 연다 */
+    private void openBrowser(String url) {
+        if (!openBrowser) return;
+        if (!System.getProperty("os.name", "").toLowerCase().contains("win")) return;
+        try {
+            new ProcessBuilder("cmd", "/c", "start", "", url).start();
+        } catch (Exception e) {
+            log.info("브라우저를 자동으로 열지 못했습니다. 직접 {} 을 여세요", url);
+        }
+    }
+
+    @Scheduled(initialDelayString = "${app.scan.interval-ms}", fixedDelayString = "${app.scan.interval-ms}")
+    public void periodicScan() {
+        scan.scanAll();
+    }
+
+    @Scheduled(initialDelay = 30_000, fixedDelayString = "${app.analysis.interval-ms}")
+    public void periodicAnalysis() {
+        int n = analysis.processPending();
+        if (n > 0) log.info("커밋 {}개 분석 완료", n);
+    }
+
+    private volatile java.time.LocalDate lastExportDate;
+    private volatile java.time.LocalDate lastBackupDate;
+
+    /**
+     * 1분마다: 설정 화면에서 정한 시각이 되면 하루 한 번 내보내기, 날짜가 바뀌면 하루 한 번 DB 백업.
+     * (설정 화면에서 시각을 바꾸면 다시 켜지 않아도 바로 적용된다)
+     */
+    @Scheduled(initialDelay = 60_000, fixedDelay = 60_000)
+    public void everyMinute() {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        if (!today.equals(lastBackupDate)) {
+            backup.dailyIfMissing();
+            lastBackupDate = today;
+        }
+        if (lastExportDate == null) {
+            // 다시 켰을 때 오늘 이미 내보냈으면 또 하지 않는다
+            lastExportDate = settings.recentExports().stream()
+                    .filter(l -> !"FAILED".equals(l.status))
+                    .map(l -> l.exportedAt.toLocalDate()).filter(today::equals).findFirst().orElse(null);
+        }
+        if (!cfg.exportEnabled() || today.equals(lastExportDate)) return;
+        String now = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+        if (now.compareTo(cfg.exportTime()) < 0) return; // 아직 시각 전
+        lastExportDate = today;
+        jobs.submit("career-log 자동 내보내기", p -> {
+            p.resultUrl("/settings");
+            dev.careerlog.domain.ExportLog l = export.export();
+            if ("FAILED".equals(l.status)) throw new IllegalStateException(l.message);
+            return l.message;
+        });
+    }
+}
