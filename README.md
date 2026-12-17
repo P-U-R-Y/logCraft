@@ -1,93 +1,81 @@
 # 개발 이력 비서 (career-log-assistant)
 
-커밋할 때마다 커밋 메시지와 변경 코드를 분석해서 요약과 이력서 문장 뼈대를 쌓아 두는 개인용 프로그램입니다.
-쌓인 기록은 작업 단위로 묶어 인사평가 실적, 이력서 bullet, 경력기술서, 포트폴리오로 뽑고,
-정제한 버전만 개인 저장소(career-log)로 내보냅니다. 내 PC(127.0.0.1)에서만 열립니다.
+> 커밋할 때마다 변경 내용을 LLM으로 분석해 쌓아 두고, 인사평가 실적·이력서·경력기술서·포트폴리오로 뽑아 주는 **내 PC 전용** 개발 이력 관리 도구
 
-```
-커밋 → post-commit 훅 → 로컬 서버가 스캔 → LLM이 커밋 분석(요약·문장 뼈대)
-     → 작업으로 묶기·보강 질문 → 문서 생성 / AI 비서에게 질문
-     → 하루 1회 정제본을 career-log에 커밋·push
+인사평가 시즌이나 이직 준비 때마다 "지난 반년 동안 무엇을 했지?"를 커밋 로그와 기억으로 다시 맞추는 일을 없애려고 만들었습니다.
+커밋 순간의 맥락(메시지, 바뀐 코드)을 바로 분석해 두고, 사람에게는 **숫자와 배경처럼 코드에 없는 정보만** 묻습니다.
+
+```mermaid
+flowchart LR
+    A[git commit] -->|post-commit 훅| B[로컬 서버<br/>127.0.0.1]
+    B --> C[JGit 스캔<br/>본인 커밋만]
+    C --> D[LLM 커밋 분석<br/>요약·이력서 가치·문장 초안]
+    D --> E[작업 단위로 묶기<br/>+ 보강 질문]
+    E --> F[문서 생성<br/>인사평가·이력서·경력기술서·포트폴리오]
+    E --> G[정제 → 개인 private 저장소<br/>하루 1회 push]
 ```
 
-## 준비물
+## 주요 기능
+
+| 기능 | 설명 |
+| --- | --- |
+| 자동 수집 | post-commit 훅 + 30분 주기 스캔. 모든 브랜치에서 등록한 이메일의 커밋만, 머지·lock 파일 커밋 제외 |
+| 커밋 분석 | 요약, 유형(기능/성능/장애 대응…), 이력서 가치(상/중/하/대상 아님), `결과 + 무엇을 + 어떻게` 문장 초안 |
+| 작업 묶기 | 이슈 키·범위·파일 근접성으로 커밋을 작업 단위로 묶고 문제/해결/결과/기술을 요약 |
+| 보강 질문 | "개선 전후 수치가 있나요?"처럼 문장을 강하게 만들 정보만 모아서 질문, 답하면 다시 요약 |
+| 문서 생성 | 목표 직무에 맞춰 강조점을 고르고, 문장마다 근거 작업(W번호)을 붙임. 수치를 지어내지 않음 |
+| AI 비서 | 쌓인 기록만 근거로 대화형 질의 ("이번 반기 인사평가 초안 써줘") |
+| 정제 내보내기 | 고객사명·도메인·이메일·IP·경로·식별자를 지운 Markdown만 개인 저장소로 push |
+| 사용량 관리 | LLM 호출별 토큰·비용 기록, 하루 자동 분석 한도, 쉬는 시간, 한도 도달 시 자동 대기, 일시정지 |
+
+## 설계에서 신경 쓴 점
+
+- **원본은 PC 밖으로 나가지 않는다.** 서버는 127.0.0.1에만 열고, diff 원문은 저장하지 않으며, 외부로 나가는 것은 2단계(규칙 → LLM) 정제를 거친 Markdown뿐입니다. 다른 웹사이트가 로컬 서버를 조작하지 못하게 Host·Origin을 검사합니다.
+- **LLM은 교체 가능한 부품.** 코드를 읽는 커밋 분석과 요약 텍스트만 다루는 작업의 엔진을 따로 고릅니다 (Claude Code 구독 / Anthropic API / 로컬 Ollama / mock). 코드를 외부로 보내면 안 되는 환경이면 커밋 분석만 로컬 모델에 맡길 수 있습니다.
+- **엔진 문제와 데이터 문제를 구분.** 미로그인·사용량 한도는 커밋 '실패'로 세지 않고 대기로 둡니다. 설정을 고치면 그대로 이어서 분석합니다.
+- **프롬프트도 버전 관리.** 프롬프트는 버전 붙은 파일이고, 내용을 바꾸고 버전을 올리지 않으면 테스트가 실패합니다. 결과마다 프롬프트 버전이 남아 필요한 것만 다시 분석합니다 → [docs/PROMPTS.md](docs/PROMPTS.md)
+- **설치 없이.** 내장 DB(H2 + Flyway), 서버 렌더링 화면, 기본 Java(8)를 건드리지 않는 실행 스크립트.
+
+자세한 구조와 결정 이유: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · 버전별 변경: [CHANGELOG.md](CHANGELOG.md)
+
+## 기술 스택
+
+Java 17 · Spring Boot 3.5 · MyBatis · H2 · Flyway · JGit · Thymeleaf · commonmark · JUnit 5 / Mockito
+LLM: Claude Code CLI (`claude -p --output-format json`) · Anthropic Messages API · Ollama
+
+## 시작하기 (Windows)
+
+### 준비물
 
 | 항목 | 확인 방법 |
 | --- | --- |
-| Java 17 이상 (기본 Java는 8이어도 됨) | `run.bat`이 IntelliJ 내장 Java나 설치된 JDK 중 17 이상을 자동으로 찾음 |
+| Java 17 이상 (기본 Java는 8이어도 됨) | `run.bat`이 IntelliJ 내장 Java나 설치된 JDK 중 17 이상을 찾아 씀 |
 | Claude Code (로그인된 상태) | `claude -p "안녕"` 이 답하면 됨 |
 | Git for Windows | `git --version` |
-| career-log 클론 | 내보내기용 private 저장소를 클론한 폴더 (예: `C:\career-log`) |
+| 내보내기용 private 저장소 클론 (선택) | 예: `C:\career-log` |
 
-## 설치와 실행 (Windows)
+### 실행
 
-### 1. 압축 풀기
-회사 프로젝트나 `C:\career-log` **바깥**에 풉니다. 예: `C:\tools\career-log-assistant`
-
-### 2. 데이터 저장 위치
-DB는 따로 설치하지 않습니다. 내장 DB(H2)가 처음 실행할 때 아래 파일을 만들고 모든 기록을 저장합니다.
-
-```
-C:\Users\<사용자>\.career-log-assistant\db\careerlog.mv.db
+```bat
+git clone <이 저장소> C:\tools\career-log-assistant
+cd C:\tools\career-log-assistant
+run.bat
 ```
 
-- 프로그램 폴더를 지우거나 새 버전으로 바꿔도 기록은 그대로 남습니다.
-- 백업은 **프로그램을 끈 상태에서** 이 파일을 복사하면 됩니다.
-- 이 파일에는 회사 정보가 들어 있으니 클라우드 동기화 폴더나 career-log에 넣지 마세요.
-- 내용을 직접 보고 싶으면 실행 중에 http://127.0.0.1:18080/h2-console 을 엽니다 (JDBC URL은 `src/main/resources/application.yml`의 값, 계정 careerlog / careerlog).
+처음 실행하면 빌드(1~3분) 후 브라우저에서 http://127.0.0.1:18080 이 열립니다. `git pull` 로 새 버전을 받은 뒤에도 `run.bat` 이 바뀐 것을 알아채고 다시 빌드합니다.
+**검은 창을 닫으면 프로그램도 꺼집니다.** PC를 켤 때 자동 실행하려면 `Win + R` → `shell:startup` 에 `run.bat` 바로 가기를 넣으세요.
 
-### 3. 설정 확인 — `config/application.yml`
+### 처음 할 일
 
-자주 바꾸는 설정만 이 파일에 모아 두었습니다. 고친 뒤 `run.bat`을 다시 실행하면 적용됩니다 (다시 빌드할 필요 없음).
+1. **저장소** → 프로젝트들이 있는 상위 폴더를 넣고 '저장소 찾기' → 체크해서 등록 (훅 설치·스캔까지 한 번에). 본인 커밋 이메일은 git 설정에서 자동으로 제안·등록됩니다.
+2. 과거 커밋이 많으면 저장소마다 **'이 날짜 이전은 건너뛰기'** 로 최근 몇 달만 분석합니다 (구독 사용량 절약).
+3. **설정** → 'LLM 연결 테스트'. 내보낼 저장소 위치·시각, 엔진·모델, 목표 직무 목록도 여기서 바꿉니다.
+4. **타임라인**에서 분석 결과 확인 → **작업** '모든 저장소 묶기' → **질문**에 아는 것만 답하기 → 확정.
+5. **문서**에서 인사평가·이력서 등을 만들고, **AI 비서**에게 대화로 요청합니다.
 
-| 설정 | 기본값 | 확인할 것 |
-| --- | --- | --- |
-| `app.export.local-path` | `C:/career-log` | career-log 클론 위치 |
-| `app.llm.claude-cli.command` | `["claude"]` | `where claude` 결과가 `claude.cmd`면 `["cmd", "/c", "claude"]` 로 변경 |
-| `app.llm.commit-engine` / `writer-engine` | `claude-cli` | 아래 'LLM 엔진' 참고 |
-| `app.analysis.batch-size` | 3 | 1분에 분석할 커밋 수 |
+### 커밋 메시지 형식 (결과 품질을 좌우)
 
-전체 설정과 설명은 `src/main/resources/application.yml`에 있습니다.
-IntelliJ로 열어서 `CareerLogApplication`을 실행해도 됩니다 (이때는 작업 폴더를 이 프로젝트 폴더로 두어야 `config/application.yml`을 읽습니다).
-
-### 4. 실행
-`run.bat`을 더블클릭합니다. 검은 창에 `개발 이력 비서가 켜졌습니다`가 나오면 브라우저가 자동으로 열립니다.
-**이 창을 닫으면 프로그램도 꺼집니다.** 오류가 나면 창이 닫히지 않고 메시지를 보여 줍니다.
-빌드된 jar가 들어 있어서 바로 뜹니다 (jar가 없으면 먼저 빌드합니다). 브라우저에서 **http://127.0.0.1:18080** 을 엽니다.
-
-### 5. 화면에서 처음 할 일 (순서대로)
-
-1. **저장소** → '저장소 찾기'에 프로젝트들이 모여 있는 폴더(예: `C:\Users\me\IdeaProjects`)를 넣으면 git 저장소를 모두 찾아 줍니다.
-   체크해서 '선택한 저장소 등록'을 누르면 훅 설치와 스캔까지 한 번에 됩니다.
-   - 본인 커밋 이메일이 아직 없으면, 저장소에 있는 git 설정(`user.email`)을 자동으로 등록합니다.
-     다른 이메일로도 커밋했다면 화면 위 '이메일 제안' 카드에서 눌러 추가합니다.
-   - 과거 커밋이 많으면 저장소마다 **'이 날짜 이전은 건너뛰기'** 로 최근 몇 달만 분석하세요. Claude 사용량을 아낍니다. '건너뛴 것 되돌리기'로 언제든 다시 분석 대기로 돌릴 수 있습니다.
-   - 고객사명을 적어 두면 내보낼 때 자동으로 '고객사'로 바뀝니다.
-2. **설정** → 'LLM 연결 테스트'로 claude가 응답하는지 확인합니다.
-3. **타임라인** → 커밋마다 요약, 이력서 가치, 문장 초안이 붙는지 봅니다. 15건·30건 단위로 페이지가 나뉩니다.
-4. **작업** → '모든 저장소 묶기'로 커밋을 작업 단위로 묶습니다. 오래 걸리는 일은 화면 오른쪽 아래 **진행 상황 패널**에 보이고, 끝나면 화면이 저절로 새로 고쳐집니다.
-   - 여러 작업을 체크해 한 번에 '확정', '내보내기 켜기', '다시 요약' 할 수 있습니다.
-5. **질문** → 모든 작업의 보강 질문이 한 화면에 모여 있습니다. 아는 것만 한두 줄로 답하고 '저장하고 다시 요약'.
-6. **문서** → 인사평가 / 이력서 / 경력기술서 / 포트폴리오를 목표 직무에 맞춰 생성합니다. 직무 목록은 설정에서 바꿉니다.
-7. **AI 비서** → "이번 반기 인사평가 초안 써줘"처럼 대화로 요청합니다.
-8. **설정·내보내기** → '미리보기'로 회사 정보가 남았는지 확인한 뒤 '지금 내보내기'. 이후에는 매일 정한 시각(기본 23:00)에 자동으로 내보냅니다.
-
-### 설정 화면에서 바꿀 수 있는 것 (다시 켜지 않아도 바로 적용)
-
-| 항목 | 설명 |
-|---|---|
-| 커밋 분석 엔진 / 작성·비서 엔진 | claude-cli, anthropic, ollama, mock 중에서 고릅니다 |
-| claude 경로 · 모델 | 비우면 자동으로 찾습니다. 커밋 분석만 `haiku`처럼 가벼운 모델로 돌릴 수 있습니다 |
-| 한 번에 분석할 커밋 수 | 1분마다 이만큼 분석합니다 (1~50) |
-| career-log 위치 · 자동 내보내기 시각 · push 여부 | 분석 대상 저장소와 같은 폴더는 거부합니다 |
-| 목표 직무 목록 | 한 줄에 하나. 문서 화면의 선택지가 됩니다 |
-| DB 백업 | 매일 자동으로 하나 만들고 14개를 남깁니다. '지금 백업'과 내려받기도 됩니다 |
-| 프롬프트 버전 | 프로그램을 업데이트해 분석 지시문이 바뀌면, 예전 버전으로 분석된 커밋만 골라 다시 분석할 수 있습니다 |
-
-화면에서 저장한 값이 `config/application.yml` 보다 우선합니다. **API 키만은 화면에 두지 않고 환경 변수 `ANTHROPIC_API_KEY`로 받습니다.**
-
-### 6. 커밋 메시지 형식 (품질을 좌우합니다)
-diff로는 '무엇을'까지만 알 수 있어서, '왜'와 '결과'는 커밋 메시지에 있어야 합니다.
+diff로는 '무엇을'까지만 알 수 있어서, '왜'와 '결과'는 메시지에 있어야 합니다.
 
 ```
 perf(주문조회): 목록 조회 쿼리에 복합 인덱스 추가
@@ -96,73 +84,64 @@ perf(주문조회): 목록 조회 쿼리에 복합 인덱스 추가
 영향: 조회 2.1초 → 0.4초 (모르면 비워 두기)
 ```
 
-- 직접 커밋할 때: `git config --global commit.template C:/tools/career-log-assistant/docs/gitmessage.txt`
-- Claude Code로 커밋할 때: `docs/CLAUDE.md-snippet.md` 내용을 프로젝트의 CLAUDE.md에 붙여 넣기
+- 직접 커밋: `git config --global commit.template <설치 폴더>/docs/gitmessage.txt`
+- Claude Code로 커밋: [docs/CLAUDE.md-snippet.md](docs/CLAUDE.md-snippet.md) 를 프로젝트의 CLAUDE.md에 추가
 
-### 7. PC를 켤 때 자동 실행 (선택)
-`Win + R` → `shell:startup` → 열린 폴더에 `run.bat` 바로 가기를 만듭니다.
+## 데이터와 보안
 
-## 사용량과 자동 분석 한도
+| 무엇 | 어디에 | 밖으로 나가는가 |
+| --- | --- | --- |
+| 커밋 메시지·분석 결과·작업·문서 | `%USERPROFILE%\.career-log-assistant\db` (H2 파일) | 아니요 |
+| DB 백업 (매일 1개, 14개 보관) | `%USERPROFILE%\.career-log-assistant\backup` | 아니요 |
+| 커밋 분석 때 diff | LLM 엔진에만 전달 (저장하지 않음) | 선택한 엔진으로만 |
+| 정제한 Markdown | 내보내기 저장소의 `projects/`, `resume/`, `evaluation/` | 개인 private 저장소로 push |
 
-Claude 구독 한도(5시간·주간)는 Claude 채팅, Claude Code, IntelliJ 플러그인과 이 프로그램이 **함께** 씁니다.
-과거 커밋을 몰아서 분석하다가 업무에 쓸 사용량이 바닥나지 않게, **사용량** 화면에서 자동 분석을 제한할 수 있습니다.
-
-- **일시정지 / 다시 시작**: 사용량 화면 오른쪽 위(또는 AI 비서 화면 오른쪽)의 버튼. 프로그램은 켜 둔 채 자동 분석만 멈추고, 다시 켜도 일시정지 상태가 유지됩니다.
-- **하루 자동 분석 한도**: 기본 100회. 스케줄러와 훅이 하는 자동 분석에만 걸리고, 직접 누르는 문서·AI 비서·'지금 분석'은 막지 않습니다.
-- **쉬는 시간**: 예를 들어 09:00~18:00으로 두면 업무 시간에는 자동 분석을 하지 않습니다.
-- **한도에 걸렸을 때**: Claude가 5시간·주간 한도 메시지를 돌려주면 커밋을 실패로 세지 않고, 정한 시간(기본 60분) 동안 자동 분석을 멈춥니다.
-- **사용량 화면**: 오늘·최근 5시간·7일의 호출 수와 토큰, 작업별 사용량, 최근 14일 그래프, 최근 호출 목록(15건씩 페이지)을 보여 줍니다.
-  추정 비용은 Claude Code가 API 정가로 계산한 값이라 구독 요금과는 무관합니다.
-- 구독의 **남은 사용량(%)** 은 이 프로그램이 읽을 수 없습니다. Claude Code에서 `/usage`를 실행하거나 claude.ai 설정 → 사용량에서 확인하세요.
+- DB 폴더를 클라우드 동기화 폴더나 내보내기 저장소에 두지 마세요.
+- API 키는 화면이나 DB에 두지 않고 환경 변수 `ANTHROPIC_API_KEY` 로만 받습니다.
+- 내보내기를 끄거나 작업을 지우면, 이미 올린 파일도 다음 내보내기 때 저장소에서 지웁니다.
+- DB를 SQL로 직접 보려면 `java -jar target/career-log-assistant.jar --spring.h2.console.enabled=true` 로 켠 뒤 `/h2-console` (기본은 꺼짐).
 
 ## LLM 엔진
 
-`application.yml`의 `app.llm.commit-engine`(코드를 읽는 커밋 분석)과 `writer-engine`(작업 요약·문서·비서·정제)을 따로 정할 수 있습니다.
-
 | 엔진 | 설명 | 비용 |
 | --- | --- | --- |
-| `claude-cli` (기본) | 설치된 Claude Code를 `claude -p`로 호출. 로그인한 구독을 그대로 씀 | 구독 사용량에서 차감 |
-| `anthropic` | Anthropic API 직접 호출. 환경 변수 `ANTHROPIC_API_KEY` 필요 | API 사용량만큼 별도 과금 |
-| `ollama` | 로컬 Ollama(`ollama serve`). 코드가 PC 밖으로 나가지 않음 | 없음 (품질은 낮음) |
-| `mock` | 가짜 응답. 화면과 흐름만 확인할 때 | 없음 |
+| `claude-cli` (기본) | 설치된 Claude Code를 `claude -p`로 호출, 로그인한 구독을 그대로 씀 | 구독 사용량에서 차감 |
+| `anthropic` | Anthropic API 직접 호출 (`ANTHROPIC_API_KEY`) | API 사용량만큼 과금 |
+| `ollama` | 로컬 Ollama. 코드가 PC 밖으로 나가지 않음 | 없음 (품질은 낮음) |
+| `mock` | 가짜 응답. 화면과 흐름 확인용 | 없음 |
 
-회사 정책상 코드를 외부 LLM에 보내면 안 된다면 `commit-engine: ollama`, `writer-engine: claude-cli`로 두세요.
-그러면 코드는 로컬 모델만 읽고, Claude에는 요약 텍스트만 갑니다.
-
-## 이렇게 동작합니다
-
-- **훅**: 커밋하면 `.git/hooks/post-commit`이 서버에 저장소 경로만 알립니다 (2초 제한, 백그라운드). 서버가 꺼져 있어도 커밋은 막지 않습니다.
-- **스캔**: 서버는 모든 로컬 브랜치와 원격 추적 브랜치를 훑어 본인 이메일의 커밋만 모읍니다. 머지 커밋은 빼고, lock 파일만 바뀐 커밋은 '분석 제외'로 둡니다. 30분마다, 그리고 시작할 때도 스캔해서 훅이 놓친 커밋을 회수합니다.
-- **amend·rebase**: 브랜치에서 사라진 커밋은 '대체됨'으로 표시하고 새 커밋을 다시 분석합니다.
-- **분석**: 1분마다 대기 커밋을 몇 개씩 분석합니다. diff 원문은 DB에 저장하지 않습니다 (요약, 파일 경로, 변경 줄 수만).
-- **내보내기**: 확정 + 내보내기 가능으로 표시한 작업과 최근 문서를 규칙으로 정제(고객사명·이메일·URL·IP·패키지명·파일 경로·snake_case 식별자 제거)하고, LLM으로 한 번 더 일반화한 뒤 career-log에 커밋·push 합니다. career-log는 분석 대상으로 등록할 수 없습니다 (무한 반복 방지).
+Claude 구독 한도(5시간·주간)는 Claude 채팅·Claude Code와 함께 씁니다. **사용량** 화면에서 하루 자동 분석 한도, 업무 시간 쉬기, 일시정지를 정할 수 있고, 직접 누르는 작업(문서·비서·지금 분석)은 한도에 세지 않습니다. 구독의 남은 사용량(%)은 Claude Code의 `/usage` 에서 확인합니다.
 
 ## 문제 해결
 
 | 증상 | 확인할 것 |
 | --- | --- |
-| `Java 17 or later was not found` | JDK 21 zip을 받아 `C:\tools`에 풀거나, JDK 폴더 경로를 `java-home.txt`에 한 줄로 적기. 기본 Java(8)는 바꾸지 않아도 됨 |
-| `UnsupportedClassVersionError` | `java -jar`로 직접 실행해서 Java 8이 쓰인 경우. `run.bat`으로 실행하기 |
-| `Port 18080 was already in use` | 이미 켜져 있거나 다른 프로그램이 사용 중. `config/application.yml`의 `server.port` 주석을 풀고 다른 번호로 |
-| 커밋이 안 모임 | 설정의 이메일이 `git log --format=%ae`와 같은지. 저장소 목록에서 '스캔'을 눌러 메시지 확인 |
-| 분석이 '실패' | 타임라인의 빨간 오류 문구. `claude 명령을 실행하지 못했습니다`면 `app.llm.claude-cli.command` 수정 |
-| 훅이 안 도는 것 같음 | 저장소의 `.git/hooks/post-commit` 내용 확인. 안 돌아도 30분 주기 스캔이 회수함 |
-| 내보내기 실패 | `C:\career-log`에서 `git push`가 직접 되는지 확인 (Deploy key 설정) |
-| `Database may be already in use` 오류 | 프로그램이 이미 켜져 있음. 하나만 실행하세요 (DB 파일은 한 번에 한 프로세스만 엽니다) |
-| 과거 커밋이 너무 많아 오래 걸림 | 저장소의 '백필 시작일'을 지정하거나 `batch-size`를 늘림 |
+| `Java 17 or later was not found` | JDK 21 zip을 `C:\tools`에 풀거나, JDK 폴더 경로를 `java-home.txt`에 한 줄로 적기 |
+| `UnsupportedClassVersionError` | `java -jar`를 Java 8로 실행한 경우. `run.bat`으로 실행 |
+| `Port 18080 was already in use` | 이미 켜져 있거나 다른 프로그램이 사용 중. `config/application.yml`에서 포트 변경 |
+| `Database may be already in use` | 프로그램이 이미 켜져 있음. 하나만 실행 |
+| 커밋이 안 모임 | 등록한 이메일이 `git log -1 --format=%ae` 와 같은지, 저장소 화면에서 '스캔' 메시지 확인 |
+| `claude 명령을 실행하지 못했습니다` | PowerShell `where.exe claude` 결과를 설정 화면 'claude 경로'에 입력 |
+| 내보내기 실패 | 내보내기 폴더에서 `git push` 가 직접 되는지 (Deploy key 등) |
+| 다른 사이트에서 보낸 요청은 받지 않습니다 (403) | 주소창에 `127.0.0.1:18080` 으로 열었는지. 다른 도메인·포트로 연 경우 막힘 |
 
-## 구조
+## 프로젝트 구조
 
 ```
 src/main/java/dev/careerlog/
-  git/        JGit 스캔, diff 잘라내기, 훅 설치
-  llm/        claude-cli / anthropic / ollama / mock 엔진
-  service/    스캔, 커밋 분석, 작업 묶기, 문서, AI 비서, 정제, 내보내기, 주기 작업
-  mapper/     MyBatis 매퍼
-  web/        화면과 JSON API (/api/hooks/commit, /api/commits, /api/documents ...)
+  config/   설정 (yml 기본값 + 화면에서 바꾼 값)
+  git/      JGit 스캔, diff 잘라내기, 저장소 찾기, 훅 설치
+  llm/      엔진(claude-cli / anthropic / ollama / mock), 라우터, 사용량 기록
+  service/  스캔·분석·작업·문서·비서·정제·내보내기·백업·사용량 한도·백그라운드 작업
+  mapper/   MyBatis 매퍼 (어노테이션)
+  web/      화면별 컨트롤러 7개, JSON API, 로컬 전용 필터
 src/main/resources/
-  db/migration/V1__init.sql   스키마 (8개 테이블 + 정제 규칙·비서 대화, 내장 DB H2)
-  templates/                  화면 (Thymeleaf)
+  prompts/          버전 붙은 프롬프트
+  db/migration/     Flyway 스키마
+  templates/ static/ 화면
 ```
 
-프롬프트는 `service/Prompts.java`에 있습니다. 고치면 `VERSION`을 올리세요. 커밋·작업·문서에 버전이 남아서 나중에 다시 분석할 대상을 고를 수 있습니다.
+```bash
+./mvnw test      # 단위 테스트 (프롬프트 버전 검사 포함)
+./mvnw package   # target/career-log-assistant.jar
+```

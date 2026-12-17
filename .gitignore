@@ -3,3 +3,7 @@ target/
 *.iml
 .DS_Store
 config/application-local.yml
+# 로컬 전용 (경로·환경에 따라 다름)
+java-home.txt
+*.log
+.env
