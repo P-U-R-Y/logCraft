@@ -46,7 +46,7 @@ public class LlmRouter {
         String text = null;
         RuntimeException failure = null;
         try {
-            text = e.complete(task, system, user);
+            text = e.complete(task, system, InputFrame.wrap(user));
             return new Result(text == null ? "" : text, e.modelLabel(task));
         } catch (RuntimeException ex) {
             failure = ex;

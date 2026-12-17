@@ -28,7 +28,8 @@ public class MockEngine implements LlmEngine {
     }
 
     @Override
-    public String complete(LlmTask task, String system, String user) {
+    public String complete(LlmTask task, String system, String framed) {
+        String user = InputFrame.unwrap(framed);
         // 화면 확인용 가짜 사용량 (글자 수 기준 대략치, 비용 없음)
         LlmUsageCapture.set(new LlmUsageCapture.Usage("mock", (system.length() + user.length()) / 3, 300, 0, 0, null, 50L));
         return switch (task) {

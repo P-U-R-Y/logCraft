@@ -32,7 +32,7 @@ src/main/resources/prompts/
 ## 프롬프트를 고칠 때
 
 1. `prompts/<이름>.md` 를 고치고 첫 줄의 version 을 1 올립니다.
-   `_common-rules.md` 를 고쳤다면 그것을 포함하는 프롬프트(commit-analysis, work-summary, document, assistant)도 모두 올립니다.
+   `_common-rules.md` 를 고쳤다면 그것을 포함하는 프롬프트(commit-analysis, work-grouping, work-summary, document, assistant)도 모두 올립니다. 입력은 프로그램이 `<<<입력 시작>>>`·`<<<입력 끝>>>` 으로 감싸 보내므로, 공통 규칙의 구분자 문구와 맞춰 둡니다.
 2. `mvnw test` 를 실행하면 `PromptFingerprintTest` 가 새 지문을 알려 줍니다.
    ```
    commit-analysis: 새 버전의 지문을 기록하세요 -> commit-analysis=v2:1a2b3c4d5e6f7a8b

@@ -46,7 +46,8 @@ public class DemoEngine implements LlmEngine {
     }
 
     @Override
-    public String complete(LlmTask task, String system, String user) {
+    public String complete(LlmTask task, String system, String framed) {
+        String user = dev.logcraft.llm.InputFrame.unwrap(framed);
         String out = switch (task) {
             case COMMIT_ANALYSIS -> commitAnalysis(user);
             case WORK_GROUPING -> grouping(user);
