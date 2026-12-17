@@ -43,6 +43,15 @@ flowchart LR
 | LLM 엔진·모델, 분석 속도, 하루 한도, 쉬는 시간 | 설정 / 사용량 |
 | 내보내기 위치·시각·정제 규칙 | 설정 |
 
+처음부터 모두 채울 필요는 없습니다. **설치된 AI 도구를 찾아 알맞게 맞춰 두고, 사람은 고칠 것만 고치는** 방식입니다.
+
+| 직접 찾아 적던 것 | 지금은 |
+| --- | --- |
+| LLM 엔진·실행 파일 경로 | 첫 실행 때 Claude Code → Codex → API 키 → Ollama 순으로 찾아 자동 설정. 설정의 'AI 연결'에서 다른 도구로 한 번에 바꾸기 |
+| 문서 종류의 작성 지시 | 원하는 문서를 한 줄로 적으면 AI가 이름·지시·독자 초안을 채움 |
+| 정제(가림) 규칙 | 최근 기록에서 AI가 밖에 나가면 안 될 이름을 찾아 후보로 보여 줌. 고른 것만 추가 |
+| 커밋 이메일 | 등록한 저장소의 커밋에서 찾아 추천 |
+
 ## 데모로 둘러보기
 
 내 저장소를 등록하거나 LLM 을 연결하지 않고, 전체 흐름이 채워진 상태를 바로 볼 수 있습니다.
@@ -72,7 +81,7 @@ http://127.0.0.1:18081 에서 가상의 '쇼핑몰 주문 API' 저장소(커밋 
 
 - **Java 17 이상** — Windows의 `run.bat` 은 기본 Java가 8이어도 PC에서 17 이상을 찾아 씁니다
 - **Git**
-- **LLM 하나** — 로그인된 [Claude Code](https://docs.claude.com/en/docs/claude-code/overview)(기본), Anthropic API 키, 또는 로컬 Ollama
+- **LLM 하나** — 로그인된 [Claude Code](https://docs.claude.com/en/docs/claude-code/overview) 또는 [Codex CLI](https://github.com/openai/codex), Anthropic API 키, 로컬 Ollama 중 하나. 무엇이 있는지는 logCraft가 찾습니다
 
 ### 실행
 
@@ -90,7 +99,7 @@ run.bat        # Windows
 첫 화면의 **시작하기** 순서를 따라가면 됩니다.
 
 1. **저장소** — 프로젝트들이 있는 상위 폴더를 넣고 '저장소 찾기' → 체크해서 등록 (훅 설치·스캔까지 한 번에, 커밋 이메일도 자동으로 찾음)
-2. **설정 → 연결 테스트** — LLM이 응답하는지 확인
+2. **설정 → AI 연결** — 자동으로 고른 도구가 맞는지 보고 '연결 테스트' (다른 도구를 쓰려면 표에서 '이걸로 쓰기')
 3. 과거 커밋이 많으면 저장소마다 **'이 날짜 이전은 건너뛰기'** 로 최근 기간만 분석
 4. **타임라인** 확인 → **작업** '모든 저장소 묶기' → **질문**에 아는 것만 답하기
 5. **문서**에서 원하는 형식으로 만들거나, **AI 비서**에게 대화로 요청
@@ -118,7 +127,10 @@ perf(주문조회): 목록 조회 쿼리에 복합 인덱스 추가
 | 분석할 때의 diff | 선택한 LLM 엔진에만 전달, 저장하지 않음 | 엔진으로만 |
 | 정제한 Markdown | 내보내기 저장소 `projects/`, `documents/` | 내보내기를 켠 경우에만 |
 
-- 서버는 `127.0.0.1` 에만 열리고, 다른 웹사이트가 보내는 요청(CSRF·DNS 리바인딩)은 막습니다.
+- 서버는 `127.0.0.1` 에만 열리고, 다른 웹사이트가 보내는 요청(CSRF·DNS 리바인딩)은 막습니다. 화면에는 CSP 등 브라우저 보안 헤더를 붙입니다.
+- **LLM에는 읽기만 허락합니다.** Claude Code는 도구·MCP·세션 저장을 끈 채로, Codex는 읽기 전용 샌드박스·임시 세션으로 실행합니다. 커밋 내용에 섞인 지시문은 따르지 않도록 입력을 구분해 넘깁니다.
+- **비밀값은 LLM에 보내기 전에 가립니다.** diff·메시지 속 API 키·토큰·비밀번호 형태의 값을 지우고, `.env`·`*.pem`·`*.key`·`id_rsa*`·`*.tfstate` 같은 파일은 diff에서 아예 뺍니다.
+- 오류 화면에는 내부 정보 대신 오류 번호만 보여 주고, 같은 번호로 로그를 남깁니다.
 - API 키는 화면이나 DB에 두지 않고 환경 변수 `ANTHROPIC_API_KEY` 로만 받습니다.
 - 내보내기를 끄거나 작업·문서를 지우면, 이미 내보낸 파일도 다음 내보내기 때 지웁니다.
 - 데이터 폴더를 옮기려면 `-Dlogcraft.home=<폴더>` 로 실행합니다. DB를 SQL로 보려면 `--spring.h2.console.enabled=true` (기본은 꺼짐).
@@ -129,12 +141,13 @@ perf(주문조회): 목록 조회 쿼리에 복합 인덱스 추가
 
 | 엔진 | 설명 |
 | --- | --- |
-| `claude-cli` (기본) | 설치된 Claude Code를 `claude -p` 로 호출. 로그인한 계정의 사용량을 씀 |
+| `claude-cli` | 설치된 Claude Code를 `claude -p` 로 호출. 로그인한 계정의 사용량을 씀 |
+| `codex-cli` | 설치된 Codex CLI를 `codex exec` 로 호출. 로그인한 계정의 사용량을 씀 |
 | `anthropic` | Anthropic API (`ANTHROPIC_API_KEY`) |
 | `ollama` | 로컬 Ollama. 코드가 PC 밖으로 나가지 않음 |
 | `mock` | 가짜 응답. 화면과 흐름을 확인할 때 |
 
-코드를 외부로 보낼 수 없는 환경이면 커밋 분석만 `ollama`, 나머지는 `claude-cli` 로 둘 수 있습니다.
+처음 실행할 때 설치·로그인된 도구를 찾아 하나를 고릅니다. 코드를 외부로 보낼 수 없는 환경이면 고급 설정에서 커밋 분석만 `ollama`, 나머지는 다른 엔진으로 둘 수 있습니다.
 Claude 구독은 다른 Claude 사용과 한도를 함께 쓰므로, **사용량** 화면에서 하루 자동 분석 한도와 쉬는 시간을 정해 두세요. 직접 누르는 작업은 한도에 세지 않습니다.
 
 ## 문제 해결
@@ -145,7 +158,8 @@ Claude 구독은 다른 Claude 사용과 한도를 함께 쓰므로, **사용량
 | `Port 18080 was already in use` | 이미 켜져 있거나 다른 프로그램이 사용 중. `config/application.yml` 에서 포트 변경 |
 | `Database may be already in use` | logCraft가 이미 켜져 있음. 하나만 실행 |
 | 커밋이 안 모임 | 등록된 이메일이 `git log -1 --format=%ae` 와 같은지, 저장소 화면의 '스캔' 메시지 |
-| `claude 명령을 실행하지 못했습니다` | `where claude`(Windows) / `which claude` 결과를 설정의 'claude 경로'에 입력 |
+| `claude 명령을 실행하지 못했습니다` (codex 도 같음) | 설정 → AI 연결 → '다시 찾기'. 그래도 없으면 `where claude`(Windows) / `which claude` 결과를 고급 설정의 경로에 입력 |
+| 화면에 `오류 번호: xxxxxxxx` | 콘솔 로그에서 같은 번호를 찾으면 원인이 있습니다 |
 | `detected dubious ownership` (내보내기) | `git config --global --add safe.directory <내보내기 폴더>` |
 | 다른 사이트에서 보낸 요청은 받지 않습니다 (403) | 주소창에 `127.0.0.1:18080` 으로 열었는지 |
 
@@ -155,10 +169,11 @@ Claude 구독은 다른 Claude 사용과 한도를 함께 쓰므로, **사용량
 src/main/java/dev/logcraft/
   config/   설정 (yml 기본값 + 화면에서 바꾼 값), 데이터 폴더
   git/      JGit 스캔, diff 잘라내기, 저장소 찾기, 훅 설치
-  llm/      엔진(claude-cli / anthropic / ollama / mock), 라우터, 사용량 기록
+  llm/      엔진(claude-cli / codex-cli / anthropic / ollama / mock), 도구 감지, 입력 구분·비밀값 가림, 라우터, 사용량 기록
   service/  스캔·분석·작업·문서·비서·정제·내보내기·백업·한도·백그라운드 작업
   mapper/   MyBatis 매퍼
-  web/      화면별 컨트롤러, JSON API, 로컬 전용 필터
+  support/  사용자에게 보여 줄 오류 문구, 404 예외
+  web/      화면별 컨트롤러, JSON API, 로컬 전용 필터, 오류 화면
   demo/     데모 모드 (가상 시나리오, 데모 엔진, 데이터 생성)
 src/main/resources/
   prompts/        버전 붙은 프롬프트 (docs/PROMPTS.md)

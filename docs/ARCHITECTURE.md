@@ -7,7 +7,7 @@ flowchart TB
     subgraph PC["내 PC (127.0.0.1 전용)"]
         Hook["post-commit 훅<br/>curl -m 2 (실패해도 커밋 영향 없음)"]
         subgraph App["Spring Boot 앱"]
-            Filter["LocalOnlyFilter<br/>Host·Origin 검사"]
+            Filter["LocalOnlyFilter<br/>Host·Origin 검사, 보안 헤더"]
             Web["화면 컨트롤러 7개 + JSON API"]
             Scan["ScanService<br/>JGit 스캔"]
             Analysis["AnalysisService<br/>1분마다 batch"]
@@ -15,19 +15,21 @@ flowchart TB
             Export["Sanitizer → ExportService"]
             Jobs["JobService<br/>백그라운드 큐(단일 스레드)"]
             Usage["UsageService<br/>한도·일시정지"]
-            Router["LlmRouter<br/>작업별 엔진 선택 + 사용량 기록"]
+            Router["LlmRouter<br/>작업별 엔진 선택, 입력 구분, 사용량 기록"]
+            Probe["EnvironmentProbe<br/>설치된 AI 도구 감지"]
         end
         DB[("H2 파일 DB<br/>~/.logcraft/db")]
         Repos["회사/개인 프로젝트 저장소들"]
         Out["내보내기 저장소 (선택)<br/>projects/ documents/"]
     end
-    LLM["claude -p / Anthropic API / Ollama"]
+    LLM["claude -p / codex exec / Anthropic API / Ollama"]
     GH["원격 git 저장소"]
 
     Hook --> Filter --> Web
     Web --> Scan --> Repos
     Scan --> DB
     Analysis --> Router --> LLM
+    Probe -.->|첫 실행 자동 설정| Router
     Analysis --> Usage
     Work --> Router
     Jobs --> Work
@@ -76,6 +78,11 @@ stateDiagram-v2
 | 문서 종류를 코드가 아닌 데이터(템플릿)로 | 사람·팀마다 필요한 형식이 달라, 고정된 종류로는 대부분의 사용자를 만족시킬 수 없음 | 종류를 계속 추가: 프롬프트와 화면이 끝없이 늘어남 |
 | 시작할 때 데이터 폴더를 정하고 예전 폴더를 옮김 (AppHome) | 이름을 바꿔도 기존 사용자의 기록이 끊기지 않게 | 새 폴더에서 새로 시작: 기록 유실 |
 | Host·Origin 검사 필터 | 로그인이 없는 로컬 서버라 다른 웹사이트의 CSRF·DNS 리바인딩이 실제 위협 | Spring Security CSRF 토큰: 훅(curl)과 JSON API 처리가 번거로움 |
+| 설정은 감지 → 추천 → 사람이 고침 | 사용자는 대부분 이미 쓰는 AI 도구가 있어, 경로·엔진 이름을 외워 넣게 할 이유가 없음. 저장한 설정이 있으면 덮어쓰지 않음 | 모두 직접 입력: 첫 실행 장벽 / 완전 자동: 용도(코드 반출 금지 등)를 반영 못 함 |
+| CLI 실행은 `CliProcess` 하나로 | 시간 초과·프로세스 트리 종료·Windows `.cmd` 찾기를 엔진마다 따로 두지 않음 | 엔진별 구현: 같은 버그를 여러 번 고침 |
+| LLM은 읽기 전용으로 격리 | 분석 대상 커밋에 악의적인 지시문이 있어도 파일 수정·명령 실행·외부 도구 호출로 이어지지 않게 | 프롬프트로만 금지: 모델이 따르지 않으면 막을 방법이 없음 |
+| 입력은 `InputFrame` 으로 감싸고 비밀값은 `SecretRedactor` 로 가림 | 입력과 지시를 구분해 프롬프트 인젝션을 줄이고, 키·토큰이 외부 LLM으로 나가지 않게 | 그대로 전달: 커밋에 섞인 비밀값이 그대로 나감 |
+| 오류는 '예상한 것'과 '예상 못 한 것'으로 나눔 (`UserMessages`) | 입력 오류는 고칠 방법을 바로 보여 주고, 내부 오류는 스택·SQL 대신 오류 번호만 보여 줘 정보 노출을 막음 | 예외 메시지 그대로 표시: 내부 구조 노출, 사용자는 뜻을 모름 |
 
 ## 테이블
 
