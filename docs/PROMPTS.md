@@ -7,11 +7,13 @@
 ```
 src/main/resources/prompts/
 ├── _common-rules.md        공통 규칙 (다른 프롬프트에 {{include:_common-rules}} 로 들어감)
-├── commit-analysis.md      커밋 하나 분석 → 요약·유형·이력서 가치·문장 초안
+├── commit-analysis.md      커밋 하나 분석 → 요약·유형·중요도·성과 문장 초안
 ├── work-grouping.md        커밋 → 작업 묶기
 ├── work-summary.md         작업 요약 + 보강 질문
 ├── document.md             문서 뼈대 ({{spec}}, {{focus}})
-├── document-eval.md …      문서 종류별 지시 (document 버전에 포함)
+├── document-report.md …    기본 문서 종류별 지시 (document 버전에 포함)
+├── document-custom.md      사용자 정의 문서 종류 ({{name}}, {{instruction}}, {{audience}})
+├── document-audience-*.md  독자별 지시 (조직 안 / 회사 밖)
 ├── assistant.md            AI 비서
 └── sanitize.md             내보내기 전 일반화
 ```
@@ -54,4 +56,4 @@ prompt(<이름>): v<N> — 무엇을 바꿨는지 한 줄
 확인: mock/실제 엔진으로 확인한 예시 (가능하면 전후 비교)
 ```
 
-`git log --oneline -- src/main/resources/prompts` 로 프롬프트가 어떻게 다듬어졌는지 한눈에 볼 수 있고, 이것이 그대로 포트폴리오의 'LLM 프롬프트 개선 이력'이 됩니다.
+`git log --oneline -- src/main/resources/prompts` 로 프롬프트가 어떻게 다듬어졌는지 한눈에 볼 수 있습니다.
