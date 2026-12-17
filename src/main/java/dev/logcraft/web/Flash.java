@@ -23,9 +23,17 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 public class Flash {
 
     private final AnalysisService analysis;
+    private final boolean demo;
 
-    public Flash(AnalysisService analysis) {
+    public Flash(AnalysisService analysis, @org.springframework.beans.factory.annotation.Value("${app.demo:false}") boolean demo) {
         this.analysis = analysis;
+        this.demo = demo;
+    }
+
+    /** 데모 모드면 모든 화면 위쪽에 알린다 */
+    @ModelAttribute("demoMode")
+    public boolean demoMode() {
+        return demo;
     }
 
     /** 모든 화면 상단에 LLM 연결 문제를 띄운다 */

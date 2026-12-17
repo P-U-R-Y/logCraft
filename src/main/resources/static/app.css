@@ -142,3 +142,4 @@ a.pg:hover { text-decoration: none; background: var(--accent-soft); }
 details.card > summary { cursor: pointer; }
 .welcome { border-color: var(--accent); }
 .welcome h1 { margin-top: 0; }
+.flash.demo { background: #eef4ff; border-color: #c9dafc; color: #1f3b75; }

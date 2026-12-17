@@ -26,10 +26,21 @@ public class RuntimeConfig {
 
     private final AppProperties app;
     private final UsageMapper store;
+    private final boolean demo;
 
-    public RuntimeConfig(AppProperties app, UsageMapper store) {
+    public RuntimeConfig(AppProperties app, UsageMapper store,
+                         @org.springframework.beans.factory.annotation.Value("${app.demo:false}") boolean demo) {
         this.app = app;
         this.store = store;
+        this.demo = demo;
+    }
+
+    /** 고를 수 있는 엔진 (데모 모드에서는 demo 엔진도) */
+    public List<String> engines() {
+        if (!demo) return ENGINES;
+        List<String> l = new ArrayList<>(ENGINES);
+        l.add(0, "demo");
+        return l;
     }
 
     private String get(String key) {

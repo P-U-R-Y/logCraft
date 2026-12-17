@@ -57,7 +57,7 @@ public class SettingsPageController {
         m.addAttribute("engine", llm.describe());
         m.addAttribute("claudeCommand", claudeCli.describeCommand());
         m.addAttribute("cfg", cfg);
-        m.addAttribute("engines", dev.logcraft.config.RuntimeConfig.ENGINES);
+        m.addAttribute("engines", cfg.engines());
         m.addAttribute("backups", backup.list());
         m.addAttribute("backupDir", backup.directory().toString());
         m.addAttribute("oldPrompt", commits.countOldPrompt(Prompts.COMMIT_ANALYSIS.label()));
@@ -129,7 +129,7 @@ public class SettingsPageController {
             v.put("export-push", String.valueOf(form.containsKey("export-push")));
             v.put("export-llm-rewrite", String.valueOf(form.containsKey("export-llm-rewrite")));
             for (String e : List.of("commit-engine", "writer-engine")) {
-                if (v.get(e) != null && !dev.logcraft.config.RuntimeConfig.ENGINES.contains(v.get(e))) {
+                if (v.get(e) != null && !cfg.engines().contains(v.get(e))) {
                     throw new IllegalArgumentException("알 수 없는 엔진: " + v.get(e));
                 }
             }

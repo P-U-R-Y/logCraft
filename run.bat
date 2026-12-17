@@ -56,7 +56,8 @@ if defined NEED_BUILD (
   )
 )
 echo [INFO] Starting... the browser opens when you see the "started" message.
-"%JAVA_EXE%" -Dfile.encoding=UTF-8 -jar "%JAR%"
+rem  run.bat --demo : try with sample data (http://127.0.0.1:18081)
+"%JAVA_EXE%" -Dfile.encoding=UTF-8 -jar "%JAR%" %*
 echo.
 echo [INFO] The program has stopped. Check the messages above.
 pause
