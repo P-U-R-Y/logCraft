@@ -15,10 +15,11 @@ spring:
     url: jdbc:h2:file:~/.career-log-assistant/db/careerlog;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
     username: careerlog
     password: careerlog
-  # DB 내용을 직접 보고 싶을 때: http://127.0.0.1:18080/h2-console (JDBC URL은 위 url 그대로, 계정 careerlog/careerlog)
+  # DB 내용을 직접 보고 싶을 때만 켜세요 (SQL을 마음대로 실행할 수 있는 화면이라 기본은 꺼 둠).
+  # 켜는 법: run.bat 대신 java -jar ... --spring.h2.console.enabled=true → http://127.0.0.1:18080/h2-console
   h2:
     console:
-      enabled: true
+      enabled: false
       path: /h2-console
   flyway:
     enabled: true

@@ -689,6 +689,7 @@ public class PageController {
                     throw new IllegalArgumentException("알 수 없는 엔진: " + v.get(e));
                 }
             }
+            dev.careerlog.config.RuntimeConfig.validateClaudePath(v.get("claude-path"));
             String t = v.getOrDefault("export-time", "");
             if (!t.isBlank() && !t.matches("\\d{2}:\\d{2}")) throw new IllegalArgumentException("내보내기 시각은 23:00 처럼 적어 주세요");
             String bs = v.getOrDefault("batch-size", "");

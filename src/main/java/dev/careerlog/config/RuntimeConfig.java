@@ -59,6 +59,22 @@ public class RuntimeConfig {
         return lower.endsWith(".cmd") || lower.endsWith(".bat") ? List.of("cmd", "/c", path) : List.of(path);
     }
 
+    /**
+     * 화면에서 적은 claude 경로 검사. 이 값은 실제로 실행되는 프로그램이 되므로,
+     * 실제로 있는 파일이고 이름이 claude 로 시작할 때만 받는다.
+     */
+    public static void validateClaudePath(String path) {
+        if (path == null || path.isBlank()) return;
+        java.nio.file.Path p = java.nio.file.Path.of(path.trim());
+        String name = p.getFileName() == null ? "" : p.getFileName().toString().toLowerCase(Locale.ROOT);
+        if (!name.startsWith("claude")) {
+            throw new IllegalArgumentException("claude 경로는 claude.exe 또는 claude.cmd 파일을 가리켜야 합니다: " + path);
+        }
+        if (!java.nio.file.Files.isRegularFile(p)) {
+            throw new IllegalArgumentException("파일이 없습니다: " + path + " (PowerShell에서 where.exe claude 로 확인)");
+        }
+    }
+
     public String claudeModel() {
         return or(get("claude-model"), app.llm().claudeCli().model());
     }
