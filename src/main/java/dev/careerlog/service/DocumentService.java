@@ -1,0 +1,131 @@
+package dev.careerlog.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.careerlog.domain.*;
+import dev.careerlog.llm.LlmRouter;
+import dev.careerlog.llm.LlmTask;
+import dev.careerlog.mapper.*;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** 같은 작업 데이터로 목적별 문서를 만든다. 문장마다 근거 작업(W번호)을 붙인다. */
+@Service
+public class DocumentService {
+
+    private static final Pattern WORK_REF = Pattern.compile("W(\\d+)");
+
+    private final WorkItemMapper items;
+    private final CommitMapper commits;
+    private final NoteMapper notes;
+    private final RepoMapper repos;
+    private final DocumentMapper docs;
+    private final LlmRouter llm;
+    private final ObjectMapper om;
+
+    public DocumentService(WorkItemMapper items, CommitMapper commits, NoteMapper notes, RepoMapper repos,
+                           DocumentMapper docs, LlmRouter llm, ObjectMapper om) {
+        this.items = items;
+        this.commits = commits;
+        this.notes = notes;
+        this.repos = repos;
+        this.docs = docs;
+        this.llm = llm;
+        this.om = om;
+    }
+
+    public Document generate(String type, String role, LocalDate from, LocalDate to,
+                             boolean confirmedOnly, boolean resumeOnly) {
+        List<WorkItem> ws = items.findInPeriod(from, to, confirmedOnly, resumeOnly);
+        if (ws.isEmpty()) {
+            throw new IllegalStateException("조건에 맞는 작업이 없습니다. 작업 묶기를 먼저 하거나, '확정한 작업만' 조건을 풀어 보세요.");
+        }
+        boolean external = !DocType.EVAL.equals(type);
+        String input = buildInput(ws, external, from, to);
+        String system = Prompts.document(type, DocType.roleLabel(role));
+        LlmRouter.Result res = llm.complete(LlmTask.DOCUMENT, system, input);
+
+        Document d = new Document();
+        d.type = type;
+        d.targetRole = role;
+        d.periodFrom = from;
+        d.periodTo = to;
+        d.contentMd = res.text().strip();
+        d.title = titleOf(d.contentMd, DocType.label(type) + " " + (from == null ? "전체" : from + " ~ " + to));
+        d.model = res.model();
+        d.promptVersion = Prompts.VERSION;
+        docs.insert(d);
+
+        Set<Long> ids = new HashSet<>();
+        for (WorkItem w : ws) ids.add(w.id);
+        Set<Long> cited = new LinkedHashSet<>();
+        Matcher m = WORK_REF.matcher(d.contentMd);
+        while (m.find()) {
+            long id = Long.parseLong(m.group(1));
+            if (ids.contains(id)) cited.add(id);
+        }
+        for (Long id : cited.isEmpty() ? ids : cited) docs.insertSource(d.id, id);
+        return d;
+    }
+
+    String buildInput(List<WorkItem> ws, boolean external, LocalDate from, LocalDate to) {
+        Map<Long, Repo> repoCache = new HashMap<>();
+        StringBuilder sb = new StringBuilder();
+        sb.append("대상 기간: ").append(from == null ? "전체" : from + " ~ " + to).append("\n");
+        if (external) sb.append("(외부용 문서: 프로젝트는 '외부용 이름'으로, 고객사는 일반화해서 쓸 것)\n");
+        sb.append("\n");
+        for (WorkItem w : ws) {
+            Repo r = repoCache.computeIfAbsent(w.repositoryId, repos::find);
+            sb.append("## [W").append(w.id).append("] ").append(w.title).append('\n');
+            sb.append("- 프로젝트: ").append(nz(r.projectName, r.name))
+                    .append(" / 외부용 이름: ").append(r.exportName);
+            if (r.clientName != null && !r.clientName.isBlank()) sb.append(" / 고객사: ").append(r.clientName);
+            if (r.myRole != null && !r.myRole.isBlank()) sb.append(" / 내 역할: ").append(r.myRole);
+            sb.append('\n');
+            if (w.startedAt != null) sb.append("- 기간: ").append(w.startedAt.toLocalDate()).append(" ~ ").append(w.endedAt.toLocalDate()).append('\n');
+            sb.append("- 상태: ").append(w.isConfirmed() ? "확정" : "초안")
+                    .append(" / 영향: ").append(nz(w.impact, "-"))
+                    .append(" / 이력서 후보: ").append(w.resumeCandidate ? "예" : "아니오")
+                    .append(" / 커밋 ").append(w.commitCount).append("개\n");
+            if (w.problem != null) sb.append("- 문제: ").append(w.problem).append('\n');
+            if (w.solution != null) sb.append("- 해결: ").append(w.solution).append('\n');
+            if (w.result != null) sb.append("- 결과: ").append(w.result).append('\n');
+            sb.append("- 기술: ").append(techList(w.techStack)).append('\n');
+            for (WorkItemNote n : notes.findByWorkItem(w.id)) {
+                if (n.isAnswered()) sb.append("- 사용자 메모: ").append(n.question).append(" → ").append(n.answer).append('\n');
+            }
+            int k = 0;
+            for (CommitLog c : commits.findByWorkItem(w.id)) {
+                if (c.draft != null && k++ < 3) sb.append("- 커밋 문장 초안: ").append(c.draft).append('\n');
+            }
+            sb.append('\n');
+        }
+        return sb.toString();
+    }
+
+    String techList(String json) {
+        try {
+            List<String> l = new ArrayList<>();
+            for (JsonNode n : om.readTree(json == null ? "[]" : json)) l.add(n.asText());
+            return l.isEmpty() ? "-" : String.join(", ", l);
+        } catch (Exception e) {
+            return "-";
+        }
+    }
+
+    static String titleOf(String md, String fallback) {
+        for (String line : md.split("\n")) {
+            String t = line.trim();
+            if (t.startsWith("# ")) return t.substring(2).trim();
+        }
+        return fallback;
+    }
+
+    private static String nz(String s, String d) {
+        return s == null || s.isBlank() ? d : s;
+    }
+}
