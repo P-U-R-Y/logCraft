@@ -32,7 +32,10 @@ import java.util.concurrent.locks.ReentrantLock;
 public class ExportService {
 
     private static final Logger log = LoggerFactory.getLogger(ExportService.class);
-    private static final String HEADER = "<!-- career-log-assistant가 만든 파일입니다. 직접 고치면 다음 내보내기에서 덮어씁니다. -->\n\n";
+    private static final String MARKER = "<!-- career-log-assistant가 만든 파일입니다.";
+    private static final String HEADER = MARKER + " 직접 고치면 다음 내보내기에서 덮어씁니다. -->\n\n";
+    /** 이 프로그램이 관리하는 폴더. 이 밖의 파일은 건드리지 않고, git add 도 이 폴더만 한다 */
+    static final List<String> MANAGED_DIRS = List.of("projects", "resume", "evaluation");
 
     private final WorkItemMapper items;
     private final NoteMapper notes;
@@ -82,7 +85,8 @@ public class ExportService {
             Path root = Path.of(cfg.exportPath());
             checkTarget(root);
             Properties cache = loadCache();
-            for (Map.Entry<String, String> e : build().entrySet()) {
+            Map<String, String> built = build();
+            for (Map.Entry<String, String> e : built.entrySet()) {
                 String masked = sanitizer.sanitize(e.getValue());
                 String key = e.getKey();
                 String hash = sha(masked);
@@ -101,15 +105,28 @@ public class ExportService {
                 }
                 cache.setProperty(key + ".src", hash);
             }
+            // 내보내기를 끄거나 지운 작업·문서의 파일은 저장소에서도 지운다 (공개된 채 남지 않게)
+            for (String stale : staleFiles(root, built.keySet())) {
+                Files.delete(root.resolve(stale));
+                cache.remove(stale + ".src");
+                changed.add(stale + " (삭제)");
+            }
             saveCache(cache);
 
-            git(root, "add", "-A");
-            String status = git(root, "status", "--porcelain").trim();
+            List<String> add = new ArrayList<>(List.of("add", "-A", "--"));
+            add.addAll(MANAGED_DIRS);
+            git(root, add.toArray(String[]::new));
+            List<String> st = new ArrayList<>(List.of("status", "--porcelain", "--"));
+            st.addAll(MANAGED_DIRS);
+            String status = git(root, st.toArray(String[]::new)).trim();
             if (status.isEmpty()) {
                 result.status = "NO_CHANGE";
                 result.message = "바뀐 내용이 없습니다";
             } else {
-                git(root, "commit", "-m", "docs: update career log " + LocalDate.now());
+                // 관리 폴더만 커밋한다 (사용자가 따로 올려 둔 변경은 섞지 않는다)
+                List<String> commit = new ArrayList<>(List.of("commit", "-m", "docs: update career log " + LocalDate.now(), "--"));
+                commit.addAll(MANAGED_DIRS);
+                git(root, commit.toArray(String[]::new));
                 result.gitCommitHash = git(root, "rev-parse", "HEAD").trim();
                 if (cfg.exportPush()) {
                     git(root, "push");
@@ -167,6 +184,27 @@ public class ExportService {
             files.putIfAbsent("evaluation/" + name + ".md", d.contentMd);
         }
         return files;
+    }
+
+    /** 관리 폴더 안에서 이 프로그램이 만든 파일(표시 줄로 확인) 중 이번에 만들지 않은 것 */
+    static List<String> staleFiles(Path root, Set<String> keep) throws IOException {
+        List<String> out = new ArrayList<>();
+        for (String dir : MANAGED_DIRS) {
+            Path d = root.resolve(dir);
+            if (!Files.isDirectory(d)) continue;
+            try (var files = Files.walk(d)) {
+                for (Path f : files.filter(Files::isRegularFile).filter(p -> p.toString().endsWith(".md")).toList()) {
+                    String key = root.relativize(f).toString().replace('\\', '/');
+                    if (keep.contains(key)) continue;
+                    String head;
+                    try (var r = Files.newBufferedReader(f, StandardCharsets.UTF_8)) {
+                        head = r.readLine();
+                    }
+                    if (head != null && head.startsWith(MARKER)) out.add(key);
+                }
+            }
+        }
+        return out;
     }
 
     private Optional<Document> latest(String type) {
