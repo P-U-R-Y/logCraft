@@ -98,7 +98,7 @@ public class JobService {
                 job.message = result == null ? "완료" : result;
                 job.status = "DONE";
             } catch (Exception e) {
-                job.message = e.getMessage() == null ? e.toString() : e.getMessage();
+                job.message = dev.logcraft.support.UserMessages.of(e);
                 job.status = "FAILED";
                 log.warn("background job '{}' failed: {}", label, job.message);
             } finally {

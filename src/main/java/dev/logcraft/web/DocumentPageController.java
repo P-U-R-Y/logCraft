@@ -97,8 +97,7 @@ public class DocumentPageController {
 
     @GetMapping("/documents/{id}")
     public String document(@PathVariable long id, Model m) {
-        Document d = docs.find(id);
-        if (d == null) return "redirect:/documents";
+        Document d = dev.logcraft.support.NotFoundException.require(docs.find(id), "문서");
         m.addAttribute("d", d);
         m.addAttribute("html", md.html(d.contentMd));
         m.addAttribute("roleLabel", DocType.focusLabel(d.targetRole));
@@ -116,8 +115,11 @@ public class DocumentPageController {
     public String saveDocument(@PathVariable long id, @RequestParam String title, @RequestParam String contentMd,
                                RedirectAttributes ra) {
         return Flash.act(ra, "/documents/" + id, () -> {
-            Document d = docs.find(id);
-            d.title = title;
+            Document d = dev.logcraft.support.NotFoundException.require(docs.find(id), "문서");
+            if (title == null || title.isBlank()) throw new IllegalArgumentException("제목을 적어 주세요");
+            if (title.length() > 300) throw new IllegalArgumentException("제목은 300자 안으로 적어 주세요");
+            if (contentMd != null && contentMd.length() > 200_000) throw new IllegalArgumentException("문서가 너무 깁니다 (20만 자 이하)");
+            d.title = title.strip();
             d.contentMd = contentMd;
             docs.update(d);
             return "저장했습니다";

@@ -114,7 +114,7 @@ public class AnalysisService {
             JsonNode j = JsonExtractor.extract(om, res.text());
 
             c.summary = JsonExtractor.textOrNull(j, "summary");
-            c.category = JsonExtractor.textOrNull(j, "type");
+            c.category = clip(JsonExtractor.textOrNull(j, "type"), 30); // DB 칸 크기를 넘는 LLM 답이 실패로 이어지지 않게
             c.resumeValue = normalizeValue(JsonExtractor.textOrNull(j, "resume_value"));
             c.techTags = arrayOrEmpty(j.get("tech"));
             boolean notTarget = "대상 아님".equals(c.resumeValue);
@@ -172,6 +172,10 @@ public class AnalysisService {
             if (!s.isEmpty()) out.add(s);
         });
         return out.toString();
+    }
+
+    private static String clip(String s, int max) {
+        return s == null ? null : (s.length() > max ? s.substring(0, max) : s);
     }
 
     private static String normalizeValue(String v) {

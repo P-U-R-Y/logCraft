@@ -54,7 +54,7 @@ public class WorkItemPageController {
 
     @PostMapping("/work-items/suggest")
     public String suggest(@RequestParam long repoId, RedirectAttributes ra) {
-        Repo r = repos.find(repoId);
+        Repo r = dev.logcraft.support.NotFoundException.require(repos.find(repoId), "저장소");
         jobs.submit("작업 묶기: " + r.name, p -> {
             p.resultUrl("/work-items?repoId=" + repoId);
             List<Long> ids = workItems.suggest(repoId, true, p);
@@ -127,8 +127,7 @@ public class WorkItemPageController {
 
     @GetMapping("/work-items/{id}")
     public String workItem(@PathVariable long id, Model m) {
-        WorkItem w = items.find(id);
-        if (w == null) return "redirect:/work-items";
+        WorkItem w = dev.logcraft.support.NotFoundException.require(items.find(id), "작업 W" + id);
         m.addAttribute("w", w);
         m.addAttribute("commits", commits.findByWorkItem(id));
         m.addAttribute("notes", notes.findByWorkItem(id));

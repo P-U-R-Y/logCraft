@@ -46,6 +46,8 @@ public class DocumentService {
      */
     public Document generate(String type, String focus, LocalDate from, LocalDate to,
                              boolean confirmedOnly, boolean highlightOnly) {
+        if (from != null && to != null && from.isAfter(to)) throw new IllegalArgumentException("기간 시작이 끝보다 늦습니다");
+        if (focus != null && focus.length() > 200) throw new IllegalArgumentException("강조할 관점은 200자 안으로 적어 주세요");
         DocumentTypes.Kind kind = types.find(type).orElseThrow(() -> new IllegalArgumentException("알 수 없는 문서 종류: " + type));
         List<WorkItem> ws = items.findInPeriod(from, to, confirmedOnly, highlightOnly);
         if (ws.isEmpty()) {
@@ -62,7 +64,7 @@ public class DocumentService {
         d.periodFrom = from;
         d.periodTo = to;
         d.contentMd = res.text().strip();
-        d.title = titleOf(d.contentMd, kind.label() + " " + (from == null ? "전체" : from + " ~ " + to));
+        d.title = clipTitle(titleOf(d.contentMd, kind.label() + " " + (from == null ? "전체" : from + " ~ " + to)));
         d.model = res.model();
         d.promptVersion = Prompts.DOCUMENT.label();
         docs.insert(d);
@@ -122,6 +124,10 @@ public class DocumentService {
         } catch (Exception e) {
             return "-";
         }
+    }
+
+    private static String clipTitle(String t) {
+        return t.length() > 300 ? t.substring(0, 300) : t;
     }
 
     static String titleOf(String md, String fallback) {

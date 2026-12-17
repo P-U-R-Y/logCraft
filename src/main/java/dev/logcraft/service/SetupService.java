@@ -150,7 +150,7 @@ public class SetupService {
     public int skipBefore(long repoId, LocalDate before) {
         if (before == null) throw new IllegalArgumentException("날짜를 고르세요");
         int n = commits.skipPendingBefore(repoId, before.atStartOfDay(ZoneId.systemDefault()).toOffsetDateTime());
-        Repo r = repos.find(repoId);
+        Repo r = dev.logcraft.support.NotFoundException.require(repos.find(repoId), "저장소");
         if (r.backfillFrom == null || r.backfillFrom.isBefore(before)) {
             r.backfillFrom = before;
             repos.update(r);
@@ -160,7 +160,7 @@ public class SetupService {
 
     /** 날짜 기준으로 건너뛴 커밋을 다시 분석 대기로, 백필 날짜도 비운다 */
     public int unskip(long repoId) {
-        Repo r = repos.find(repoId);
+        Repo r = dev.logcraft.support.NotFoundException.require(repos.find(repoId), "저장소");
         r.backfillFrom = null;
         repos.update(r);
         return commits.unskip(repoId);

@@ -77,8 +77,10 @@ public class SettingsPageController {
                            RedirectAttributes ra) {
         String target = Flash.localPath(back, "/settings");
         return Flash.act(ra, target, () -> {
-            if (email == null || !email.contains("@")) throw new IllegalArgumentException("이메일 형식이 아닙니다");
-            settings.addAuthorEmail(email.trim());
+            String e = email == null ? "" : email.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!e.matches("[^\\s@]{1,64}@[^\\s@]{1,190}\\.[^\\s@]{1,63}")) throw new IllegalArgumentException("이메일 형식이 아닙니다: " + email);
+            if (settings.authorEmails().contains(e)) return "이미 등록한 이메일입니다";
+            settings.addAuthorEmail(e);
             for (Repo x : repos.findActive()) scanService.scanAndAnalyzeAsync(x.id);
             return "추가했습니다. 이 이메일로 작성된 커밋을 백그라운드에서 다시 모읍니다";
         });

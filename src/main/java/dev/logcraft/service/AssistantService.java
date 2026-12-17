@@ -48,6 +48,8 @@ public class AssistantService {
 
     public String ask(String question, LocalDate from, LocalDate to) {
         if (question == null || question.isBlank()) throw new IllegalArgumentException("질문을 입력하세요");
+        if (question.length() > 4000) throw new IllegalArgumentException("질문은 4000자 안으로 적어 주세요");
+        if (from != null && to != null && from.isAfter(to)) throw new IllegalArgumentException("기간 시작이 끝보다 늦습니다");
         List<AssistantMessage> recent = settings.recentMessages(6);
 
         List<WorkItem> ws = items.findInPeriod(from, to, false, false);

@@ -47,14 +47,14 @@ public class RepoService {
     }
 
     public String installHook(long id) throws IOException {
-        Repo r = repos.find(id);
+        Repo r = dev.logcraft.support.NotFoundException.require(repos.find(id), "저장소");
         HookInstaller.Result res = hooks.install(r.localPath);
         repos.setHookInstalled(id, true);
         return res.message();
     }
 
     public void uninstallHook(long id) throws IOException {
-        Repo r = repos.find(id);
+        Repo r = dev.logcraft.support.NotFoundException.require(repos.find(id), "저장소");
         hooks.uninstall(r.localPath);
         repos.setHookInstalled(id, false);
     }

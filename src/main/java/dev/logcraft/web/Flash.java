@@ -52,9 +52,35 @@ public class Flash {
             String msg = a.run();
             if (msg != null) ra.addFlashAttribute("ok", msg);
         } catch (Exception e) {
-            ra.addFlashAttribute("error", e.getMessage() == null ? e.toString() : e.getMessage());
+            ra.addFlashAttribute("error", dev.logcraft.support.UserMessages.of(e));
         }
         return "redirect:" + redirect;
+    }
+
+    // ------------------------------------------------------------------ 화면 오류 (모든 화면 컨트롤러 공통)
+    /** 없는 작업·문서 등을 열었을 때 */
+    @org.springframework.web.bind.annotation.ExceptionHandler(dev.logcraft.support.NotFoundException.class)
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NOT_FOUND)
+    public String notFound(dev.logcraft.support.NotFoundException e, org.springframework.ui.Model m) {
+        return errorPage(m, 404, "찾을 수 없습니다", e.getMessage());
+    }
+
+    /** 주소의 숫자·날짜가 잘못됐거나 필요한 값이 빠졌을 때 */
+    @org.springframework.web.bind.annotation.ExceptionHandler({
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.validation.BindException.class})
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.BAD_REQUEST)
+    public String badRequest(Exception e, org.springframework.ui.Model m) {
+        return errorPage(m, 400, "입력값을 확인해 주세요", "주소나 입력값의 형식이 올바르지 않습니다 (숫자·날짜 형식 등). 이전 화면으로 돌아가 다시 시도해 주세요");
+    }
+
+    private String errorPage(org.springframework.ui.Model m, int status, String title, String message) {
+        m.addAttribute("status", status);
+        m.addAttribute("title", title);
+        m.addAttribute("message", message);
+        m.addAttribute("page", "");
+        return "error";
     }
 
     /** 다른 사이트로 가는 redirect 를 막는다 */

@@ -108,7 +108,7 @@ public class ApiController {
 
     @GetMapping("/documents/{id}")
     public Map<String, Object> document(@PathVariable long id) {
-        return Map.of("document", docs.find(id), "sources", docs.sourceIds(id));
+        return Map.of("document", dev.logcraft.support.NotFoundException.require(docs.find(id), "문서"), "sources", docs.sourceIds(id));
     }
 
     /** AI 비서 (화면의 채팅창이 쓴다) */
@@ -140,8 +140,19 @@ public class ApiController {
         return out;
     }
 
+    @ExceptionHandler(dev.logcraft.support.NotFoundException.class)
+    public ResponseEntity<Map<String, String>> notFound(Exception e) {
+        return ResponseEntity.status(404).body(Map.of("error", e.getMessage()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> error(Exception e) {
-        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? e.toString() : e.getMessage()));
+        int status = dev.logcraft.support.UserMessages.isExpected(e)
+                || e instanceof org.springframework.web.bind.MissingServletRequestParameterException
+                || e instanceof org.springframework.http.converter.HttpMessageNotReadableException
+                || e instanceof java.time.format.DateTimeParseException ? 400 : 500;
+        String msg = status == 400 && !dev.logcraft.support.UserMessages.isExpected(e)
+                ? "요청 형식이 올바르지 않습니다" : dev.logcraft.support.UserMessages.of(e);
+        return ResponseEntity.status(status).body(Map.of("error", msg));
     }
 }

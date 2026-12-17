@@ -124,7 +124,7 @@ public class WorkItemService {
 
     /** 작업 요약(문제/해결/결과/기술/영향)과 보강 질문을 만든다. 사용자가 답한 메모를 반영한다. */
     public void summarize(long id) {
-        WorkItem w = items.find(id);
+        WorkItem w = dev.logcraft.support.NotFoundException.require(items.find(id), "작업 W" + id);
         List<CommitLog> cs = commits.findByWorkItem(id);
         List<WorkItemNote> ns = notes.findByWorkItem(id);
 
@@ -152,7 +152,7 @@ public class WorkItemService {
         w.solution = JsonExtractor.textOrNull(j, "solution");
         w.result = JsonExtractor.textOrNull(j, "result");
         w.techStack = array(j.get("tech_stack"));
-        w.impact = JsonExtractor.textOrNull(j, "impact");
+        w.impact = normalizeImpact(JsonExtractor.textOrNull(j, "impact"));
         w.model = res.model();
         w.promptVersion = Prompts.WORK_SUMMARY.label();
         items.updateSummary(w);
@@ -181,7 +181,9 @@ public class WorkItemService {
     }
 
     public void updateEditable(WorkItem form) {
-        WorkItem w = items.find(form.id);
+        WorkItem w = dev.logcraft.support.NotFoundException.require(items.find(form.id), "작업 W" + form.id);
+        if (form.title == null || form.title.isBlank()) throw new IllegalArgumentException("작업 제목을 적어 주세요");
+        if (form.title.length() > 290) throw new IllegalArgumentException("작업 제목은 290자 안으로 적어 주세요");
         w.title = form.title;
         w.problem = blankToNull(form.problem);
         w.solution = blankToNull(form.solution);
@@ -241,11 +243,13 @@ public class WorkItemService {
     }
 
     public void answer(long noteId, String answer) {
+        if (answer != null && answer.length() > 4000) throw new IllegalArgumentException("답은 4000자 안으로 적어 주세요");
         notes.answer(noteId, answer == null ? "" : answer.trim());
     }
 
     public void addMemo(long workItemId, String memo) {
-        if (memo == null || memo.isBlank()) return;
+        if (memo == null || memo.isBlank()) throw new IllegalArgumentException("메모 내용을 적어 주세요");
+        if (memo.length() > 4000) throw new IllegalArgumentException("메모는 4000자 안으로 적어 주세요");
         WorkItemNote n = new WorkItemNote();
         n.workItemId = workItemId;
         n.question = "직접 남긴 메모";
@@ -288,6 +292,13 @@ public class WorkItemService {
 
     private static String norm(String s) {
         return s == null ? "" : s.replaceAll("\\s+", "").toLowerCase();
+    }
+
+    /** 상 / 중 / 하 만 (DB 칸이 짧고, 화면 표시도 이 셋을 기준으로 한다) */
+    static String normalizeImpact(String v) {
+        if (v == null) return null;
+        String s = v.replace(" ", "");
+        return s.startsWith("상") ? "상" : s.startsWith("중") ? "중" : s.startsWith("하") ? "하" : null;
     }
 
     private static String blankToNull(String s) {

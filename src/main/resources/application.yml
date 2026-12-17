@@ -5,6 +5,13 @@ server:
     encoding:
       charset: UTF-8
       force: true
+  # 오류 화면: 사용자가 고칠 수 있는 안내만 보여 주고 내부 정보(스택, 예외 이름)는 숨긴다
+  error:
+    include-message: always
+    include-stacktrace: never
+    include-exception: false
+    whitelabel:
+      enabled: false
 
 spring:
   application:

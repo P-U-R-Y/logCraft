@@ -142,7 +142,7 @@ public class RepoPageController {
     @PostMapping("/repos/{id}/toggle")
     public String toggle(@PathVariable long id, RedirectAttributes ra) {
         return Flash.act(ra, "/repos", () -> {
-            Repo r = repos.find(id);
+            Repo r = dev.logcraft.support.NotFoundException.require(repos.find(id), "저장소");
             repos.setActive(id, !r.active);
             return r.active ? "비활성화했습니다" : "활성화했습니다";
         });
