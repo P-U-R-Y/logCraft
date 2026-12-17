@@ -45,4 +45,17 @@ class LocalOnlyFilterTest {
         assertEquals(403, status("GET", "127.0.0.1:9999", null));
         assertEquals(403, status("GET", null, null));
     }
+
+    @Test
+    void sendsSecurityHeaders() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/");
+        req.addHeader("Host", "127.0.0.1:18080");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        filter.doFilter(req, res, new MockFilterChain());
+        assertTrue(res.getHeader("Content-Security-Policy").contains("script-src 'self'"));
+        assertEquals("DENY", res.getHeader("X-Frame-Options"));
+        // no-referrer 면 브라우저 폼 POST 의 Origin 이 "null" 이 되어 모든 저장이 막힌다
+        assertEquals("same-origin", res.getHeader("Referrer-Policy"));
+        assertEquals("nosniff", res.getHeader("X-Content-Type-Options"));
+    }
 }

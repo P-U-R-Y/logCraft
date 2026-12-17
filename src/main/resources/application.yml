@@ -75,6 +75,20 @@ app:
       - "**/*.svg"
       - "**/*.woff*"
       - "**/*.jar"
+      # 비밀이 들어 있기 쉬운 파일: 내용은 LLM 에 보내지 않고 이름만 알린다
+      - "**/.env"
+      - "**/.env.*"
+      - "**/*.pem"
+      - "**/*.key"
+      - "**/*.p12"
+      - "**/*.pfx"
+      - "**/*.jks"
+      - "**/*.keystore"
+      - "**/id_rsa*"
+      - "**/id_ed25519*"
+      - "**/*credentials*"
+      - "**/*secret*"
+      - "**/*.tfstate"
   llm:
     # 엔진: claude-cli / anthropic / ollama / mock
     commit-engine: claude-cli     # 커밋 분석 (코드를 읽는 단계)

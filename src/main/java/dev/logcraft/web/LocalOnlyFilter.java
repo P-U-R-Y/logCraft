@@ -47,7 +47,24 @@ public class LocalOnlyFilter extends OncePerRequestFilter {
             res.sendError(HttpServletResponse.SC_FORBIDDEN, "다른 웹사이트에서 보낸 요청은 받지 않습니다");
             return;
         }
+        securityHeaders(res);
         chain.doFilter(req, res);
+    }
+
+    /**
+     * 브라우저 보안 헤더. 화면은 이 서버의 파일만 쓰므로 다른 출처의 스크립트·프레임·폼 전송을 모두 막는다.
+     * (LLM 이 만든 문서도 화면에 보이므로, 혹시 스크립트가 섞여도 실행되지 않게 하는 마지막 방어선)
+     */
+    static void securityHeaders(HttpServletResponse res) {
+        res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                + "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+        res.setHeader("X-Frame-Options", "DENY");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        // no-referrer 로 두면 브라우저가 폼 POST 의 Origin 을 "null" 로 보내 아래 CSRF 검사에 막힌다.
+        // same-origin: 같은 주소로는 출처를 보내고, 바깥 사이트로는 아무것도 보내지 않는다
+        res.setHeader("Referrer-Policy", "same-origin");
+        res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+        res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
     }
 
     boolean isLocalHost(String hostHeader) {

@@ -69,6 +69,7 @@ public class ClaudeCliEngine implements LlmEngine {
             cmd.add("--model");
             cmd.add(model);
         }
+        cmd.addAll(isolationFlags(resolveCommand()));
         String stdin = "# 지시\n" + system + "\n\n# 입력\n" + user + "\n";
 
         ProcessBuilder pb = new ProcessBuilder(cmd).directory(workDir.toFile());
@@ -164,6 +165,69 @@ public class ClaudeCliEngine implements LlmEngine {
 
     private volatile List<String> resolved;
 
+    // ------------------------------------------------------------------ 실행 격리
+    private volatile List<String> isolation;
+    private volatile List<String> isolationFor;
+
+    /**
+     * 분석할 커밋 diff 는 남이 쓴 글일 수도 있다. 그 안의 지시(프롬프트 인젝션)가 사용자의 도구나 MCP 서버를
+     * 움직이지 못하게, 도구·MCP·저장 세션·슬래시 명령을 모두 끄고 한두 턴 안에 끝내게 한다.
+     * 오래된 Claude Code 는 모르는 옵션에서 실패하므로, --help 에 있는 옵션만 붙인다.
+     */
+    List<String> isolationFlags(List<String> base) {
+        List<String> f = isolation;
+        if (f != null && base.equals(isolationFor)) return f;
+        String help = helpText(base);
+        f = isolationFlagsFor(help);
+        isolation = f;
+        isolationFor = base;
+        log.info("claude 실행 격리 옵션: {}", f.isEmpty() ? "(지원하는 옵션 없음 — Claude Code 업데이트 권장)" : f);
+        return f;
+    }
+
+    static List<String> isolationFlagsFor(String help) {
+        List<String> f = new ArrayList<>();
+        if (help.contains("--disallowedTools") || help.contains("--disallowed-tools")) {
+            f.add("--disallowedTools");
+            f.add("*");
+        }
+        if (help.contains("--strict-mcp-config")) f.add("--strict-mcp-config");
+        if (help.contains("--no-session-persistence")) f.add("--no-session-persistence");
+        if (help.contains("--disable-slash-commands")) f.add("--disable-slash-commands");
+        if (help.contains("--max-turns")) {
+            f.add("--max-turns");
+            f.add("2");
+        }
+        return List.copyOf(f);
+    }
+
+    /** 설정 화면 표시용: 도구·MCP 차단이 적용되는지 */
+    public boolean isolated() {
+        try {
+            List<String> f = isolationFlags(resolveCommand());
+            return f.contains("--disallowedTools") && f.contains("--strict-mcp-config");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String helpText(List<String> base) {
+        try {
+            List<String> cmd = new ArrayList<>(base);
+            cmd.add("--help");
+            Process p = new ProcessBuilder(cmd).directory(workDir.toFile()).redirectErrorStream(true).start();
+            p.getOutputStream().close();
+            CompletableFuture<byte[]> out = readAsync(p.getInputStream());
+            if (!p.waitFor(20, TimeUnit.SECONDS)) {
+                killTree(p);
+                return "";
+            }
+            return new String(out.get(5, TimeUnit.SECONDS), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /** 지금 쓰는 claude 실행 명령 (설정 화면 표시용) */
     public String describeCommand() {
         try {
@@ -184,6 +248,7 @@ public class ClaudeCliEngine implements LlmEngine {
         List<String> r = resolved;
         if (r != null && java.util.Objects.equals(configured, resolvedFor)) return r; // 설정이 바뀌면 다시 찾는다
         resolvedFor = configured;
+        isolation = null; // 실행 파일이 바뀌면 지원 옵션도 다시 확인
         if (configured != null) {
             r = configured;
         } else if (WINDOWS) {

@@ -36,7 +36,7 @@ public class Sanitizer {
 
     public String sanitize(String text) {
         if (text == null) return null;
-        String t = text;
+        String t = dev.logcraft.llm.SecretRedactor.redact(text);
         // 주소류를 먼저 지운다 (이름을 먼저 바꾸면 'dev@고객사.com' 처럼 패턴이 깨져 남는다)
         t = EMAIL.matcher(t).replaceAll("(이메일)");
         t = URL.matcher(t).replaceAll("(URL)");

@@ -150,7 +150,8 @@ public class AnalysisService {
         if (repo.myRole != null) sb.append(" / 내 역할: ").append(repo.myRole);
         sb.append("\n브랜치: ").append(c.branch == null ? "(알 수 없음)" : c.branch);
         sb.append("\n커밋: ").append(c.shortHash()).append(" (").append(c.committedAt.toLocalDate()).append(")\n\n");
-        sb.append("## 커밋 메시지\n").append(c.message).append("\n\n");
+        // 커밋 메시지와 diff 는 외부 LLM 으로 나가므로 비밀값을 먼저 가린다
+        sb.append("## 커밋 메시지\n").append(dev.logcraft.llm.SecretRedactor.redact(c.message)).append("\n\n");
         sb.append("## 변경 파일 (+추가/-삭제 줄)\n");
         JsonNode files = om.readTree(c.files == null ? "[]" : c.files);
         for (JsonNode f : files) {
@@ -159,7 +160,7 @@ public class AnalysisService {
             if (f.path("excluded").asBoolean(false)) sb.append(" [분석 제외]");
             sb.append('\n');
         }
-        sb.append("\n## diff\n").append(diff);
+        sb.append("\n## diff\n").append(dev.logcraft.llm.SecretRedactor.redact(diff));
         return sb.toString();
     }
 

@@ -33,11 +33,24 @@ public final class AppHome {
     /** 정한 값을 시스템 속성으로 넘긴다. 이미 -Dlogcraft.home 으로 정했으면 그대로 쓴다 */
     public static Layout init() {
         Layout l = resolve(Path.of(System.getProperty("user.home")), System.getProperty("logcraft.home"));
+        restrictToOwner(l.home());
         System.setProperty("logcraft.home", l.home().toString());
         System.setProperty("logcraft.db", l.dbBase().toString().replace('\\', '/'));
         System.setProperty("logcraft.db-user", l.user());
         System.setProperty("logcraft.db-password", l.password());
         return l;
+    }
+
+    /** macOS·Linux 에서는 데이터 폴더를 본인만 읽을 수 있게 (Windows 는 사용자 폴더 권한을 따른다) */
+    static void restrictToOwner(Path home) {
+        try {
+            Files.createDirectories(home);
+            if (Files.getFileStore(home).supportsFileAttributeView("posix")) {
+                Files.setPosixFilePermissions(home, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+            }
+        } catch (Exception e) {
+            log.debug("데이터 폴더 권한을 바꾸지 못했습니다: {}", e.toString());
+        }
     }
 
     public static Path home() {
