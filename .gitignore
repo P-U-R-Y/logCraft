@@ -7,3 +7,4 @@ config/application-local.yml
 java-home.txt
 *.log
 .env
+__pycache__/

@@ -5,6 +5,10 @@
 "지난달에 뭘 했더라?"를 커밋 로그를 뒤져 가며 다시 맞추지 않도록, **커밋하는 순간의 맥락**(메시지와 바뀐 코드)을 바로 정리해 둡니다.
 사람에게는 코드에 없는 정보(수치, 배경)만 짧게 묻습니다. 모든 기록은 내 PC 안에만 저장됩니다.
 
+![logCraft 화면 흐름: AI 비서 → 타임라인 → 작업 → 보강 질문 → 문서](docs/images/flow.gif)
+
+<sub>데모 모드 화면입니다. 가상의 예시 저장소로 만든 데이터이며, 직접 실행해 볼 수 있습니다 → [데모로 둘러보기](#데모로-둘러보기)</sub>
+
 ```mermaid
 flowchart LR
     A[git commit] -->|post-commit 훅| B[logCraft<br/>127.0.0.1]
@@ -38,6 +42,29 @@ flowchart LR
 | AI 비서 빠른 질문 버튼 | 설정 → 동작 설정 |
 | LLM 엔진·모델, 분석 속도, 하루 한도, 쉬는 시간 | 설정 / 사용량 |
 | 내보내기 위치·시각·정제 규칙 | 설정 |
+
+## 데모로 둘러보기
+
+내 저장소를 등록하거나 LLM 을 연결하지 않고, 전체 흐름이 채워진 상태를 바로 볼 수 있습니다.
+
+```bash
+run.bat --demo      # Windows
+./run.sh --demo     # macOS / Linux
+```
+
+http://127.0.0.1:18081 에서 가상의 '쇼핑몰 주문 API' 저장소(커밋 14개)로 수집 → 분석 → 작업 묶기 → 보강 질문 → 문서 → AI 비서까지 만들어진 화면이 열립니다.
+
+- LLM 대신 미리 써 둔 결과를 돌려주는 데모 엔진을 쓰고, 그 밖의 처리는 실제 코드 그대로입니다.
+- 데이터는 `~/.logcraft-demo` 에 따로 저장되어 실제 기록(`~/.logcraft`)과 섞이지 않고, 실행할 때마다 처음 상태로 돌아갑니다.
+- 데모에서도 버튼은 모두 동작합니다. 문서 종류를 추가하거나 질문에 답해 보세요.
+
+### 화면
+
+| | |
+| --- | --- |
+| ![AI 비서](docs/images/01-assistant.png) <br> **AI 비서** — 쌓인 기록만 근거로 대화형 정리 | ![타임라인](docs/images/02-timeline.png) <br> **타임라인** — 커밋마다 요약·중요도·성과 문장 초안 |
+| ![작업](docs/images/03-work-item.png) <br> **작업** — 커밋을 묶어 문제 / 해결 / 결과로 요약 | ![보강 질문](docs/images/04-questions.png) <br> **보강 질문** — 코드에 없는 수치·배경만 질문 |
+| ![문서](docs/images/05-document.png) <br> **문서** — 문장마다 근거 작업(W번호) 표시 | ![문서 종류](docs/images/06-documents.png) <br> **문서 종류** — 필요한 형식을 직접 정의 |
 
 ## 시작하기
 
@@ -132,15 +159,21 @@ src/main/java/dev/logcraft/
   service/  스캔·분석·작업·문서·비서·정제·내보내기·백업·한도·백그라운드 작업
   mapper/   MyBatis 매퍼
   web/      화면별 컨트롤러, JSON API, 로컬 전용 필터
+  demo/     데모 모드 (가상 시나리오, 데모 엔진, 데이터 생성)
 src/main/resources/
   prompts/        버전 붙은 프롬프트 (docs/PROMPTS.md)
+  demo/           데모용 가상 시나리오
   db/migration/   Flyway 스키마
   templates/ static/
 ```
 
 ```bash
-./mvnw test      # 단위 테스트 (프롬프트 버전 검사 포함)
+./mvnw test      # 단위 테스트 + 데모 시나리오로 전체 흐름 통합 테스트 (LLM 불필요)
 ./mvnw package   # target/logcraft.jar
+
+# README 화면 다시 찍기 (데모 모드로 띄워서 docs/images 에 저장)
+pip install playwright pillow && python -m playwright install chromium
+python scripts/capture_screenshots.py
 ```
 
 Java 17 · Spring Boot 3.5 · MyBatis · H2 · Flyway · JGit · Thymeleaf

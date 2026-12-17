@@ -3,6 +3,13 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.2.0] - 2026-12-17 — 데모 모드
+
+### 추가
+- `run.bat --demo` / `./run.sh --demo`: 가상 예시 저장소로 전체 흐름이 채워진 화면을 바로 확인 (별도 폴더·포트, 실행할 때마다 초기화)
+- 데모 시나리오로 수집부터 문서까지 한 번에 확인하는 통합 테스트
+- README 화면과 흐름 GIF, 이를 다시 찍는 스크립트 `scripts/capture_screenshots.py`
+
 ## [1.1.0] - 2026-12-17 — logCraft
 
 한 사람의 사용 방식에 맞춰져 있던 부분을 걷어내고, 처음 쓰는 사람도 자기 용도에 맞게 구성할 수 있게 했습니다.
