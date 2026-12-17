@@ -71,15 +71,15 @@ public class EnvironmentProbe {
     private Report detect() {
         List<Tool> tools = new ArrayList<>();
 
-        String cv = claude.version();
+        String cv = safely("claude", claude::version);
         boolean claudeOk = cv != null && cv.matches("(?s).*\\d+\\.\\d+.*");
         tools.add(new Tool("claude-cli", "Claude Code", claudeOk,
-                claudeOk ? cv + " · " + claude.describeCommand() : "찾지 못함",
+                claudeOk ? cv + " · " + safely("claude", claude::describeCommand) : "찾지 못함",
                 claudeOk ? "로그인 여부는 '연결 테스트'로 확인합니다" : "Claude Code 를 설치하고 터미널에서 claude 를 한 번 실행해 로그인하세요"));
 
-        String xv = codex.version();
+        String xv = safely("codex", codex::version);
         boolean codexInstalled = xv != null && xv.matches("(?s).*\\d+\\.\\d+.*");
-        Boolean codexLogin = codexInstalled ? codex.loggedIn() : null;
+        Boolean codexLogin = codexInstalled ? safely("codex", codex::loggedIn) : null;
         boolean codexOk = codexInstalled && !Boolean.FALSE.equals(codexLogin);
         tools.add(new Tool("codex-cli", "Codex", codexOk,
                 !codexInstalled ? "찾지 못함" : xv + (Boolean.FALSE.equals(codexLogin) ? " · 로그인 안 됨" : " · 로그인됨"),
@@ -105,6 +105,19 @@ public class EnvironmentProbe {
             }
         }
         return new Report(List.copyOf(tools), rec, OffsetDateTime.now());
+    }
+
+    /**
+     * 도구 하나를 확인하다 생긴 문제가 설정 화면 전체를 깨뜨리지 않게 한다.
+     * 그 도구는 '찾지 못함'으로 보이고, 원인은 로그에 남는다.
+     */
+    private static <T> T safely(String tool, java.util.function.Supplier<T> check) {
+        try {
+            return check.get();
+        } catch (RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger(EnvironmentProbe.class).warn("{} 확인 실패: {}", tool, e.toString());
+            return null;
+        }
     }
 
     private List<String> ollamaModels() {

@@ -4,7 +4,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -42,7 +44,24 @@ public final class CliProcess {
 
     private CliProcess() {}
 
+    /** Windows 기본 명령(where.exe 등)이 쓰는 콘솔 인코딩. -Dfile.encoding=UTF-8 로 실행해도 바뀌지 않는다 */
+    static final Charset NATIVE = nativeCharset();
+
+    private static Charset nativeCharset() {
+        try {
+            String n = System.getProperty("native.encoding", System.getProperty("sun.jnu.encoding"));
+            return n == null ? Charset.defaultCharset() : Charset.forName(n);
+        } catch (Exception e) {
+            return Charset.defaultCharset();
+        }
+    }
+
+    /** claude·codex 처럼 UTF-8 로 출력하는 명령 */
     public static Result run(List<String> cmd, Path workDir, String stdin, long timeoutSeconds) throws IOException {
+        return run(cmd, workDir, stdin, timeoutSeconds, StandardCharsets.UTF_8);
+    }
+
+    static Result run(List<String> cmd, Path workDir, String stdin, long timeoutSeconds, Charset outputCharset) throws IOException {
         ProcessBuilder pb = new ProcessBuilder(cmd);
         if (workDir != null) pb.directory(workDir.toFile());
         Process p;
@@ -64,8 +83,8 @@ public final class CliProcess {
                 throw new TimedOut("응답 시간 초과 (" + timeoutSeconds + "초)");
             }
             return new Result(p.exitValue(),
-                    new String(out.get(10, TimeUnit.SECONDS), StandardCharsets.UTF_8).trim(),
-                    new String(err.get(10, TimeUnit.SECONDS), StandardCharsets.UTF_8).trim());
+                    new String(out.get(10, TimeUnit.SECONDS), outputCharset).trim(),
+                    new String(err.get(10, TimeUnit.SECONDS), outputCharset).trim());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             killTree(p);
@@ -99,21 +118,14 @@ public final class CliProcess {
      */
     public static List<String> locate(String name, List<String> extraCandidates) {
         if (!WINDOWS) {
-            for (String c : extraCandidates) if (Files.isRegularFile(Path.of(c))) return List.of(c);
+            for (String c : extraCandidates) if (isFile(c)) return List.of(c);
             return List.of(name);
         }
-        List<String> candidates = new ArrayList<>();
-        String where = quiet(List.of("where.exe", name), null, 10);
-        if (where != null) {
-            for (String line : where.split("\\R")) {
-                String t = line.trim();
-                if (!t.isEmpty() && Files.isRegularFile(Path.of(t))) candidates.add(t);
-            }
-        }
+        List<String> candidates = new ArrayList<>(whereLines(name));
         candidates.addAll(extraCandidates);
         String exe = null, cmd = null;
         for (String c : candidates) {
-            if (!Files.isRegularFile(Path.of(c))) continue;
+            if (!isFile(c)) continue;
             String lower = c.toLowerCase();
             if (exe == null && lower.endsWith(".exe")) exe = c;
             if (cmd == null && (lower.endsWith(".cmd") || lower.endsWith(".bat"))) cmd = c;
@@ -121,6 +133,46 @@ public final class CliProcess {
         if (exe != null) return List.of(exe);
         if (cmd != null) return List.of("cmd", "/c", cmd);
         return List.of(name);
+    }
+
+    /**
+     * where.exe 가 찾은 경로들. 못 찾으면 where.exe 는 종료 코드 1 과 함께 stderr 에 안내문
+     * ("정보: 제공된 패턴에 해당되는 파일을 찾지 못했습니다.")을 쓰므로, 성공했을 때의 stdout 만 본다.
+     * 출력은 콘솔 코드 페이지(한국어 Windows 는 CP949)라 그 인코딩으로 읽는다.
+     */
+    static List<String> whereLines(String name) {
+        try {
+            Result r = run(List.of("where.exe", name), null, null, 10, NATIVE);
+            return r.ok() ? pathLines(r.stdout()) : List.of();
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    /** 여러 줄 출력에서 경로로 읽을 수 있는 줄만 (안내문·빈 줄은 건너뜀) */
+    static List<String> pathLines(String output) {
+        List<String> out = new ArrayList<>();
+        if (output == null) return out;
+        for (String line : output.split("\\R")) {
+            String t = line.trim();
+            if (!t.isEmpty() && toPath(t) != null) out.add(t);
+        }
+        return out;
+    }
+
+    /** 경로로 바꿀 수 없는 문자열(Windows 에서 ':' 나 '?' 가 엉뚱한 곳에 있는 등)이면 null. 예외를 던지지 않는다 */
+    public static Path toPath(String s) {
+        if (s == null || s.isBlank()) return null;
+        try {
+            return Path.of(s.trim());
+        } catch (InvalidPathException e) {
+            return null;
+        }
+    }
+
+    public static boolean isFile(String s) {
+        Path p = toPath(s);
+        return p != null && Files.isRegularFile(p);
     }
 
     /** 사용자가 적은 경로를 실행 명령으로 (.cmd/.bat 은 cmd /c 로 감싼다) */
@@ -132,7 +184,7 @@ public final class CliProcess {
     /** 실제로 찾은 파일인지 (이름만 돌려받은 경우는 false) */
     public static boolean found(List<String> cmd) {
         String last = cmd.get(cmd.size() - 1);
-        return Files.isRegularFile(Path.of(last)) || quiet(append(cmd, "--version"), null, 15) != null;
+        return isFile(last) || quiet(append(cmd, "--version"), null, 15) != null;
     }
 
     public static List<String> append(List<String> base, String... args) {

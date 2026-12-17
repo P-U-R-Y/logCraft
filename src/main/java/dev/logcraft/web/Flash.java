@@ -75,6 +75,23 @@ public class Flash {
         return errorPage(m, 400, "입력값을 확인해 주세요", "주소나 입력값의 형식이 올바르지 않습니다 (숫자·날짜 형식 등). 이전 화면으로 돌아가 다시 시도해 주세요");
     }
 
+    /**
+     * 그 밖의 예상하지 못한 오류. Spring 기본 500 화면(스택 정보) 대신 오류 번호가 있는 안내 화면을 보여 준다.
+     * 상태 코드를 스스로 가진 예외(ResponseStatusException 등)는 Spring 이 처리하도록 그대로 넘긴다.
+     */
+    @org.springframework.web.bind.annotation.ExceptionHandler(Exception.class)
+    public String unexpected(Exception e, org.springframework.ui.Model m, jakarta.servlet.http.HttpServletResponse res) throws Exception {
+        if (e instanceof org.springframework.web.ErrorResponse
+                || org.springframework.core.annotation.AnnotatedElementUtils.hasAnnotation(e.getClass(), org.springframework.web.bind.annotation.ResponseStatus.class)) {
+            throw e;
+        }
+        boolean expected = dev.logcraft.support.UserMessages.isExpected(e);
+        res.setStatus(expected ? 400 : 500);
+        return errorPage(m, expected ? 400 : 500,
+                expected ? "처리할 수 없는 요청입니다" : "화면을 열지 못했습니다",
+                dev.logcraft.support.UserMessages.of(e));
+    }
+
     private String errorPage(org.springframework.ui.Model m, int status, String title, String message) {
         m.addAttribute("status", status);
         m.addAttribute("title", title);

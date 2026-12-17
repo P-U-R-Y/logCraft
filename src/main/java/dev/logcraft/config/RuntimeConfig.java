@@ -93,7 +93,8 @@ public class RuntimeConfig {
     /** 실행 파일 경로 검사: 실제로 있는 파일이고 이름이 tool 로 시작해야 한다 (아무 프로그램이나 실행되지 않게) */
     public static void validateToolPath(String path, String tool) {
         if (path == null || path.isBlank()) return;
-        java.nio.file.Path p = java.nio.file.Path.of(path.trim());
+        java.nio.file.Path p = dev.logcraft.llm.CliProcess.toPath(path);
+        if (p == null) throw new IllegalArgumentException("경로 형식이 올바르지 않습니다: " + path + " (예: C:\\Users\\me\\AppData\\Roaming\\npm\\" + tool + ".cmd)");
         String name = p.getFileName() == null ? "" : p.getFileName().toString().toLowerCase(Locale.ROOT);
         if (!name.startsWith(tool)) {
             throw new IllegalArgumentException(tool + " 경로는 " + tool + " 실행 파일(" + tool + ".exe, " + tool + ".cmd 등)을 가리켜야 합니다: " + path);
