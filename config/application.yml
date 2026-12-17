@@ -1,0 +1,20 @@
+# 자주 바꾸는 설정만 모았습니다. 이 파일을 고치고 run.bat을 다시 실행하면 적용됩니다 (다시 빌드할 필요 없음).
+# 전체 설정과 설명은 src/main/resources/application.yml 에 있습니다.
+
+app:
+  llm:
+    commit-engine: claude-cli     # 커밋 분석 (코드를 읽음): claude-cli / anthropic / ollama / mock
+    writer-engine: claude-cli     # 작업 요약·문서·AI 비서·정제
+    claude-cli:
+      # where claude 결과가 claude.cmd 이면 ["cmd", "/c", "claude"] 로 바꾸세요
+      command: ["claude"]
+  analysis:
+    batch-size: 3                 # 1분에 분석할 커밋 수
+  export:
+    local-path: C:/career-log
+    cron: "0 0 23 * * *"          # 매일 23시 자동 내보내기
+    push: true
+
+# 18080도 이미 쓰고 있다면 아래 주석을 풀고 다른 번호로 바꾸세요. 훅 주소도 자동으로 따라갑니다.
+# server:
+#   port: 18090
