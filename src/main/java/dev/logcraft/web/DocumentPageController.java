@@ -20,6 +20,7 @@ import java.util.*;
 @Controller
 public class DocumentPageController {
 
+    private final dev.logcraft.service.AiAssistService assist;
     private final dev.logcraft.service.DocumentTypes types;
     private final WorkItemMapper items;
     private final DocumentMapper docs;
@@ -28,7 +29,8 @@ public class DocumentPageController {
     private final JobService jobs;
     private final dev.logcraft.config.RuntimeConfig cfg;
 
-    public DocumentPageController(dev.logcraft.service.DocumentTypes types, WorkItemMapper items, DocumentMapper docs, DocumentService documents, Markdown md, JobService jobs, dev.logcraft.config.RuntimeConfig cfg) {
+    public DocumentPageController(dev.logcraft.service.AiAssistService assist, dev.logcraft.service.DocumentTypes types, WorkItemMapper items, DocumentMapper docs, DocumentService documents, Markdown md, JobService jobs, dev.logcraft.config.RuntimeConfig cfg) {
+        this.assist = assist;
         this.types = types;
         this.items = items;
         this.docs = docs;
@@ -67,6 +69,16 @@ public class DocumentPageController {
         });
         ra.addFlashAttribute("ok", "백그라운드에서 문서를 쓰고 있어요 (1분 정도). 끝나면 화면 위쪽에 '결과 보기'가 나타납니다");
         return "redirect:/documents";
+    }
+
+    /** 한두 줄 설명 → AI 가 만든 초안을 '문서 종류 추가' 칸에 채워 보여 준다 (저장은 사용자가) */
+    @PostMapping("/documents/templates/draft")
+    public String draftTemplate(@RequestParam String description, RedirectAttributes ra) {
+        ra.addFlashAttribute("draftDescription", description);
+        return Flash.act(ra, "/documents#template", () -> {
+            ra.addFlashAttribute("draft", assist.draftTemplate(description));
+            return "AI 초안을 채웠습니다. 확인하고 고친 뒤 '추가'를 누르세요";
+        });
     }
 
     @PostMapping("/documents/templates")

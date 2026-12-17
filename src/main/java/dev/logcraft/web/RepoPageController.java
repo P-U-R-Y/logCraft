@@ -56,7 +56,7 @@ public class RepoPageController {
                 m.addAttribute("error", e.getMessage());
             }
         }
-        if (settings.authorEmails().isEmpty()) m.addAttribute("emailSuggestions", setup.suggestEmails());
+        m.addAttribute("emailSuggestions", setup.suggestEmails());
         m.addAttribute("page", "repos");
         return "repos";
     }

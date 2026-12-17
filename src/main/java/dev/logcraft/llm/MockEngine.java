@@ -62,6 +62,9 @@ public class MockEngine implements LlmEngine {
             }
             case ASSISTANT -> "(mock) 비서 답변입니다. 실제 엔진으로 바꾸면 정리된 답이 나옵니다.";
             case SANITIZE -> user.replaceFirst("(?s)^.*?# 원문\\n", "");
+            case SUGGEST -> system.contains("문서 종류")
+                    ? "{\"name\":\"(mock) 주간 보고\",\"instruction\":\"(mock) '## 이번 주 한 일' 한 칸, 작업마다 한 줄\",\"external\":false}"
+                    : "{\"terms\":[]}";
             case PING -> "OK";
         };
     }

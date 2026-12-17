@@ -55,6 +55,7 @@ public class DemoEngine implements LlmEngine {
             case DOCUMENT -> document(system, user);
             case ASSISTANT -> assistant(user);
             case SANITIZE -> user.replaceFirst("(?s)^.*?# 원문\\n", "");
+            case SUGGEST -> system.contains("문서 종류") ? templateDraft(user) : maskSuggestions(user);
             case PING -> "OK";
         };
         // 사용량 화면이 비어 보이지 않게 글자 수로 대략 계산 (비용 없음)
@@ -169,6 +170,29 @@ public class DemoEngine implements LlmEngine {
         });
         sb.append("결과 수치가 비어 있는 작업은 '질문' 화면에서 보강하면 더 구체적으로 정리할 수 있어요.");
         return sb.toString();
+    }
+
+    /** 설명에 나온 주기·독자로 그럴듯한 초안 */
+    private String templateDraft(String user) {
+        String d = user.replaceFirst("(?s)^# 설명\\s*", "").trim();
+        boolean weekly = d.contains("주간") || d.contains("매주");
+        boolean external = d.contains("외부") || d.contains("고객") || d.contains("이력서") || d.contains("발표");
+        ObjectNode n = om.createObjectNode();
+        n.put("name", weekly ? "주간 공유" : (d.length() > 18 ? d.substring(0, 18) : d));
+        n.put("instruction", (weekly ? "'## 이번 주 한 일', '## 다음 주 계획' 두 칸으로 쓴다.\n" : "'## 요약', '## 주요 작업' 순서로 쓴다.\n")
+                + "작업 하나를 한 줄로, 결과 수치가 있으면 앞에 둔다.\n"
+                + (d.contains("짧") || d.contains("슬랙") ? "채팅에 붙여 넣을 수 있게 10줄 안으로 짧게." : "읽는 사람이 바로 이해하게 평이한 말투로."));
+        n.put("external", external);
+        return n.toString();
+    }
+
+    /** 시나리오의 가상 저장소에서 지울 만한 이름 */
+    private String maskSuggestions(String user) {
+        ObjectNode root = om.createObjectNode();
+        ArrayNode terms = root.putArray("terms");
+        if (user.contains("shop-api")) terms.addObject().put("term", "shop-api").put("replacement", "주문 서비스").put("reason", "내부 저장소 이름");
+        if (user.contains("결제 대행사")) terms.addObject().put("term", "결제 대행사").put("replacement", "외부 결제사").put("reason", "협력사를 짐작할 수 있는 표현");
+        return root.toString();
     }
 
     // ------------------------------------------------------------------ 입력 읽기

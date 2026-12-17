@@ -8,6 +8,8 @@ public enum LlmTask {
     DOCUMENT(false),
     ASSISTANT(false),
     SANITIZE(false),
+    /** 설정 도우미: 문서 종류 초안, 정제할 이름 찾기 */
+    SUGGEST(false),
     PING(false);
 
     private final boolean readsCode;

@@ -80,5 +80,6 @@ public class UsagePageController {
             "DOCUMENT", "문서 생성",
             "ASSISTANT", "AI 비서",
             "SANITIZE", "내보내기 정제",
+            "SUGGEST", "설정 도우미",
             "PING", "연결 테스트");
 }

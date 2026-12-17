@@ -20,6 +20,8 @@ import java.util.*;
 @Controller
 public class SettingsPageController {
 
+    private final dev.logcraft.service.AiAssistService assist;
+    private final dev.logcraft.service.EnvironmentProbe probe;
     private final RepoMapper repos;
     private final CommitMapper commits;
     private final SettingsMapper settings;
@@ -33,7 +35,9 @@ public class SettingsPageController {
     private final dev.logcraft.config.RuntimeConfig cfg;
     private final BackupService backup;
 
-    public SettingsPageController(RepoMapper repos, CommitMapper commits, SettingsMapper settings, ScanService scanService, ExportService export, LlmRouter llm, Markdown md, ClaudeCliEngine claudeCli, SetupService setup, JobService jobs, dev.logcraft.config.RuntimeConfig cfg, BackupService backup) {
+    public SettingsPageController(dev.logcraft.service.AiAssistService assist, dev.logcraft.service.EnvironmentProbe probe, RepoMapper repos, CommitMapper commits, SettingsMapper settings, ScanService scanService, ExportService export, LlmRouter llm, Markdown md, ClaudeCliEngine claudeCli, SetupService setup, JobService jobs, dev.logcraft.config.RuntimeConfig cfg, BackupService backup) {
+        this.assist = assist;
+        this.probe = probe;
         this.repos = repos;
         this.commits = commits;
         this.settings = settings;
@@ -51,13 +55,15 @@ public class SettingsPageController {
     @GetMapping("/settings")
     public String settings(Model m) {
         m.addAttribute("emails", settings.authorEmails());
-        m.addAttribute("emailSuggestions", setup.suggestEmails());
         m.addAttribute("rules", settings.maskRules());
         m.addAttribute("exports", settings.recentExports());
         m.addAttribute("engine", llm.describe());
         m.addAttribute("claudeCommand", claudeCli.describeCommand());
         m.addAttribute("cfg", cfg);
         m.addAttribute("engines", cfg.engines());
+        m.addAttribute("engineLabels", ENGINE_LABELS);
+        m.addAttribute("probe", probe.report(false));
+        m.addAttribute("claudeIsolated", claudeCli.isolated());
         m.addAttribute("backups", backup.list());
         m.addAttribute("backupDir", backup.directory().toString());
         m.addAttribute("oldPrompt", commits.countOldPrompt(Prompts.COMMIT_ANALYSIS.label()));
@@ -79,8 +85,9 @@ public class SettingsPageController {
     }
 
     @PostMapping("/settings/emails/delete")
-    public String removeEmail(@RequestParam String email, RedirectAttributes ra) {
-        return Flash.act(ra, "/settings", () -> {
+    public String removeEmail(@RequestParam String email, @RequestParam(defaultValue = "/repos") String back,
+                              RedirectAttributes ra) {
+        return Flash.act(ra, Flash.localPath(back, "/repos"), () -> {
             settings.removeAuthorEmail(email);
             return "지웠습니다";
         });
@@ -89,14 +96,54 @@ public class SettingsPageController {
     @PostMapping("/settings/masks")
     public String addMask(@RequestParam String pattern, @RequestParam String replacement,
                           @RequestParam(defaultValue = "false") boolean isRegex, RedirectAttributes ra) {
-        return Flash.act(ra, "/settings", () -> {
-            MaskRule r = new MaskRule();
-            r.pattern = pattern;
-            r.replacement = replacement;
-            r.isRegex = isRegex;
-            settings.addMaskRule(r);
+        return Flash.act(ra, "/settings#masks", () -> {
+            addRule(pattern, replacement, isRegex);
             return "정제 규칙을 추가했습니다";
         });
+    }
+
+    /** 기록에서 지울 만한 이름을 AI 가 찾아 후보로 보여 준다 (추가는 사용자가 골라서) */
+    @PostMapping("/settings/masks/suggest")
+    public String suggestMasks(RedirectAttributes ra) {
+        return Flash.act(ra, "/settings#masks", () -> {
+            List<dev.logcraft.service.AiAssistService.MaskSuggestion> l = assist.suggestMasks();
+            ra.addFlashAttribute("maskSuggestions", l);
+            return l.isEmpty() ? "새로 지울 만한 이름을 찾지 못했습니다" : "후보 " + l.size() + "개를 찾았습니다. 추가할 것을 고르세요";
+        });
+    }
+
+    @PostMapping("/settings/masks/bulk")
+    public String addMasks(@RequestParam Map<String, String> form, RedirectAttributes ra) {
+        return Flash.act(ra, "/settings#masks", () -> {
+            int added = 0;
+            for (String k : form.keySet()) {
+                if (!k.startsWith("pick_")) continue;
+                String i = k.substring(5);
+                addRule(form.get("term_" + i), form.get("replacement_" + i), false);
+                added++;
+            }
+            if (added == 0) throw new IllegalArgumentException("추가할 후보를 하나 이상 고르세요");
+            return "정제 규칙 " + added + "개를 추가했습니다";
+        });
+    }
+
+    private void addRule(String pattern, String replacement, boolean isRegex) {
+        if (pattern == null || pattern.isBlank()) throw new IllegalArgumentException("찾을 말을 적어 주세요");
+        if (pattern.length() > 200 || (replacement != null && replacement.length() > 200)) {
+            throw new IllegalArgumentException("찾을 말과 바꿀 말은 200자 안으로 적어 주세요");
+        }
+        if (isRegex) {
+            try {
+                java.util.regex.Pattern.compile(pattern);
+            } catch (java.util.regex.PatternSyntaxException e) {
+                throw new IllegalArgumentException("정규식이 올바르지 않습니다: " + e.getDescription());
+            }
+        }
+        MaskRule r = new MaskRule();
+        r.pattern = pattern.strip();
+        r.replacement = replacement == null ? "" : replacement.strip();
+        r.isRegex = isRegex;
+        settings.addMaskRule(r);
     }
 
     @PostMapping("/settings/masks/{id}/delete")
@@ -105,6 +152,26 @@ public class SettingsPageController {
             settings.removeMaskRule(id);
             return "지웠습니다";
         });
+    }
+
+    /** 화면에 보이는 엔진 이름 */
+    static final java.util.Map<String, String> ENGINE_LABELS = java.util.Map.of(
+            "claude-cli", "Claude Code", "codex-cli", "Codex", "anthropic", "Anthropic API",
+            "ollama", "Ollama (내 PC 모델)", "mock", "mock (테스트용 가짜 응답)", "demo", "데모 엔진");
+
+    @PostMapping("/settings/ai/detect")
+    public String detect(RedirectAttributes ra) {
+        return Flash.act(ra, "/settings#ai", () -> {
+            dev.logcraft.service.EnvironmentProbe.Report r = probe.report(true);
+            return r.recommended() == null ? "쓸 수 있는 AI 도구를 찾지 못했습니다. 안내를 확인하세요"
+                    : "다시 확인했습니다. 추천: " + r.recommendedLabel();
+        });
+    }
+
+    @PostMapping("/settings/ai/apply")
+    public String applyRecommendation(@RequestParam(defaultValue = "false") boolean localOnly, RedirectAttributes ra) {
+        return Flash.act(ra, "/settings#ai", () -> probe.apply(probe.report(false), localOnly)
+                + ". '연결 테스트'로 응답을 확인해 보세요");
     }
 
     @PostMapping("/settings/llm-test")
@@ -120,7 +187,7 @@ public class SettingsPageController {
         return Flash.act(ra, "/settings", () -> {
             Map<String, String> v = new LinkedHashMap<>();
             for (String k : List.of("commit-engine", "writer-engine", "claude-path", "claude-model", "claude-commit-model",
-                    "anthropic-model", "anthropic-commit-model", "ollama-base-url", "ollama-model", "batch-size",
+                    "anthropic-model", "anthropic-commit-model", "codex-path", "codex-model", "ollama-base-url", "ollama-model", "batch-size",
                     "export-path", "export-time", "roles", "quick-prompts")) {
                 if (form.containsKey(k)) v.put(k, form.get(k));
             }
@@ -134,6 +201,7 @@ public class SettingsPageController {
                 }
             }
             dev.logcraft.config.RuntimeConfig.validateClaudePath(v.get("claude-path"));
+            dev.logcraft.config.RuntimeConfig.validateToolPath(v.get("codex-path"), "codex");
             String t = v.getOrDefault("export-time", "");
             if (!t.isBlank() && !t.matches("\\d{2}:\\d{2}")) throw new IllegalArgumentException("내보내기 시각은 23:00 처럼 적어 주세요");
             String bs = v.getOrDefault("batch-size", "");

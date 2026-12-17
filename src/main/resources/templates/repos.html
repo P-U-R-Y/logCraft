@@ -8,22 +8,33 @@
     <h1>저장소</h1>
     <p class="lead">분석할 프로젝트의 로컬 경로를 등록하세요. 훅을 설치하면 커밋할 때마다 자동으로 분석됩니다.</p>
 
-    <div class="card" th:if="${#lists.isEmpty(emails)}">
+    <div class="card" id="emails">
         <h2>본인 커밋 이메일</h2>
-        <p class="muted small">이 이메일로 작성된 커밋만 모읍니다.
-            <span th:if="${#lists.isEmpty(emailSuggestions)}">저장소를 등록하면 그 저장소의 git 설정 이메일을 자동으로 등록합니다.</span>
-            <span th:unless="${#lists.isEmpty(emailSuggestions)}">등록한 저장소에서 찾은 후보입니다. 본인 것을 누르세요.</span>
-        </p>
-        <div class="row">
+        <p class="muted small">이 이메일로 작성한 커밋만 모읍니다. 저장소를 등록하면 그 저장소의 git 설정 이메일을 자동으로 등록하고,
+            다른 이메일로도 커밋했다면 아래 후보에서 고르거나 직접 추가하세요.</p>
+        <div class="row" th:unless="${#lists.isEmpty(emails)}">
+            <form class="inline" method="post" action="/settings/emails/delete" th:each="e : ${emails}"
+                  th:attr="data-confirm=${e} + ' 을(를) 지울까요? 이 이메일의 커밋은 더 이상 모으지 않습니다 (이미 모은 기록은 남음).'">
+                <input type="hidden" name="email" th:value="${e}">
+                <input type="hidden" name="back" value="/repos">
+                <span class="chip"><span th:text="${e}"></span>
+                    <button type="submit" class="link small" th:attr="aria-label=${e} + ' 삭제'">✕</button></span>
+            </form>
+        </div>
+        <div class="row" style="margin-top:8px" th:unless="${#lists.isEmpty(emailSuggestions)}">
+            <span class="muted small">후보:</span>
             <form class="inline" method="post" action="/settings/emails" th:each="e : ${emailSuggestions}">
                 <input type="hidden" name="email" th:value="${e.email()}">
                 <input type="hidden" name="back" value="/repos">
-                <button type="submit">
-                    <span th:text="${e.email()}"></span>
-                    <span class="muted small" th:text="${e.configured()} ? '· 이 PC의 git 설정' : '· 커밋 ' + ${e.commits()} + '개'"></span>
-                </button>
+                <button type="submit" class="small">+ <span th:text="${e.email()}"></span>
+                    <span class="muted" th:text="${e.configured()} ? '· 이 PC의 git 설정' : '· 커밋 ' + ${e.commits()} + '개'"></span></button>
             </form>
         </div>
+        <form method="post" action="/settings/emails" class="row" style="margin-top:8px">
+            <input type="hidden" name="back" value="/repos">
+            <input type="email" name="email" placeholder="name@example.com" style="max-width:320px" required aria-label="이메일 직접 추가">
+            <button type="submit">추가</button>
+        </form>
     </div>
 
     <div class="card">
