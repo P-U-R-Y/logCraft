@@ -25,6 +25,18 @@ public interface CommitMapper {
             """)
     int insertIgnore(CommitLog c);
 
+    /** 이 커밋들이 속한 작업 ID */
+    @Select("""
+            <script>
+            SELECT DISTINCT work_item_id FROM commit_log
+             WHERE work_item_id IS NOT NULL AND hash IN <foreach item="h" collection="hashes" open="(" separator="," close=")">#{h}</foreach>
+            </script>
+            """)
+    List<Long> workItemsOf(@Param("hashes") Collection<String> hashes);
+
+    @Select("SELECT count(*) FROM commit_log WHERE work_item_id = #{workItemId}")
+    int countByWorkItem(long workItemId);
+
     @Select("SELECT hash, committed_at FROM commit_log WHERE repository_id = #{repoId} AND summary_status <> 'SUPERSEDED'")
     List<CommitLog> liveCommits(long repoId);
 

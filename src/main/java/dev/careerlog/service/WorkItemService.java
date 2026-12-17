@@ -31,8 +31,11 @@ public class WorkItemService {
     private final NoteMapper notes;
     private final LlmRouter llm;
     private final ObjectMapper om;
+    private final org.springframework.transaction.support.TransactionTemplate tx;
 
-    public WorkItemService(WorkItemMapper items, CommitMapper commits, NoteMapper notes, LlmRouter llm, ObjectMapper om) {
+    public WorkItemService(WorkItemMapper items, CommitMapper commits, NoteMapper notes, LlmRouter llm, ObjectMapper om,
+                           org.springframework.transaction.PlatformTransactionManager txManager) {
+        this.tx = new org.springframework.transaction.support.TransactionTemplate(txManager);
         this.items = items;
         this.commits = commits;
         this.notes = notes;
@@ -105,15 +108,18 @@ public class WorkItemService {
         return created;
     }
 
-    @Transactional
+    /** 작업 만들기 + 커밋 연결을 한 트랜잭션으로 (같은 클래스 안에서 부르므로 @Transactional 대신 직접 묶는다) */
     long createItem(long repoId, String title, List<String> hashes) {
-        WorkItem w = new WorkItem();
-        w.repositoryId = repoId;
-        w.title = title.length() > 290 ? title.substring(0, 290) : title;
-        items.insert(w);
-        commits.assign(hashes, w.id);
-        items.recomputePeriod(w.id);
-        return w.id;
+        Long id = tx.execute(status -> {
+            WorkItem w = new WorkItem();
+            w.repositoryId = repoId;
+            w.title = title.length() > 290 ? title.substring(0, 290) : title;
+            items.insert(w);
+            commits.assign(hashes, w.id);
+            items.recomputePeriod(w.id);
+            return w.id;
+        });
+        return id == null ? -1 : id;
     }
 
     /** 작업 요약(문제/해결/결과/기술/영향)과 보강 질문을 만든다. 사용자가 답한 메모를 반영한다. */

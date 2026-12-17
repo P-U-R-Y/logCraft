@@ -85,12 +85,12 @@ public class ClaudeCliEngine implements LlmEngine {
         try (OutputStream os = p.getOutputStream()) {
             os.write(stdin.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            p.destroyForcibly();
+            killTree(p);
             throw new LlmException("claude에 입력을 보내지 못했습니다", e);
         }
         try {
             if (!p.waitFor(props.timeoutSeconds(), TimeUnit.SECONDS)) {
-                p.destroyForcibly();
+                killTree(p);
                 throw new LlmException("claude 응답 시간 초과 (" + props.timeoutSeconds() + "초)");
             }
             String stdout = new String(out.get(10, TimeUnit.SECONDS), StandardCharsets.UTF_8).trim();
@@ -98,7 +98,7 @@ public class ClaudeCliEngine implements LlmEngine {
             return parse(stdout, stderr, p.exitValue());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            p.destroyForcibly();
+            killTree(p);
             throw new LlmException("중단됨", e);
         } catch (LlmException e) {
             throw e;
@@ -234,6 +234,15 @@ public class ClaudeCliEngine implements LlmEngine {
         String m = msg.toLowerCase();
         return m.contains("login") || m.contains("log in") || m.contains("not signed in") || m.contains("authentication")
                 || m.contains("api key") || m.contains("credit balance") || m.contains("unauthorized");
+    }
+
+    /**
+     * Windows 에서 claude.cmd 는 cmd → node 로 실행되므로, cmd 만 끄면 node 가 남아 사용량을 계속 쓴다.
+     * 자식 프로세스까지 끈다.
+     */
+    static void killTree(Process p) {
+        p.descendants().forEach(ProcessHandle::destroyForcibly);
+        p.destroyForcibly();
     }
 
     private static CompletableFuture<byte[]> readAsync(InputStream in) {

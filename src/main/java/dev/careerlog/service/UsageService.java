@@ -27,9 +27,10 @@ public class UsageService {
     public static final String QUIET_END = "quiet_end";
     public static final String LIMIT_PAUSE_MINUTES = "limit_pause_minutes";
     public static final String MANUAL_PAUSE = "auto_paused";
+    /** 사용량 한도로 멈춘 시각 (다시 켜도 유지해야 같은 한도에 또 부딪히지 않는다) */
+    public static final String RATE_LIMIT_UNTIL = "rate_limit_until";
 
     private final UsageMapper mapper;
-    private volatile OffsetDateTime pausedUntil;
 
     public UsageService(UsageMapper mapper) {
         this.mapper = mapper;
@@ -73,9 +74,9 @@ public class UsageService {
         if (isManuallyPaused()) {
             return "자동 분석을 일시정지해 두었습니다. 사용량 화면에서 '다시 시작'을 누르면 이어서 분석합니다";
         }
-        OffsetDateTime now = OffsetDateTime.now();
-        if (pausedUntil != null && now.isBefore(pausedUntil)) {
-            return "Claude 사용량 한도에 걸려 " + pausedUntil.format(HM) + "까지 자동 분석을 멈췄습니다";
+        OffsetDateTime until = pausedUntil();
+        if (until != null) {
+            return "Claude 사용량 한도에 걸려 " + until.atZoneSameInstant(ZoneId.systemDefault()).format(HM) + "까지 자동 분석을 멈췄습니다";
         }
         Settings s = settings();
         LocalTime qs = parseTime(s.quietStart()), qe = parseTime(s.quietEnd());
@@ -97,16 +98,23 @@ public class UsageService {
 
     public void onRateLimit(String message) {
         int minutes = settings().limitPauseMinutes();
-        pausedUntil = OffsetDateTime.now().plusMinutes(minutes);
+        mapper.setSetting(RATE_LIMIT_UNTIL, OffsetDateTime.now().plusMinutes(minutes).toString());
         log.warn("Claude 사용량 한도: {}분 동안 자동 분석을 멈춥니다 ({})", minutes, message);
     }
 
     public OffsetDateTime pausedUntil() {
-        return pausedUntil != null && OffsetDateTime.now().isBefore(pausedUntil) ? pausedUntil : null;
+        String v = mapper.getSetting(RATE_LIMIT_UNTIL);
+        if (v == null || v.isBlank()) return null;
+        try {
+            OffsetDateTime t = OffsetDateTime.parse(v.trim());
+            return OffsetDateTime.now().isBefore(t) ? t : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public void resume() {
-        pausedUntil = null;
+        mapper.setSetting(RATE_LIMIT_UNTIL, "");
     }
 
     // ------------------------------------------------------------- 집계

@@ -168,7 +168,7 @@ public class PageController {
         }
         return act(ra, "/repos", () -> {
             SetupService.BulkResult r = setup.registerAll(paths, installHook, backfillFrom);
-            for (Repo x : repos.findAll()) scanService.scanAndAnalyzeAsync(x.id);
+            for (Long id : r.registeredIds()) scanService.scanAndAnalyzeAsync(id);
             String msg = "저장소 " + r.registered() + "개를 등록했습니다. 백그라운드에서 스캔합니다.";
             if (r.autoEmail() != null) msg += " 본인 이메일로 " + r.autoEmail() + " 을(를) 등록했습니다 (설정에서 바꿀 수 있어요).";
             if (!r.errors().isEmpty()) msg += " 실패: " + String.join(" / ", r.errors());
@@ -284,7 +284,16 @@ public class PageController {
 
     @PostMapping("/analysis/run")
     public String runAnalysis(RedirectAttributes ra) {
-        return act(ra, "/timeline", () -> "커밋 " + analysis.processPending(false) + "개를 분석했습니다 (직접 실행은 하루 한도에 세지 않습니다)");
+        // 한 번에 최대 50개까지 분석하므로 화면을 붙잡지 않게 백그라운드에서 돌린다
+        jobs.submit("대기 커밋 지금 분석", p -> {
+            p.total(1);
+            p.resultUrl("/timeline");
+            int n = analysis.processPending(false);
+            p.step("완료");
+            return "커밋 " + n + "개를 분석했습니다 (직접 실행은 하루 한도에 세지 않습니다)";
+        });
+        ra.addFlashAttribute("ok", "백그라운드에서 대기 커밋을 분석합니다. 진행 상황은 화면 오른쪽 아래에 보입니다");
+        return "redirect:/timeline";
     }
 
     @PostMapping("/analysis/retry-failed")

@@ -118,10 +118,14 @@ public class SetupService {
         return out;
     }
 
-    public record BulkResult(int registered, List<String> errors, String autoEmail) {}
+    public record BulkResult(List<Long> registeredIds, List<String> errors, String autoEmail) {
+        public int registered() {
+            return registeredIds.size();
+        }
+    }
 
     public BulkResult registerAll(List<String> paths, boolean installHook, LocalDate backfillFrom) {
-        int ok = 0;
+        List<Long> ok = new ArrayList<>();
         List<String> errors = new ArrayList<>();
         String autoEmail = null;
         for (String p : paths) {
@@ -133,7 +137,7 @@ public class SetupService {
                 repoService.register(r);
                 if (installHook) repoService.installHook(r.id);
                 if (autoEmail == null) autoEmail = autoRegisterEmail(r.localPath);
-                ok++;
+                ok.add(r.id);
             } catch (Exception e) {
                 errors.add(new File(p).getName() + ": " + e.getMessage());
             }

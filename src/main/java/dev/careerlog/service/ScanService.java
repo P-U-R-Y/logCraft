@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -33,18 +34,20 @@ public class ScanService {
     private final RepoMapper repos;
     private final CommitMapper commits;
     private final SettingsMapper settings;
+    private final dev.careerlog.mapper.WorkItemMapper workItems;
     private final GitScanner scanner;
     private final AnalysisService analysis;
     private final AppProperties app;
     private final ScanService self;
     private final Map<Long, ReentrantLock> locks = new ConcurrentHashMap<>();
 
-    public ScanService(RepoMapper repos, CommitMapper commits, SettingsMapper settings, GitScanner scanner,
+    public ScanService(dev.careerlog.mapper.WorkItemMapper workItems, RepoMapper repos, CommitMapper commits, SettingsMapper settings, GitScanner scanner,
                        AnalysisService analysis, AppProperties app, @Lazy ScanService self, dev.careerlog.config.RuntimeConfig cfg) {
         this.cfg = cfg;
         this.repos = repos;
         this.commits = commits;
         this.settings = settings;
+        this.workItems = workItems;
         this.scanner = scanner;
         this.analysis = analysis;
         this.app = app;
@@ -72,7 +75,15 @@ public class ScanService {
                 added += commits.insertIgnore(c);
                 if ("SKIPPED".equals(c.summaryStatus)) skipped++;
             }
-            if (!r.superseded().isEmpty()) commits.markSuperseded(r.superseded());
+            if (!r.superseded().isEmpty()) {
+                List<Long> touched = commits.workItemsOf(r.superseded());
+                commits.markSuperseded(r.superseded());
+                // amend·rebase 로 커밋이 모두 빠진 작업은 빈 껍데기로 남지 않게 지운다
+                for (Long w : touched) {
+                    if (commits.countByWorkItem(w) == 0) workItems.delete(w);
+                    else workItems.recomputePeriod(w);
+                }
+            }
             repos.markScanned(repoId, r.head());
             String msg = "새 커밋 " + added + "개 (분석 제외 " + skipped + "개), 대체됨 " + r.superseded().size() + "개";
             log.info("scan {}: {}", repo.name, msg);
