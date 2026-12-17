@@ -62,7 +62,7 @@
                         <td><code th:text="${r.pattern}"></code></td>
                         <td th:text="${r.replacement}"></td>
                         <td th:text="${r.isRegex} ? '예' : ''"></td>
-                        <td><form class="inline" method="post" th:action="@{/settings/masks/{id}/delete(id=${r.id})}"><button type="submit" class="link small">삭제</button></form></td>
+                        <td><form class="inline" method="post" th:action="@{/settings/masks/{id}/delete(id=${r.id})}" th:attr="data-confirm=${r.pattern} + ' 규칙을 지울까요?'"><button type="submit" class="link small">삭제</button></form></td>
                     </tr>
                 </table>
                 <form method="post" action="/settings/masks/suggest" class="row" style="margin-top:8px" data-busy="AI 가 기록을 살펴보는 중…">

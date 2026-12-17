@@ -1,4 +1,10 @@
-// LLM을 부르는 버튼은 오래 걸릴 수 있으니 누르면 '처리 중'으로 바꾼다
+// ---------------------------------------------------------------------------------------------
+// 모든 화면 공통 조작 규칙
+//  1. 지우기 같은 되돌릴 수 없는 동작은 data-confirm 으로 한 번 묻는다
+//  2. 폼을 보내면 버튼을 잠가 두 번 보내지 않게 한다 (data-busy 가 있으면 진행 문구로 바꾼다)
+//  3. 글상자에서 Ctrl+Enter (macOS ⌘+Enter) 로 그 폼을 보낸다. 한 줄 입력칸은 Enter 로 보낸다
+//  4. 주소의 #이름 이 접힌 영역(details)을 가리키면 펼친다
+// ---------------------------------------------------------------------------------------------
 document.addEventListener('submit', (e) => {
     const form = e.target;
     const msg = form.getAttribute('data-confirm');
@@ -6,13 +12,66 @@ document.addEventListener('submit', (e) => {
         e.preventDefault();
         return;
     }
-    const btn = form.querySelector('button[type=submit], button:not([type])');
-    if (btn && form.hasAttribute('data-busy')) {
-        btn.disabled = true;
-        btn.dataset.label = btn.textContent;
-        btn.textContent = form.getAttribute('data-busy') || '처리 중…';
+    if (e.defaultPrevented) return; // AI 비서처럼 스스로 처리하는 폼
+    if (form.dataset.sending) { // 이미 보내는 중
+        e.preventDefault();
+        return;
+    }
+    form.dataset.sending = '1';
+    const busy = form.getAttribute('data-busy');
+    // 누른 버튼의 name/value 가 함께 전송된 뒤에 잠근다 (곧바로 잠그면 값이 빠진다)
+    setTimeout(() => {
+        form.querySelectorAll('button[type=submit], button:not([type])').forEach((btn) => {
+            btn.disabled = true;
+            if (busy && (btn === e.submitter || !e.submitter)) {
+                btn.dataset.label = btn.textContent;
+                btn.textContent = busy;
+            }
+        });
+    }, 0);
+});
+
+// 뒤로 가기로 돌아왔을 때 잠긴 버튼을 풀어 둔다
+window.addEventListener('pageshow', () => {
+    document.querySelectorAll('form[data-sending]').forEach((f) => {
+        delete f.dataset.sending;
+        f.querySelectorAll('button[disabled]').forEach((b) => {
+            b.disabled = false;
+            if (b.dataset.label) b.textContent = b.dataset.label;
+        });
+    });
+});
+
+document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && t.tagName === 'TEXTAREA' && t.form && t.id !== 'question') {
+        e.preventDefault();
+        t.form.requestSubmit();
     }
 });
+
+// 글상자에 마우스를 올리면 단축키를 알려 준다
+document.querySelectorAll('form textarea').forEach((t) => {
+    if (!t.title) t.title = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘+Enter 로 보내기' : 'Ctrl+Enter 로 보내기';
+});
+
+function openHashTarget() {
+    if (!location.hash) return;
+    let el = null;
+    try { el = document.querySelector(location.hash); } catch (e) { return; }
+    for (let n = el; n; n = n.parentElement) if (n.tagName === 'DETAILS') n.open = true;
+    if (el) el.scrollIntoView({block: 'start'});
+}
+window.addEventListener('hashchange', openHashTarget);
+openHashTarget();
+
+// '이전 화면' 링크: 이전 기록이 있으면 돌아가고, 없으면 링크 주소로
+document.querySelectorAll('[data-back]').forEach((a) => a.addEventListener('click', (e) => {
+    if (history.length > 1) {
+        e.preventDefault();
+        history.back();
+    }
+}));
 
 // AI 비서 채팅
 (function () {

@@ -82,7 +82,7 @@
                             <button type="submit" class="small">답 저장</button>
                         </div>
                     </form>
-                    <form method="post" th:action="@{/notes/{nid}/delete(nid=${n.id})}" class="inline">
+                    <form method="post" th:action="@{/notes/{nid}/delete(nid=${n.id})}" class="inline" data-confirm="이 질문을 지울까요?">
                         <input type="hidden" name="workItemId" th:value="${w.id}">
                         <button type="submit" class="link small">질문 삭제</button>
                     </form>
