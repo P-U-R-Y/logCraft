@@ -1,5 +1,5 @@
 @echo off
-rem career-log-assistant  (http://127.0.0.1:18080)
+rem logCraft  (http://127.0.0.1:18080)
 rem Finds Java 17+ on this PC without changing the default Java (company projects may need Java 8).
 setlocal
 chcp 65001 > nul
@@ -41,7 +41,7 @@ for %%I in ("%JAVA_EXE%\..\..") do set "JAVA_HOME=%%~fI"
 echo [INFO] Using Java: %JAVA_EXE%
 "%JAVA_EXE%" -version
 echo.
-set "JAR=target\career-log-assistant.jar"
+set "JAR=target\logcraft.jar"
 set "NEED_BUILD="
 if not exist "%JAR%" set "NEED_BUILD=1"
 rem After git pull, rebuild when any source file is newer than the jar

@@ -79,7 +79,7 @@
                 <div><label>참여 종료</label><input type="date" name="periodEnd"></div>
                 <div class="check"><input type="checkbox" name="installHook" id="ih" checked><label for="ih" style="margin:0">post-commit 훅 바로 설치</label></div>
             </div>
-            <p class="muted small">내보내기 저장소(<code th:text="${exportPath}"></code>)는 등록할 수 없습니다. 등록하면 내보내기 커밋이 다시 분석돼 무한 반복됩니다.</p>
+            <p class="muted small" th:if="${exportPath}">내보내기 저장소(<code th:text="${exportPath}"></code>)는 등록할 수 없습니다. 등록하면 내보내기 커밋이 다시 분석돼 무한 반복됩니다.</p>
             <button type="submit" class="primary">등록하고 스캔 시작</button>
         </form>
     </details>

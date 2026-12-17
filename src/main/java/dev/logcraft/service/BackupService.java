@@ -1,0 +1,89 @@
+package dev.logcraft.service;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+
+/**
+ * DB 백업. 프로그램이 켜진 상태에서도 H2 의 BACKUP 명령으로 안전하게 zip 을 만든다.
+ * 매일 처음 켜질 때 한 번 자동으로 만들고, 최근 14개만 남긴다.
+ */
+@Service
+public class BackupService {
+
+    private static final Logger log = LoggerFactory.getLogger(BackupService.class);
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    private static final int KEEP = 14;
+    private static final String PREFIX = "logcraft-";
+    /** 새 이름(logcraft-)과 예전 이름(careerlog-) 백업 모두 */
+    private static final java.util.regex.Pattern NAME = java.util.regex.Pattern.compile("(logcraft|careerlog)-\\d{8}-\\d{6}\\.zip");
+
+    private final JdbcTemplate jdbc;
+    private final Path dir = dev.logcraft.config.AppHome.home().resolve("backup");
+
+    public BackupService(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public record BackupFile(String name, long bytes, long modified) {}
+
+    public Path directory() {
+        return dir;
+    }
+
+    public synchronized BackupFile create() throws Exception {
+        Files.createDirectories(dir);
+        Path target = dir.resolve(PREFIX + LocalDateTime.now().format(TS) + ".zip");
+        jdbc.execute("BACKUP TO '" + target.toAbsolutePath().toString().replace("'", "''") + "'");
+        prune();
+        log.info("DB 백업: {}", target);
+        File f = target.toFile();
+        return new BackupFile(f.getName(), f.length(), f.lastModified());
+    }
+
+    /** 오늘 만든 백업이 없으면 하나 만든다 */
+    public void dailyIfMissing() {
+        String today = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
+        if (list().stream().anyMatch(b -> b.name().contains("-" + today + "-"))) return;
+        try {
+            create();
+        } catch (Exception e) {
+            log.warn("자동 백업 실패: {}", e.getMessage());
+        }
+    }
+
+    public List<BackupFile> list() {
+        File[] files = dir.toFile().listFiles((d, n) -> NAME.matcher(n).matches());
+        if (files == null) return List.of();
+        List<BackupFile> out = new ArrayList<>();
+        for (File f : files) out.add(new BackupFile(f.getName(), f.length(), f.lastModified()));
+        out.sort(Comparator.comparing(BackupFile::modified).reversed());
+        return out;
+    }
+
+    /** 이름이 백업 파일 형식일 때만 경로를 돌려준다 (다운로드용) */
+    public Optional<Path> resolve(String name) {
+        if (name == null || !NAME.matcher(name).matches()) return Optional.empty();
+        Path p = dir.resolve(name);
+        return Files.exists(p) ? Optional.of(p) : Optional.empty();
+    }
+
+    private void prune() {
+        List<BackupFile> all = list();
+        for (int i = KEEP; i < all.size(); i++) {
+            try {
+                Files.deleteIfExists(dir.resolve(all.get(i).name()));
+            } catch (Exception ignore) {
+            }
+        }
+    }
+}

@@ -8,13 +8,14 @@ server:
 
 spring:
   application:
-    name: career-log-assistant
-  # 내장 DB(H2). 설치할 것 없이 아래 파일 하나에 저장된다: 사용자 폴더\.career-log-assistant\db\careerlog.mv.db
+    name: logcraft
+  # 내장 DB(H2). 설치할 것 없이 아래 파일 하나에 저장된다: 사용자 폴더\.logcraft\db\logcraft.mv.db
+  # (위치는 실행할 때 정해진다: dev.logcraft.config.AppHome. 다른 곳에 두려면 -Dlogcraft.home=폴더)
   # 백업은 프로그램을 끈 상태에서 이 파일을 복사하면 된다.
   datasource:
-    url: jdbc:h2:file:~/.career-log-assistant/db/careerlog;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
-    username: careerlog
-    password: careerlog
+    url: jdbc:h2:file:${logcraft.db};DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: ${logcraft.db-user}
+    password: ${logcraft.db-password}
   # DB 내용을 직접 보고 싶을 때만 켜세요 (SQL을 마음대로 실행할 수 있는 화면이라 기본은 꺼 둠).
   # 켜는 법: run.bat 대신 java -jar ... --spring.h2.console.enabled=true → http://127.0.0.1:18080/h2-console
   h2:
@@ -31,13 +32,13 @@ spring:
         size: 3
 
 mybatis:
-  type-handlers-package: dev.careerlog.config
+  type-handlers-package: dev.logcraft.config
   configuration:
     map-underscore-to-camel-case: true
 
 logging:
   level:
-    dev.careerlog: INFO
+    dev.logcraft: INFO
 
 app:
   # 주기 스캔: 훅이 빠뜨린 커밋을 회수 (기본 30분)
@@ -96,7 +97,7 @@ app:
       timeout-seconds: 300
   export:
     enabled: true
-    local-path: C:/career-log     # GitHub career-log 클론 위치
+    local-path: ""              # 내보내기 저장소(git 클론) 위치. 비우면 내보내기를 하지 않음
     time: "23:00"                 # 매일 자동 내보내기 시각
     push: true
     llm-rewrite: true             # 규칙 마스킹 뒤 LLM으로 한 번 더 일반화

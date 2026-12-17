@@ -1,0 +1,37 @@
+package dev.logcraft.domain;
+
+import java.time.OffsetDateTime;
+
+/** 커밋을 묶은 작업 (평가·이력서는 이 단위로 쓴다) */
+public class WorkItem {
+    public Long id;
+    public Long repositoryId;
+    public String title;
+    public OffsetDateTime startedAt;
+    public OffsetDateTime endedAt;
+    public String problem;
+    public String solution;
+    public String result;
+    /** JSON 배열 */
+    public String techStack;
+    /** 상 / 중 / 하 */
+    public String impact;
+    /** DRAFT / CONFIRMED */
+    public String status;
+    public boolean resumeCandidate;
+    public boolean exportable;
+    public String model;
+    public String promptVersion;
+    public OffsetDateTime createdAt;
+    public OffsetDateTime updatedAt;
+
+    // 조회용
+    public String repoName;
+    public String exportName;
+    public Integer commitCount;
+    public Integer openQuestions;
+
+    public boolean isConfirmed() {
+        return "CONFIRMED".equals(status);
+    }
+}

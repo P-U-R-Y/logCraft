@@ -1,7 +1,7 @@
 #!/bin/sh
-# >>> career-log-assistant >>>
-# 커밋 후 개발 이력 비서에 알림 (서버가 꺼져 있어도 커밋에는 영향 없음)
+# >>> logcraft >>>
+# 커밋 후 logCraft에 알림 (서버가 꺼져 있어도 커밋에는 영향 없음)
 # 보통은 화면의 '훅 설치' 버튼이 저장소마다 넣어 줍니다. 이 파일은 직접 넣을 때 쓰는 견본입니다.
 curl -s -m 2 -X POST "http://127.0.0.1:18080/api/hooks/commit" \
   --data-urlencode "path=$(git rev-parse --show-toplevel)" >/dev/null 2>&1 &
-# <<< career-log-assistant <<<
+# <<< logcraft <<<

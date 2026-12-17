@@ -1,0 +1,296 @@
+package dev.logcraft.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import dev.logcraft.domain.CommitLog;
+import dev.logcraft.domain.WorkItem;
+import dev.logcraft.domain.WorkItemNote;
+import dev.logcraft.llm.JsonExtractor;
+import dev.logcraft.llm.LlmRouter;
+import dev.logcraft.llm.LlmTask;
+import dev.logcraft.mapper.CommitMapper;
+import dev.logcraft.mapper.NoteMapper;
+import dev.logcraft.mapper.WorkItemMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+
+/** 커밋을 작업 단위로 묶고, 작업 요약과 보강 질문을 만든다. */
+@Service
+public class WorkItemService {
+
+    private static final Logger log = LoggerFactory.getLogger(WorkItemService.class);
+    private static final int CHUNK = 50;
+
+    private final WorkItemMapper items;
+    private final CommitMapper commits;
+    private final NoteMapper notes;
+    private final LlmRouter llm;
+    private final ObjectMapper om;
+    private final org.springframework.transaction.support.TransactionTemplate tx;
+
+    public WorkItemService(WorkItemMapper items, CommitMapper commits, NoteMapper notes, LlmRouter llm, ObjectMapper om,
+                           org.springframework.transaction.PlatformTransactionManager txManager) {
+        this.tx = new org.springframework.transaction.support.TransactionTemplate(txManager);
+        this.items = items;
+        this.commits = commits;
+        this.notes = notes;
+        this.llm = llm;
+        this.om = om;
+    }
+
+    /** 아직 묶이지 않은 커밋으로 작업 후보를 만든다. 만든 작업 ID 목록을 돌려준다. */
+    public List<Long> suggest(long repoId, boolean summarize) {
+        return suggest(repoId, summarize, null);
+    }
+
+    /** 진행 상황을 알리면서 묶는다 (백그라운드 작업용). progress 는 null 이어도 된다 */
+    public List<Long> suggest(long repoId, boolean summarize, JobService.Progress progress) {
+        List<CommitLog> ungrouped = commits.findUngrouped(repoId);
+        List<Long> created = new ArrayList<>();
+        int chunks = (ungrouped.size() + CHUNK - 1) / CHUNK;
+        if (progress != null) progress.total(chunks + (summarize ? Math.max(1, ungrouped.size() / 3) : 0));
+        for (int i = 0; i < ungrouped.size(); i += CHUNK) {
+            List<CommitLog> chunk = ungrouped.subList(i, Math.min(ungrouped.size(), i + CHUNK));
+            created.addAll(groupChunk(repoId, chunk));
+            if (progress != null) progress.step("커밋 " + Math.min(ungrouped.size(), i + CHUNK) + "/" + ungrouped.size() + "개 묶음");
+        }
+        if (summarize) {
+            if (progress != null) progress.total(chunks + created.size());
+            int k = 0;
+            for (Long id : created) {
+                try {
+                    summarize(id);
+                } catch (Exception e) {
+                    log.warn("work item {} summary failed: {}", id, e.getMessage());
+                }
+                if (progress != null) progress.step("작업 요약 " + (++k) + "/" + created.size());
+            }
+        }
+        return created;
+    }
+
+    private List<Long> groupChunk(long repoId, List<CommitLog> chunk) {
+        Map<String, CommitLog> byHash = new LinkedHashMap<>();
+        StringBuilder sb = new StringBuilder("커밋 목록 (오래된 순):\n");
+        for (CommitLog c : chunk) {
+            byHash.put(c.hash, c);
+            sb.append("[").append(c.hash).append("] ")
+                    .append(c.committedAt.toLocalDate()).append(" | 브랜치: ").append(c.branch == null ? "-" : c.branch)
+                    .append(" | ").append(c.firstLine())
+                    .append(" | 요약: ").append(oneLine(c.summary))
+                    .append(" | 경로: ").append(topDirs(c.files)).append('\n');
+        }
+        LlmRouter.Result res = llm.complete(LlmTask.WORK_GROUPING, Prompts.WORK_GROUPING.text(), sb.toString());
+        JsonNode j = JsonExtractor.extract(om, res.text());
+
+        Set<String> used = new HashSet<>();
+        List<Long> created = new ArrayList<>();
+        for (JsonNode g : j.path("groups")) {
+            List<String> hashes = new ArrayList<>();
+            for (JsonNode h : g.path("hashes")) {
+                String hash = h.asText();
+                if (byHash.containsKey(hash) && used.add(hash)) hashes.add(hash);
+            }
+            if (hashes.isEmpty()) continue;
+            String title = Optional.ofNullable(JsonExtractor.textOrNull(g, "title"))
+                    .orElse(byHash.get(hashes.get(0)).firstLine());
+            created.add(createItem(repoId, title, hashes));
+        }
+        // 모델이 빠뜨린 커밋은 혼자 작업이 된다
+        for (CommitLog c : chunk) {
+            if (!used.contains(c.hash)) created.add(createItem(repoId, c.firstLine(), List.of(c.hash)));
+        }
+        return created;
+    }
+
+    /** 작업 만들기 + 커밋 연결을 한 트랜잭션으로 (같은 클래스 안에서 부르므로 @Transactional 대신 직접 묶는다) */
+    long createItem(long repoId, String title, List<String> hashes) {
+        Long id = tx.execute(status -> {
+            WorkItem w = new WorkItem();
+            w.repositoryId = repoId;
+            w.title = title.length() > 290 ? title.substring(0, 290) : title;
+            items.insert(w);
+            commits.assign(hashes, w.id);
+            items.recomputePeriod(w.id);
+            return w.id;
+        });
+        return id == null ? -1 : id;
+    }
+
+    /** 작업 요약(문제/해결/결과/기술/영향)과 보강 질문을 만든다. 사용자가 답한 메모를 반영한다. */
+    public void summarize(long id) {
+        WorkItem w = items.find(id);
+        List<CommitLog> cs = commits.findByWorkItem(id);
+        List<WorkItemNote> ns = notes.findByWorkItem(id);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("작업 제목: ").append(w.title).append("\n저장소: ").append(w.repoName);
+        if (w.startedAt != null) sb.append("\n기간: ").append(w.startedAt.toLocalDate()).append(" ~ ").append(w.endedAt.toLocalDate());
+        sb.append("\n\n## 커밋 분석\n");
+        for (CommitLog c : cs) {
+            sb.append("### ").append(c.shortHash()).append(" ").append(c.committedAt.toLocalDate()).append('\n');
+            sb.append("메시지: ").append(c.message).append('\n');
+            if (c.summary != null) sb.append("요약: ").append(c.summary).append('\n');
+            if (c.analysis != null) sb.append("분석: ").append(c.analysis).append('\n');
+        }
+        sb.append("\n## 사용자 메모 (질문과 답)\n");
+        boolean any = false;
+        for (WorkItemNote n : ns) {
+            sb.append("- 질문: ").append(n.question).append(" / 답: ").append(n.isAnswered() ? n.answer : "(아직 답 없음)").append('\n');
+            any = true;
+        }
+        if (!any) sb.append("(없음)\n");
+
+        LlmRouter.Result res = llm.complete(LlmTask.WORK_SUMMARY, Prompts.WORK_SUMMARY.text(), sb.toString());
+        JsonNode j = JsonExtractor.extract(om, res.text());
+        w.problem = JsonExtractor.textOrNull(j, "problem");
+        w.solution = JsonExtractor.textOrNull(j, "solution");
+        w.result = JsonExtractor.textOrNull(j, "result");
+        w.techStack = array(j.get("tech_stack"));
+        w.impact = JsonExtractor.textOrNull(j, "impact");
+        w.model = res.model();
+        w.promptVersion = Prompts.WORK_SUMMARY.label();
+        items.updateSummary(w);
+
+        // 새 질문은 기존 질문과 겹치지 않을 때만, 열린 질문이 3개를 넘지 않게
+        Set<String> existing = new HashSet<>();
+        long open = 0;
+        for (WorkItemNote n : ns) {
+            existing.add(norm(n.question));
+            if (!n.isAnswered()) open++;
+        }
+        for (JsonNode q : j.path("questions")) {
+            String text = q.asText("").trim();
+            if (text.isEmpty() || existing.contains(norm(text)) || open >= 3) continue;
+            WorkItemNote n = new WorkItemNote();
+            n.workItemId = id;
+            n.question = text;
+            notes.insert(n);
+            existing.add(norm(text));
+            open++;
+        }
+        if (j.path("resume_candidate").asBoolean(false) && !w.resumeCandidate) {
+            w.resumeCandidate = true;
+            items.updateEditable(w);
+        }
+    }
+
+    public void updateEditable(WorkItem form) {
+        WorkItem w = items.find(form.id);
+        w.title = form.title;
+        w.problem = blankToNull(form.problem);
+        w.solution = blankToNull(form.solution);
+        w.result = blankToNull(form.result);
+        w.techStack = form.techStack;
+        w.impact = blankToNull(form.impact);
+        w.resumeCandidate = form.resumeCandidate;
+        w.exportable = form.exportable;
+        items.updateEditable(w);
+    }
+
+    /** 쉼표로 구분한 기술 목록 → JSON 배열 */
+    public String techCsvToJson(String csv) {
+        ArrayNode a = om.createArrayNode();
+        if (csv != null) for (String s : csv.split(",")) if (!s.isBlank()) a.add(s.trim());
+        return a.toString();
+    }
+
+    /** 작업 목록에서 여러 개를 골라 한 번에 바꾸기 */
+    public int bulk(String action, List<Long> ids) {
+        if (ids == null || ids.isEmpty()) throw new IllegalArgumentException("작업을 하나 이상 고르세요");
+        return switch (action) {
+            case "confirm" -> items.setFlag("status", "CONFIRMED", ids);
+            case "draft" -> items.setFlag("status", "DRAFT", ids);
+            case "resume-on" -> items.setFlag("resume_candidate", true, ids);
+            case "resume-off" -> items.setFlag("resume_candidate", false, ids);
+            case "export-on" -> items.setFlag("exportable", true, ids);
+            case "export-off" -> items.setFlag("exportable", false, ids);
+            default -> throw new IllegalArgumentException("알 수 없는 작업: " + action);
+        };
+    }
+
+    public void setConfirmed(long id, boolean confirmed) {
+        items.setStatus(id, confirmed ? "CONFIRMED" : "DRAFT");
+    }
+
+    @Transactional
+    public void merge(long targetId, List<Long> others) {
+        for (Long o : others) {
+            if (o == targetId) continue;
+            commits.moveWorkItem(o, targetId);
+            notes.move(o, targetId);
+            items.delete(o);
+        }
+        items.recomputePeriod(targetId);
+    }
+
+    @Transactional
+    public void detachCommit(long workItemId, String hash) {
+        commits.unassign(hash);
+        if (commits.findByWorkItem(workItemId).isEmpty()) items.delete(workItemId);
+        else items.recomputePeriod(workItemId);
+    }
+
+    public void delete(long id) {
+        items.delete(id);
+    }
+
+    public void answer(long noteId, String answer) {
+        notes.answer(noteId, answer == null ? "" : answer.trim());
+    }
+
+    public void addMemo(long workItemId, String memo) {
+        if (memo == null || memo.isBlank()) return;
+        WorkItemNote n = new WorkItemNote();
+        n.workItemId = workItemId;
+        n.question = "직접 남긴 메모";
+        n.answer = memo.trim();
+        notes.insert(n);
+    }
+
+    public void deleteNote(long noteId) {
+        notes.delete(noteId);
+    }
+
+    private String array(JsonNode n) {
+        ArrayNode a = om.createArrayNode();
+        if (n != null && n.isArray()) n.forEach(x -> {
+            if (!x.asText("").isBlank()) a.add(x.asText().trim());
+        });
+        return a.toString();
+    }
+
+    private String topDirs(String filesJson) {
+        try {
+            Set<String> dirs = new LinkedHashSet<>();
+            for (JsonNode f : om.readTree(filesJson == null ? "[]" : filesJson)) {
+                String p = f.path("path").asText();
+                int idx = p.lastIndexOf('/');
+                dirs.add(idx > 0 ? p.substring(0, idx) : p);
+                if (dirs.size() >= 3) break;
+            }
+            return String.join(", ", dirs);
+        } catch (Exception e) {
+            return "-";
+        }
+    }
+
+    private static String oneLine(String s) {
+        if (s == null) return "-";
+        String t = s.replace('\n', ' ');
+        return t.length() > 160 ? t.substring(0, 160) + "…" : t;
+    }
+
+    private static String norm(String s) {
+        return s == null ? "" : s.replaceAll("\\s+", "").toLowerCase();
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+}

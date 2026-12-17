@@ -3,13 +3,13 @@
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${title} + ' · 개발 이력 비서'">개발 이력 비서</title>
+    <title th:text="${title} + ' · logCraft'">logCraft</title>
     <link rel="stylesheet" href="/app.css">
     <script src="/app.js" defer></script>
 </head>
 <body>
 <header th:fragment="nav" class="topbar">
-    <a class="brand" href="/">개발 이력 비서</a>
+    <a class="brand" href="/">logCraft</a>
     <nav>
         <a href="/" th:classappend="${page == 'home'} ? 'on'">AI 비서</a>
         <a href="/repos" th:classappend="${page == 'repos'} ? 'on'">저장소</a>

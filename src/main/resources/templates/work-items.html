@@ -73,7 +73,7 @@
                 </tr>
             </table>
             <div th:replace="~{layout :: pager(${pg}, '')}"></div>
-            <p class="muted small" th:unless="${#lists.isEmpty(items)}">'합치기'는 두 개 이상 고르면 맨 위에서 고른 작업으로 모읍니다. 확정 + 내보내기 가능인 작업만 career-log로 나갑니다.</p>
+            <p class="muted small" th:unless="${#lists.isEmpty(items)}">'합치기'는 두 개 이상 고르면 맨 위에서 고른 작업으로 모읍니다. 확정 + 내보내기 가능인 작업만 내보내기 저장소로 나갑니다.</p>
         </form>
     </div>
 </main>

@@ -11,10 +11,10 @@
         <relativePath/>
     </parent>
 
-    <groupId>dev.careerlog</groupId>
-    <artifactId>career-log-assistant</artifactId>
+    <groupId>dev.logcraft</groupId>
+    <artifactId>logcraft</artifactId>
     <version>1.0.0</version>
-    <name>career-log-assistant</name>
+    <name>logCraft</name>
     <description>커밋을 모아 인사평가·이력서 재료로 정리하는 개인용 AI 비서</description>
 
     <properties>
@@ -70,7 +70,7 @@
 
     <build>
         <!-- 버전과 상관없이 같은 이름: run.bat 이 이 이름으로 실행한다 -->
-        <finalName>career-log-assistant</finalName>
+        <finalName>logcraft</finalName>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
