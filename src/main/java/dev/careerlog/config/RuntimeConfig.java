@@ -51,10 +51,14 @@ public class RuntimeConfig {
         return get("claude-path");
     }
 
-    /** 실제로 실행할 명령. 화면 값이 .cmd/.bat 이면 cmd /c 로 감싼다 */
+    /**
+     * 실제로 실행할 명령. 경로가 없으면 null (= 자동으로 찾기).
+     * .cmd/.bat 은 Java 가 바로 실행하지 못하므로 cmd /c 로 감싼다.
+     */
     public List<String> claudeCommand() {
-        String path = claudePath();
-        if (path == null) return app.llm().claudeCli().command();
+        String yml = app.llm().claudeCli().path();
+        String path = or(claudePath(), yml == null || yml.isBlank() ? null : yml.trim());
+        if (path == null) return null;
         String lower = path.toLowerCase(Locale.ROOT);
         return lower.endsWith(".cmd") || lower.endsWith(".bat") ? List.of("cmd", "/c", path) : List.of(path);
     }
@@ -129,16 +133,10 @@ public class RuntimeConfig {
         return v == null ? app.export().llmRewrite() : Boolean.parseBoolean(v);
     }
 
-    /** 하루 한 번 자동 내보내기 시각 (HH:mm). yml 의 cron "0 0 23 * * *" → "23:00" */
+    /** 하루 한 번 자동 내보내기 시각 (HH:mm) */
     public String exportTime() {
-        String v = get("export-time");
-        if (v != null) return v;
-        try {
-            String[] c = app.export().cron().trim().split("\\s+");
-            return String.format("%02d:%02d", Integer.parseInt(c[2]), Integer.parseInt(c[1]));
-        } catch (Exception e) {
-            return "23:00";
-        }
+        String yml = app.export().time();
+        return or(get("export-time"), yml == null || yml.isBlank() ? "23:00" : yml.trim());
     }
 
     // ------------------------------------------------------------ 문서

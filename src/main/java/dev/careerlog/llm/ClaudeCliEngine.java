@@ -78,7 +78,7 @@ public class ClaudeCliEngine implements LlmEngine {
         } catch (IOException e) {
             resolved = null; // 다음 호출 때 다시 찾는다
             throw new LlmUnavailableException("claude 명령을 실행하지 못했습니다 (" + String.join(" ", cmd.subList(0, Math.min(3, cmd.size())))
-                    + "). PowerShell에서 where.exe claude 로 위치를 확인하고 config/application.yml 의 app.llm.claude-cli.command 에 적으세요", e);
+                    + "). PowerShell에서 where.exe claude 로 위치를 확인하고 설정 화면의 'claude 경로'에 적으세요", e);
         }
         CompletableFuture<byte[]> out = readAsync(p.getInputStream());
         CompletableFuture<byte[]> err = readAsync(p.getErrorStream());
@@ -174,22 +174,23 @@ public class ClaudeCliEngine implements LlmEngine {
     }
 
     /**
-     * 설정에 적은 명령을 쓴다. 기본값 ["claude"] 그대로이고 Windows라면, claude.exe / claude.cmd 위치를 찾아서 쓴다.
-     * npm으로 설치하면 claude.cmd 라서 Java가 이름만으로는 실행하지 못하기 때문.
+     * 설정에 경로가 있으면 그것을 쓰고, 없으면 찾는다. Windows 에서는 claude.exe / claude.cmd 위치를 찾는다
+     * (npm 으로 설치하면 claude.cmd 라서 Java 가 이름만으로는 실행하지 못하기 때문).
      */
     private volatile List<String> resolvedFor;
 
     List<String> resolveCommand() {
         List<String> configured = cfg.claudeCommand();
         List<String> r = resolved;
-        if (r != null && configured.equals(resolvedFor)) return r; // 설정이 바뀌면 다시 찾는다
+        if (r != null && java.util.Objects.equals(configured, resolvedFor)) return r; // 설정이 바뀌면 다시 찾는다
         resolvedFor = configured;
-        boolean isDefault = configured.size() == 1 && configured.get(0).equalsIgnoreCase("claude");
-        if (!isDefault || !WINDOWS) {
+        if (configured != null) {
             r = configured;
-        } else {
+        } else if (WINDOWS) {
             r = findOnWindows();
             log.info("claude 실행 명령: {}", r);
+        } else {
+            r = List.of("claude");
         }
         resolved = r;
         return r;
@@ -227,7 +228,7 @@ public class ClaudeCliEngine implements LlmEngine {
         }
         if (exe != null) return List.of(exe);
         if (cmd != null) return List.of("cmd", "/c", cmd);
-        return cfg.claudeCommand(); // 못 찾으면 설정값 그대로 (실행 시 안내 메시지가 나감)
+        return List.of("claude"); // 못 찾으면 이름 그대로 (실행 시 안내 메시지가 나감)
     }
 
     private static boolean looksLikeAuthProblem(String msg) {

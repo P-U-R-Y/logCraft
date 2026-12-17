@@ -41,12 +41,22 @@ for %%I in ("%JAVA_EXE%\..\..") do set "JAVA_HOME=%%~fI"
 echo [INFO] Using Java: %JAVA_EXE%
 "%JAVA_EXE%" -version
 echo.
-if not exist target\career-log-assistant-0.1.0.jar (
-  echo [INFO] jar not found. Building with Maven wrapper...
+set "JAR=target\career-log-assistant.jar"
+set "NEED_BUILD="
+if not exist "%JAR%" set "NEED_BUILD=1"
+rem After git pull, rebuild when any source file is newer than the jar
+if not defined NEED_BUILD powershell -NoProfile -Command "$j=(Get-Item '%JAR%').LastWriteTime; if (Get-ChildItem src,pom.xml -Recurse -File | Where-Object { $_.LastWriteTime -gt $j } | Select-Object -First 1) { exit 1 }" || set "NEED_BUILD=1"
+if defined NEED_BUILD (
+  echo [INFO] Building with Maven wrapper... ^(first run or source changed, 1-3 min^)
   call mvnw.cmd -q package -DskipTests
+  if errorlevel 1 (
+    echo [ERROR] Build failed. Check the messages above.
+    pause
+    exit /b 1
+  )
 )
 echo [INFO] Starting... the browser opens when you see the "started" message.
-"%JAVA_EXE%" -Dfile.encoding=UTF-8 -jar target\career-log-assistant-0.1.0.jar
+"%JAVA_EXE%" -Dfile.encoding=UTF-8 -jar "%JAR%"
 echo.
 echo [INFO] The program has stopped. Check the messages above.
 pause

@@ -13,7 +13,7 @@
 
     <groupId>dev.careerlog</groupId>
     <artifactId>career-log-assistant</artifactId>
-    <version>0.1.0</version>
+    <version>1.0.0</version>
     <name>career-log-assistant</name>
     <description>커밋을 모아 인사평가·이력서 재료로 정리하는 개인용 AI 비서</description>
 
@@ -69,6 +69,8 @@
     </dependencies>
 
     <build>
+        <!-- 버전과 상관없이 같은 이름: run.bat 이 이 이름으로 실행한다 -->
+        <finalName>career-log-assistant</finalName>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

@@ -79,8 +79,8 @@ app:
     commit-engine: claude-cli     # 커밋 분석 (코드를 읽는 단계)
     writer-engine: claude-cli     # 작업 요약, 문서 생성, AI 비서, 정제
     claude-cli:
-      # claude 실행 명령. npm으로 설치했다면 ["cmd", "/c", "claude"] 로 바꾸세요.
-      command: ["claude"]
+      # claude 실행 파일 경로. 비우면 자동으로 찾습니다 (설정 화면에서도 바꿀 수 있음).
+      path: ""
       model: ""                   # 비우면 Claude Code 기본 모델
       commit-model: ""            # 커밋 분석에만 다른 모델을 쓰려면 지정 (예: haiku)
       timeout-seconds: 300
@@ -97,7 +97,7 @@ app:
   export:
     enabled: true
     local-path: C:/career-log     # GitHub career-log 클론 위치
-    cron: "0 0 23 * * *"          # 매일 23시
+    time: "23:00"                 # 매일 자동 내보내기 시각
     push: true
     llm-rewrite: true             # 규칙 마스킹 뒤 LLM으로 한 번 더 일반화
   hook:

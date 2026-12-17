@@ -15,13 +15,13 @@ public record AppProperties(Scan scan, Analysis analysis, Diff diff, Llm llm, Ex
 
     public record Llm(String commitEngine, String writerEngine, ClaudeCli claudeCli, Anthropic anthropic, Ollama ollama) {}
 
-    public record ClaudeCli(List<String> command, String model, String commitModel, int timeoutSeconds) {}
+    public record ClaudeCli(String path, String model, String commitModel, int timeoutSeconds) {}
 
     public record Anthropic(String apiKey, String baseUrl, String model, String commitModel, int maxTokens) {}
 
     public record Ollama(String baseUrl, String model, int timeoutSeconds) {}
 
-    public record Export(boolean enabled, String localPath, String cron, boolean push, boolean llmRewrite) {}
+    public record Export(boolean enabled, String localPath, String time, boolean push, boolean llmRewrite) {}
 
     public record Hook(String serverUrl) {}
 }
