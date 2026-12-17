@@ -20,6 +20,7 @@ import java.util.*;
 @Controller
 public class DocumentPageController {
 
+    private final dev.logcraft.service.DocumentTypes types;
     private final WorkItemMapper items;
     private final DocumentMapper docs;
     private final DocumentService documents;
@@ -27,7 +28,8 @@ public class DocumentPageController {
     private final JobService jobs;
     private final dev.logcraft.config.RuntimeConfig cfg;
 
-    public DocumentPageController(WorkItemMapper items, DocumentMapper docs, DocumentService documents, Markdown md, JobService jobs, dev.logcraft.config.RuntimeConfig cfg) {
+    public DocumentPageController(dev.logcraft.service.DocumentTypes types, WorkItemMapper items, DocumentMapper docs, DocumentService documents, Markdown md, JobService jobs, dev.logcraft.config.RuntimeConfig cfg) {
+        this.types = types;
         this.items = items;
         this.docs = docs;
         this.documents = documents;
@@ -39,26 +41,26 @@ public class DocumentPageController {
     @GetMapping("/documents")
     public String documents(Model m) {
         m.addAttribute("docs", docs.findAll());
-        m.addAttribute("types", DocType.LABELS);
-        m.addAttribute("roles", cfg.roles());
+        m.addAttribute("types", types.list());
+        m.addAttribute("focusPresets", cfg.focusPresets());
         LocalDate today = LocalDate.now();
-        LocalDate halfStart = today.getMonthValue() <= 6 ? today.withDayOfYear(1) : LocalDate.of(today.getYear(), 7, 1);
-        m.addAttribute("defaultFrom", halfStart);
+        m.addAttribute("defaultFrom", today.minusMonths(1).plusDays(1)); // 기본은 최근 한 달
         m.addAttribute("defaultTo", today);
         m.addAttribute("page", "docs");
         return "documents";
     }
 
     @PostMapping("/documents")
-    public String generate(@RequestParam String type, @RequestParam String role,
+    public String generate(@RequestParam String type, @RequestParam(defaultValue = "") String focus,
                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                            @RequestParam(defaultValue = "false") boolean confirmedOnly,
-                           @RequestParam(defaultValue = "false") boolean resumeOnly,
+                           @RequestParam(defaultValue = "false") boolean highlightOnly,
                            RedirectAttributes ra) {
-        jobs.submit("문서 만들기: " + DocType.label(type), p -> {
+        String label = types.find(type).map(dev.logcraft.service.DocumentTypes.Kind::label).orElse(type);
+        jobs.submit("문서 만들기: " + label, p -> {
             p.total(1);
-            Document d = documents.generate(type, role, from, to, confirmedOnly, resumeOnly);
+            Document d = documents.generate(type, focus, from, to, confirmedOnly, highlightOnly);
             p.resultUrl("/documents/" + d.id);
             p.step("완료");
             return "'" + d.title + "' 문서를 만들었습니다";
@@ -67,13 +69,27 @@ public class DocumentPageController {
         return "redirect:/documents";
     }
 
+    @PostMapping("/documents/templates")
+    public String addTemplate(@RequestParam String name, @RequestParam String instruction,
+                              @RequestParam(defaultValue = "false") boolean external, RedirectAttributes ra) {
+        return Flash.act(ra, "/documents", () -> "문서 종류 '" + types.save(name, instruction, external).name + "' 을(를) 추가했습니다");
+    }
+
+    @PostMapping("/documents/templates/{id}/delete")
+    public String deleteTemplate(@PathVariable long id, RedirectAttributes ra) {
+        return Flash.act(ra, "/documents", () -> {
+            types.delete(id);
+            return "문서 종류를 지웠습니다 (이미 만든 문서는 남습니다)";
+        });
+    }
+
     @GetMapping("/documents/{id}")
     public String document(@PathVariable long id, Model m) {
         Document d = docs.find(id);
         if (d == null) return "redirect:/documents";
         m.addAttribute("d", d);
         m.addAttribute("html", md.html(d.contentMd));
-        m.addAttribute("roleLabel", DocType.roleLabel(d.targetRole));
+        m.addAttribute("roleLabel", DocType.focusLabel(d.targetRole));
         List<WorkItem> sources = new ArrayList<>();
         for (Long wid : docs.sourceIds(id)) {
             WorkItem w = items.find(wid);

@@ -26,8 +26,9 @@ public class DocumentService {
     private final DocumentMapper docs;
     private final LlmRouter llm;
     private final ObjectMapper om;
+    private final DocumentTypes types;
 
-    public DocumentService(WorkItemMapper items, CommitMapper commits, NoteMapper notes, RepoMapper repos,
+    public DocumentService(DocumentTypes types, WorkItemMapper items, CommitMapper commits, NoteMapper notes, RepoMapper repos,
                            DocumentMapper docs, LlmRouter llm, ObjectMapper om) {
         this.items = items;
         this.commits = commits;
@@ -36,26 +37,32 @@ public class DocumentService {
         this.docs = docs;
         this.llm = llm;
         this.om = om;
+        this.types = types;
     }
 
-    public Document generate(String type, String role, LocalDate from, LocalDate to,
-                             boolean confirmedOnly, boolean resumeOnly) {
-        List<WorkItem> ws = items.findInPeriod(from, to, confirmedOnly, resumeOnly);
+    /**
+     * @param focus      강조할 관점 (비우면 영향이 큰 순으로 균형 있게)
+     * @param highlightOnly '주요 성과'로 표시한 작업만
+     */
+    public Document generate(String type, String focus, LocalDate from, LocalDate to,
+                             boolean confirmedOnly, boolean highlightOnly) {
+        DocumentTypes.Kind kind = types.find(type).orElseThrow(() -> new IllegalArgumentException("알 수 없는 문서 종류: " + type));
+        List<WorkItem> ws = items.findInPeriod(from, to, confirmedOnly, highlightOnly);
         if (ws.isEmpty()) {
-            throw new IllegalStateException("조건에 맞는 작업이 없습니다. 작업 묶기를 먼저 하거나, '확정한 작업만' 조건을 풀어 보세요.");
+            throw new IllegalStateException("조건에 맞는 작업이 없습니다. 작업 묶기를 먼저 하거나, '확정한 작업만'·'주요 성과만' 조건을 풀어 보세요.");
         }
-        boolean external = !DocType.EVAL.equals(type);
-        String input = buildInput(ws, external, from, to);
-        String system = Prompts.document(type, DocType.roleLabel(role));
+        String input = buildInput(ws, kind.external(), from, to);
+        String system = types.systemPrompt(kind, focus);
         LlmRouter.Result res = llm.complete(LlmTask.DOCUMENT, system, input);
 
         Document d = new Document();
-        d.type = type;
-        d.targetRole = role;
+        d.type = kind.code();
+        d.typeLabel = kind.label();
+        d.targetRole = focus == null || focus.isBlank() ? null : focus.trim();
         d.periodFrom = from;
         d.periodTo = to;
         d.contentMd = res.text().strip();
-        d.title = titleOf(d.contentMd, DocType.label(type) + " " + (from == null ? "전체" : from + " ~ " + to));
+        d.title = titleOf(d.contentMd, kind.label() + " " + (from == null ? "전체" : from + " ~ " + to));
         d.model = res.model();
         d.promptVersion = Prompts.DOCUMENT.label();
         docs.insert(d);

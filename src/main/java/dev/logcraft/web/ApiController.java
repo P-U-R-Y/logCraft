@@ -101,9 +101,9 @@ public class ApiController {
     public Document generate(@RequestBody Map<String, String> body) {
         LocalDate from = body.get("from") == null ? null : LocalDate.parse(body.get("from"));
         LocalDate to = body.get("to") == null ? null : LocalDate.parse(body.get("to"));
-        return documents.generate(body.getOrDefault("type", DocType.EVAL), body.getOrDefault("role", "backend"),
+        return documents.generate(body.getOrDefault("type", DocType.REPORT), body.getOrDefault("focus", ""),
                 from, to, Boolean.parseBoolean(body.getOrDefault("confirmedOnly", "false")),
-                Boolean.parseBoolean(body.getOrDefault("resumeOnly", "false")));
+                Boolean.parseBoolean(body.getOrDefault("highlightOnly", "false")));
     }
 
     @GetMapping("/documents/{id}")

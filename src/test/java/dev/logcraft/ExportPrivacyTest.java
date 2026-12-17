@@ -53,4 +53,12 @@ class ExportPrivacyTest {
         List<String> stale = (List<String>) m.invoke(null, root, Set.of("projects/keep.md"));
         assertEquals(List.of("projects/old.md"), stale);
     }
+
+    @Test
+    void commitOnlyFoldersThatChanged() throws Exception {
+        Method m = Class.forName("dev.logcraft.service.ExportService").getDeclaredMethod("changedTopDirs", String.class);
+        m.setAccessible(true);
+        String status = "D  documents/custom-1/all.md\nR  resume/bullets.md -> documents/x/all.md\nA  projects/a.md";
+        assertEquals(List.of("documents", "resume", "projects"), m.invoke(null, status));
+    }
 }

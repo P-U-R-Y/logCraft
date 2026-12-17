@@ -6,7 +6,8 @@
 <main>
     <div th:replace="~{layout :: flash}"></div>
     <h1>문서</h1>
-    <p class="lead">같은 작업 데이터로 목적에 맞는 문서를 만듭니다. 문장마다 근거 작업(W번호)이 붙어요.</p>
+    <p class="lead">같은 작업 기록으로 필요한 형식의 문서를 만듭니다. 문장마다 근거 작업(W번호)이 붙어요.
+        원하는 형식이 없으면 아래에서 문서 종류를 직접 추가하세요.</p>
 
     <div class="card">
         <h2>새 문서 만들기</h2>
@@ -14,21 +15,46 @@
             <div class="form-grid">
                 <div><label>종류</label>
                     <select name="type">
-                        <option th:each="t : ${types}" th:value="${t.key}" th:text="${t.value}"></option>
+                        <option th:each="t : ${types}" th:value="${t.code()}"
+                                th:text="${t.label()} + (${t.custom()} ? ' (직접 추가)' : '') + (${t.external()} ? ' · 외부 공개용' : '')"></option>
                     </select></div>
-                <div><label>목표 직무 (강조점) · <a href="/settings#runtime">목록 바꾸기</a></label>
-                    <select name="role">
-                        <option th:each="r : ${roles}" th:value="${r}" th:text="${r}"></option>
-                    </select></div>
+                <div><label>강조할 관점 (선택)</label>
+                    <input type="text" name="focus" list="focus-presets" placeholder="예: 성능 개선, 협업, 운영 자동화 — 비우면 영향이 큰 순">
+                    <datalist id="focus-presets"><option th:each="r : ${focusPresets}" th:value="${r}"></option></datalist></div>
                 <div></div>
                 <div><label>기간 시작 (비우면 전체)</label><input type="date" name="from" th:value="${defaultFrom}"></div>
                 <div><label>기간 끝</label><input type="date" name="to" th:value="${defaultTo}"></div>
                 <div>
                     <div class="check"><input type="checkbox" name="confirmedOnly" value="true" id="co"><label for="co" style="margin:0">확정한 작업만</label></div>
-                    <div class="check"><input type="checkbox" name="resumeOnly" value="true" id="ro"><label for="ro" style="margin:0">이력서 후보만</label></div>
+                    <div class="check"><input type="checkbox" name="highlightOnly" value="true" id="ro"><label for="ro" style="margin:0">주요 성과만</label></div>
                 </div>
             </div>
             <button type="submit" class="primary" style="margin-top:12px">만들기</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h2>문서 종류 추가</h2>
+        <p class="muted small">팀에서 쓰는 형식(주간 보고, 분기 회고, 인수인계 메모 등)을 이름과 작성 지시로 정해 두면 위 '종류'에 나타납니다.</p>
+        <table th:unless="${#lists.isEmpty(types.?[custom()])}">
+            <tr><th>이름</th><th>작성 지시</th><th>독자</th><th></th></tr>
+            <tr th:each="t : ${types.?[custom()]}">
+                <td th:text="${t.label()}"></td>
+                <td class="small" style="white-space:pre-wrap" th:text="${t.instruction()}"></td>
+                <td class="small" th:text="${t.external()} ? '회사 밖' : '조직 안'"></td>
+                <td><form method="post" th:action="@{/documents/templates/{id}/delete(id=${t.templateId()})}" data-confirm="이 문서 종류를 지울까요? 이미 만든 문서는 남습니다.">
+                    <button type="submit" class="small">삭제</button></form></td>
+            </tr>
+        </table>
+        <form method="post" action="/documents/templates" style="margin-top:12px">
+            <div class="form-grid">
+                <div><label>이름</label><input type="text" name="name" maxlength="100" required placeholder="예: 주간 보고"></div>
+                <div style="grid-column: span 2"><label>작성 지시 (구성, 길이, 말투)</label>
+                    <textarea name="instruction" required style="min-height:70px"
+                              placeholder="예: '## 이번 주 한 일', '## 다음 주 계획' 두 칸으로, 작업마다 한 줄씩. 팀 채널에 붙여 넣을 수 있게 짧게."></textarea></div>
+            </div>
+            <div class="check"><input type="checkbox" name="external" value="true" id="ext"><label for="ext" style="margin:0">회사 밖 독자용 (고객사·내부 시스템 이름을 일반화)</label></div>
+            <button type="submit" style="margin-top:8px">추가</button>
         </form>
     </div>
 

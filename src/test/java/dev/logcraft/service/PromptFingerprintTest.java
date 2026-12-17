@@ -52,6 +52,16 @@ class PromptFingerprintTest {
         assertTrue(Prompts.COMMIT_ANALYSIS.text().contains("공통 규칙:"));
     }
 
+    @Test
+    void customDocumentUsesNameInstructionAndAudience() {
+        String s = Prompts.customDocument("주간 보고", "두 칸으로 짧게", false, "");
+        assertTrue(s.contains("문서 종류: 주간 보고"));
+        assertTrue(s.contains("두 칸으로 짧게"));
+        assertTrue(s.contains("조직 안에서 읽는다"));
+        assertTrue(Prompts.customDocument("회고", "x", true, "협업").contains("회사 밖의 독자"));
+        assertFalse(s.contains("{{"));
+    }
+
     static String sha256(String s) throws Exception {
         byte[] h = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(h).substring(0, 16);

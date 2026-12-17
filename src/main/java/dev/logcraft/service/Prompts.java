@@ -28,7 +28,9 @@ public final class Prompts {
 
     private static final Pattern HEADER = Pattern.compile("\\A<!-- version: (\\d+) -->\\n");
     private static final Pattern INCLUDE = Pattern.compile("\\{\\{include:([a-z0-9_-]+)}}");
-    static final List<String> DOC_TYPES = List.of("EVAL", "RESUME", "CAREER", "PORTFOLIO");
+    static final List<String> DOC_TYPES = List.of("REPORT", "EVAL", "RESUME", "CAREER", "PORTFOLIO");
+    /** 문서 프롬프트에 들어가는 조각 파일 (버전 검사에 포함) */
+    private static final List<String> DOC_PARTS = List.of("document-custom", "document-audience-external", "document-audience-internal");
 
     public static final Prompt COMMIT_ANALYSIS = load("commit-analysis");
     public static final Prompt WORK_GROUPING = load("work-grouping");
@@ -44,7 +46,21 @@ public final class Prompts {
 
     public static String document(String type, String focus) {
         String spec = DOC_TYPES.contains(type) ? raw("document-" + type.toLowerCase()) : "문서 종류: " + type + "\n";
-        return DOCUMENT.text().replace("{{spec}}", spec).replace("{{focus}}", focus == null || focus.isBlank() ? "지정 없음" : focus.trim());
+        return fill(spec, focus);
+    }
+
+    /** 사용자가 정의한 문서 종류의 프롬프트 */
+    public static String customDocument(String name, String instruction, boolean external, String focus) {
+        String spec = raw("document-custom")
+                .replace("{{name}}", name.trim())
+                .replace("{{audience}}", raw(external ? "document-audience-external" : "document-audience-internal").strip())
+                .replace("{{instruction}}", instruction.strip());
+        return fill(spec, focus);
+    }
+
+    private static String fill(String spec, String focus) {
+        return DOCUMENT.text().replace("{{spec}}", spec.endsWith("\n") ? spec : spec + "\n")
+                .replace("{{focus}}", focus == null || focus.isBlank() ? "지정 없음" : focus.trim());
     }
 
     /** 버전 검사용: 이 프롬프트를 바꾸는 모든 글 (문서는 종류별 지시까지 포함) */
@@ -52,6 +68,7 @@ public final class Prompts {
         if (p != DOCUMENT) return p.text();
         StringBuilder sb = new StringBuilder(p.text());
         for (String t : DOC_TYPES) sb.append("\n--- ").append(t).append('\n').append(raw("document-" + t.toLowerCase()));
+        for (String part : DOC_PARTS) sb.append("\n--- ").append(part).append('\n').append(raw(part));
         return sb.toString();
     }
 

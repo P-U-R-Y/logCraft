@@ -168,9 +168,13 @@
                 </div>
             </div>
 
-            <h3 style="margin-top:16px">문서의 목표 직무</h3>
-            <label>한 줄에 하나씩. 문서를 만들 때 이 중에서 고르고, 그 직무가 중요하게 보는 역량을 강조합니다.</label>
-            <textarea name="roles" style="min-height:90px" th:text="${cfg.rolesText()}"></textarea>
+            <h3 style="margin-top:16px">자주 쓰는 강조 관점 (선택)</h3>
+            <label>한 줄에 하나씩. 문서를 만들 때 '강조할 관점' 칸에 제안으로 나옵니다. 예: 성능 개선, 협업, 운영 자동화</label>
+            <textarea name="roles" style="min-height:70px" th:text="${cfg.focusPresetsText()}"></textarea>
+
+            <h3 style="margin-top:16px">AI 비서 빠른 질문</h3>
+            <label>한 줄에 하나씩 '버튼 이름 | 질문'. 비우면 기본 예시로 돌아갑니다.</label>
+            <textarea name="quick-prompts" style="min-height:120px" th:text="${cfg.quickPromptsText()}"></textarea>
 
             <button type="submit" class="primary" style="margin-top:12px">저장</button>
         </form>

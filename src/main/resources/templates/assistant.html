@@ -11,7 +11,7 @@
                 <div class="row">
                     <div>
                         <h1>AI 비서</h1>
-                        <p class="lead">쌓인 커밋과 작업을 근거로 인사평가·이력서 문장을 바로 만들어 드려요.</p>
+                        <p class="lead">쌓인 커밋과 작업 기록을 근거로 요약·보고·정리를 대화로 요청하세요.</p>
                     </div>
                     <span class="spacer"></span>
                     <form method="post" action="/assistant/clear" class="inline" data-confirm="대화 기록을 모두 지울까요?">
@@ -33,11 +33,8 @@
 
             <div class="card">
                 <div class="quick">
-                    <button type="button" data-prompt="이번 반기 내가 한 작업을 인사평가 실적 형식으로 정리해줘. 프로젝트별로 묶고, 수치가 빠진 항목은 무엇을 측정하면 좋을지도 알려줘.">인사평가 초안</button>
-                    <button type="button" data-prompt="데이터 엔지니어로 지원한다면 이력서에 강조할 작업 3개를 골라서 bullet 문장으로 써줘.">데이터 엔지니어용 이력서 bullet</button>
-                    <button type="button" data-prompt="최근 한 달 동안 내가 한 일을 5줄로 요약해줘.">최근 한 달 요약</button>
-                    <button type="button" data-prompt="이력서 문장을 강하게 만들려면 어떤 작업에 어떤 수치를 보강해야 하는지 목록으로 알려줘.">보강할 수치 찾기</button>
-                    <button type="button" data-prompt="성능 개선과 관련된 작업만 모아서 경력기술서 단락으로 써줘.">성능 개선 경력기술서</button>
+                    <button type="button" th:each="q : ${quickPrompts}" th:attr="data-prompt=${q.prompt()}" th:text="${q.label()}"></button>
+                    <a class="small muted" href="/settings#runtime" style="align-self:center">예시 바꾸기</a>
                 </div>
                 <form id="ask-form" method="post" action="/assistant/ask">
                     <textarea id="question" name="question" placeholder="무엇을 정리해 드릴까요? (Ctrl+Enter로 보내기)"></textarea>

@@ -37,7 +37,7 @@ public class ExportService {
     private static final String LEGACY_MARKER = "<!-- career-log-assistant가 만든 파일입니다.";
     private static final String HEADER = MARKER + " 직접 고치면 다음 내보내기에서 덮어씁니다. -->\n\n";
     /** 이 프로그램이 관리하는 폴더. 이 밖의 파일은 건드리지 않고, git add 도 이 폴더만 한다 */
-    static final List<String> MANAGED_DIRS = List.of("projects", "resume", "evaluation");
+    static final List<String> MANAGED_DIRS = List.of("projects", "documents", "resume", "evaluation"); // resume, evaluation: 예전 구조 정리용
 
     private final WorkItemMapper items;
     private final NoteMapper notes;
@@ -50,12 +50,14 @@ public class ExportService {
     private final AppProperties.Export props;
     private final dev.logcraft.config.RuntimeConfig cfg;
     private final ReentrantLock lock = new ReentrantLock();
+    private final DocumentTypes types;
     private final Path cacheFile = dev.logcraft.config.AppHome.home().resolve("export-cache.properties");
 
-    public ExportService(WorkItemMapper items, NoteMapper notes, RepoMapper repos, DocumentMapper docs,
+    public ExportService(DocumentTypes types, WorkItemMapper items, NoteMapper notes, RepoMapper repos, DocumentMapper docs,
                          SettingsMapper settings, Sanitizer sanitizer, LlmRouter llm, ObjectMapper om, AppProperties app,
                          dev.logcraft.config.RuntimeConfig cfg) {
         this.cfg = cfg;
+        this.types = types;
         this.items = items;
         this.notes = notes;
         this.repos = repos;
@@ -112,25 +114,38 @@ public class ExportService {
             }
             // 내보내기를 끄거나 지운 작업·문서의 파일은 저장소에서도 지운다 (공개된 채 남지 않게)
             for (String stale : staleFiles(root, built.keySet())) {
-                Files.delete(root.resolve(stale));
+                Path f = root.resolve(stale);
+                Files.delete(f);
                 cache.remove(stale + ".src");
                 changed.add(stale + " (삭제)");
+                // 비어 버린 폴더도 지운다 (관리 폴더 안에서만)
+                for (Path dir = f.getParent(); dir != null && !dir.equals(root); dir = dir.getParent()) {
+                    try (var in = Files.list(dir)) {
+                        if (in.findAny().isPresent()) break;
+                    }
+                    Files.delete(dir);
+                }
             }
             saveCache(cache);
 
-            List<String> add = new ArrayList<>(List.of("add", "-A", "--"));
-            add.addAll(MANAGED_DIRS);
-            git(root, add.toArray(String[]::new));
-            List<String> st = new ArrayList<>(List.of("status", "--porcelain", "--"));
-            st.addAll(MANAGED_DIRS);
-            String status = git(root, st.toArray(String[]::new)).trim();
+            // 없는 폴더를 pathspec 으로 주면 git 이 실패하므로, 있거나 git 이 아는 폴더만 넘긴다
+            List<String> dirs = presentDirs(root);
+            String status = "";
+            if (!dirs.isEmpty()) {
+                List<String> add = new ArrayList<>(List.of("add", "-A", "--"));
+                add.addAll(dirs);
+                git(root, add.toArray(String[]::new));
+                List<String> st = new ArrayList<>(List.of("status", "--porcelain", "--"));
+                st.addAll(dirs);
+                status = git(root, st.toArray(String[]::new)).trim();
+            }
             if (status.isEmpty()) {
                 result.status = "NO_CHANGE";
                 result.message = "바뀐 내용이 없습니다";
             } else {
                 // 관리 폴더만 커밋한다 (사용자가 따로 올려 둔 변경은 섞지 않는다)
                 List<String> commit = new ArrayList<>(List.of("commit", "-m", "docs: update work log " + LocalDate.now(), "--"));
-                commit.addAll(MANAGED_DIRS);
+                commit.addAll(changedTopDirs(status));
                 git(root, commit.toArray(String[]::new));
                 result.gitCommitHash = git(root, "rev-parse", "HEAD").trim();
                 if (cfg.exportPush()) {
@@ -180,15 +195,53 @@ public class ExportService {
             }
             files.put("projects/" + e.getKey() + ".md", sb.toString());
         }
-        latest(DocType.RESUME).ifPresent(d -> files.put("resume/bullets.md", d.contentMd));
-        latest(DocType.CAREER).ifPresent(d -> files.put("resume/career.md", d.contentMd));
-        latest(DocType.PORTFOLIO).ifPresent(d -> files.put("resume/portfolio.md", d.contentMd));
-        // 같은 기간의 인사평가 문서가 여러 개면 가장 최근 것만 (최신순으로 오므로 처음 본 것을 쓴다)
-        for (Document d : docs.findByType(DocType.EVAL)) {
+        // 문서: 종류·기간마다 가장 최근 것 하나 (최신순으로 오므로 처음 본 것을 쓴다)
+        Map<String, String> folders = new HashMap<>();
+        for (DocumentTypes.Kind k : types.list()) folders.put(k.code(), k.folder());
+        for (Document d : docs.findAll()) {
+            String folder = folders.getOrDefault(d.type, d.type.toLowerCase());
             String name = d.periodFrom == null ? "all" : d.periodFrom + "_" + d.periodTo;
-            files.putIfAbsent("evaluation/" + name + ".md", d.contentMd);
+            files.putIfAbsent("documents/" + folder + "/" + name + ".md", d.contentMd);
         }
         return files;
+    }
+
+    /** 관리 폴더 중 파일이 있거나, git 이 이미 기록하고 있는 것 (빈 폴더를 pathspec 으로 주면 git 이 실패한다) */
+    private List<String> presentDirs(Path root) throws IOException, InterruptedException {
+        List<String> out = new ArrayList<>();
+        for (String d : MANAGED_DIRS) {
+            Path dir = root.resolve(d);
+            boolean hasFiles = false;
+            if (Files.isDirectory(dir)) {
+                try (var w = Files.walk(dir)) {
+                    hasFiles = w.anyMatch(Files::isRegularFile);
+                }
+            }
+            if (hasFiles || !git(root, "ls-files", "--", d).isBlank() || inHead(root, d)) out.add(d);
+        }
+        return out;
+    }
+
+    private boolean inHead(Path root, String dir) {
+        try {
+            return !git(root, "ls-tree", "--name-only", "HEAD", "--", dir).isBlank();
+        } catch (Exception e) {
+            return false; // 아직 커밋이 하나도 없는 저장소
+        }
+    }
+
+    /** git status --porcelain 결과에서 바뀐 파일들의 최상위 폴더 */
+    static List<String> changedTopDirs(String porcelain) {
+        Set<String> out = new LinkedHashSet<>();
+        for (String line : porcelain.split("\\R")) {
+            if (line.length() < 4) continue;
+            for (String path : line.substring(3).split(" -> ")) {
+                String p = path.trim().replace("\"", "");
+                int slash = p.indexOf('/');
+                if (slash > 0) out.add(p.substring(0, slash));
+            }
+        }
+        return new ArrayList<>(out);
     }
 
     /** 관리 폴더 안에서 이 프로그램이 만든 파일(표시 줄로 확인) 중 이번에 만들지 않은 것 */
@@ -210,10 +263,6 @@ public class ExportService {
             }
         }
         return out;
-    }
-
-    private Optional<Document> latest(String type) {
-        return docs.findAll().stream().filter(d -> type.equals(d.type)).findFirst();
     }
 
     private String rewrite(String masked) {

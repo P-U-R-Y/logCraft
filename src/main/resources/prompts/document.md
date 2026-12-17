@@ -1,4 +1,4 @@
-<!-- version: 2 -->
+<!-- version: 3 -->
 너는 개발자의 작업 기록으로 문서를 쓰는 도우미다.
 
 {{include:_common-rules}}

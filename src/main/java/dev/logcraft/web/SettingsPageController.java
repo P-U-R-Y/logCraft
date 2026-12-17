@@ -121,7 +121,7 @@ public class SettingsPageController {
             Map<String, String> v = new LinkedHashMap<>();
             for (String k : List.of("commit-engine", "writer-engine", "claude-path", "claude-model", "claude-commit-model",
                     "anthropic-model", "anthropic-commit-model", "ollama-base-url", "ollama-model", "batch-size",
-                    "export-path", "export-time", "roles")) {
+                    "export-path", "export-time", "roles", "quick-prompts")) {
                 if (form.containsKey(k)) v.put(k, form.get(k));
             }
             // 체크박스는 체크하지 않으면 값이 오지 않는다

@@ -14,7 +14,15 @@ import java.util.*;
 public class RuntimeConfig {
 
     public static final List<String> ENGINES = List.of("claude-cli", "anthropic", "ollama", "mock");
-    public static final List<String> DEFAULT_ROLES = List.of("백엔드 개발자", "데이터 엔지니어", "DevOps / 클라우드 엔지니어");
+    /** AI 비서 화면의 빠른 질문 기본값 ('버튼 이름 | 질문' 한 줄에 하나) */
+    public static final String DEFAULT_QUICK_PROMPTS = String.join("\n",
+            "최근 한 달 요약 | 최근 한 달 동안 한 일을 프로젝트별로 5줄 안에 요약해줘.",
+            "주간 보고 초안 | 최근 7일 동안 한 작업으로 주간 보고 초안을 써줘. 주요 작업과 그 밖의 작업으로 나눠줘.",
+            "영향이 큰 작업 | 영향이 가장 컸던 작업 3개를 고르고, 그렇게 판단한 근거를 알려줘.",
+            "보강할 정보 | 기록을 더 구체적으로 만들려면 어떤 작업에 어떤 정보(수치·배경)를 보강하면 좋을지 목록으로 알려줘.",
+            "기술별 정리 | 쓴 기술별로 어떤 작업에서 무엇을 했는지 정리해줘.");
+
+    public record QuickPrompt(String label, String prompt) {}
 
     private final AppProperties app;
     private final UsageMapper store;
@@ -148,18 +156,33 @@ public class RuntimeConfig {
     }
 
     // ------------------------------------------------------------ 문서
-    /** 문서의 '목표 직무' 목록 (한 줄에 하나) */
-    public List<String> roles() {
-        String v = get("roles");
-        if (v == null) return DEFAULT_ROLES;
+    /** 문서를 만들 때 고를 수 있는 '강조할 관점' 목록 (한 줄에 하나, 기본은 비어 있음. 문서 화면에서 직접 적어도 됨) */
+    public List<String> focusPresets() {
+        String v = get("roles"); // 예전 이름의 키를 그대로 쓴다
         List<String> out = new ArrayList<>();
-        for (String line : v.split("\\R")) if (!line.isBlank()) out.add(line.trim());
-        return out.isEmpty() ? DEFAULT_ROLES : out;
+        if (v != null) for (String line : v.split("\\R")) if (!line.isBlank()) out.add(line.trim());
+        return out;
     }
 
-    /** 설정 화면 입력칸용 (한 줄에 하나) */
-    public String rolesText() {
-        return String.join("\n", roles());
+    public String focusPresetsText() {
+        return String.join("\n", focusPresets());
+    }
+
+    /** AI 비서 화면의 빠른 질문 */
+    public List<QuickPrompt> quickPrompts() {
+        List<QuickPrompt> out = new ArrayList<>();
+        for (String line : quickPromptsText().split("\\R")) {
+            int bar = line.indexOf('|');
+            if (bar <= 0 || bar == line.length() - 1) continue;
+            String label = line.substring(0, bar).trim(), prompt = line.substring(bar + 1).trim();
+            if (!label.isEmpty() && !prompt.isEmpty()) out.add(new QuickPrompt(label, prompt));
+        }
+        return out;
+    }
+
+    public String quickPromptsText() {
+        String v = get("quick-prompts");
+        return v == null ? DEFAULT_QUICK_PROMPTS : v;
     }
 
     // ------------------------------------------------------------ 저장
