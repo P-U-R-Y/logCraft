@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · 개발 이력 비서'">개발 이력 비서</title>
+    <link rel="stylesheet" href="/app.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+<header th:fragment="nav" class="topbar">
+    <a class="brand" href="/">개발 이력 비서</a>
+    <nav>
+        <a href="/" th:classappend="${page == 'home'} ? 'on'">AI 비서</a>
+        <a href="/repos" th:classappend="${page == 'repos'} ? 'on'">저장소</a>
+        <a href="/timeline" th:classappend="${page == 'timeline'} ? 'on'">타임라인</a>
+        <a href="/work-items" th:classappend="${page == 'work'} ? 'on'">작업</a>
+        <a href="/questions" th:classappend="${page == 'questions'} ? 'on'">질문</a>
+        <a href="/documents" th:classappend="${page == 'docs'} ? 'on'">문서</a>
+        <a href="/usage" th:classappend="${page == 'usage'} ? 'on'">사용량</a>
+        <a href="/settings" th:classappend="${page == 'settings'} ? 'on'">설정·내보내기</a>
+    </nav>
+</header>
+<div th:fragment="flash">
+    <div id="jobs" class="jobs"></div>
+    <div class="flash error" th:if="${engineError}">
+        <b>커밋 분석이 멈춰 있습니다.</b> LLM을 부를 수 없어요: <span th:text="${engineError}"></span>
+        <br><span class="small">설정을 고친 뒤 프로그램을 다시 실행하거나 <a href="/settings">설정 → LLM 연결 테스트</a>로 확인하세요. 대기 중인 커밋은 그대로 남아 있습니다.</span>
+    </div>
+    <div class="flash ok" th:if="${ok}" th:text="${ok}"></div>
+    <div class="flash error" th:if="${error}" th:text="${error}"></div>
+</div>
+<div th:fragment="pager(p, anchor)" class="pager" th:if="${p.total() > 0}">
+    <span class="muted small" th:text="${p.total()} + '건 중 ' + ${p.from()} + '–' + ${p.to()}"></span>
+    <span class="spacer"></span>
+    <th:block th:if="${p.totalPages() > 1}">
+        <a th:if="${p.hasPrev()}" class="pg" th:href="${p.url(p.page() - 1, anchor)}">‹ 이전</a>
+        <span th:unless="${p.hasPrev()}" class="pg off">‹ 이전</span>
+        <th:block th:each="n : ${p.numbers()}">
+            <span th:if="${n == 0}" class="pg gap">…</span>
+            <span th:if="${n == p.page()}" class="pg on" th:text="${n}"></span>
+            <a th:if="${n != 0 and n != p.page()}" class="pg" th:href="${p.url(n, anchor)}" th:text="${n}"></a>
+        </th:block>
+        <a th:if="${p.hasNext()}" class="pg" th:href="${p.url(p.page() + 1, anchor)}">다음 ›</a>
+        <span th:unless="${p.hasNext()}" class="pg off">다음 ›</span>
+    </th:block>
+</div>
+</body>
+</html>

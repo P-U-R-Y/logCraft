@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('보강 질문')}"></head>
+<body>
+<header th:replace="~{layout :: nav}"></header>
+<main>
+    <div th:replace="~{layout :: flash}"></div>
+    <a href="/work-items" class="small">← 작업 목록</a>
+    <h1>보강 질문 모아 답하기</h1>
+    <p class="lead">이력서·평가 문장을 강하게 만들 정보입니다. 아는 것만 한두 줄로 적고, 모르면 비워 두세요. 수치는 실제로 측정한 값만 적습니다.</p>
+
+    <div class="card empty" th:if="${count == 0}">답할 질문이 없습니다. 작업을 묶으면 질문이 생깁니다.</div>
+
+    <form method="post" action="/questions" th:if="${count > 0}">
+        <div class="card" th:each="e : ${byItem}">
+            <div class="row">
+                <h2 style="margin:0">
+                    <a th:href="@{/work-items/{id}(id=${e.key})}" th:text="${e.value[0].workItemTitle}"></a>
+                </h2>
+                <span class="muted small" th:text="'W' + ${e.key} + ' · ' + ${e.value[0].repoName}"></span>
+                <span class="badge" th:classappend="${e.value[0].workItemStatus}" th:text="${@views.statusLabel(e.value[0].workItemStatus)}"></span>
+            </div>
+            <div th:each="n : ${e.value}" style="margin-top:12px">
+                <label th:for="'a' + ${n.id}" th:text="${n.question}" style="font-size:14px;color:var(--ink);font-weight:600"></label>
+                <textarea th:id="'a' + ${n.id}" th:name="'answer_' + ${n.id} + '_' + ${e.key}" style="min-height:44px"
+                          placeholder="예: 조회 2.1초 → 0.4초 (운영 DB, 월말 기준)"></textarea>
+            </div>
+        </div>
+        <div class="card row" style="position:sticky;bottom:12px">
+            <label class="check" style="margin:0"><input type="checkbox" name="resummarize" value="true" checked> 답한 작업은 바로 다시 요약 (백그라운드)</label>
+            <span class="spacer"></span>
+            <span class="muted small" th:text="'질문 ' + ${count} + '개'"></span>
+            <button type="submit" class="primary">답 저장</button>
+        </div>
+    </form>
+</main>
+</body>
+</html>

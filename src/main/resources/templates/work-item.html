@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${w.title})}"></head>
+<body>
+<header th:replace="~{layout :: nav}"></header>
+<main>
+    <div th:replace="~{layout :: flash}"></div>
+    <div class="row">
+        <div>
+            <a href="/work-items" class="small">← 작업 목록</a>
+            <h1 th:text="${w.title}"></h1>
+            <p class="lead">
+                <span th:text="'W' + ${w.id}"></span> ·
+                <span th:text="${w.repoName}"></span> ·
+                <span th:if="${w.startedAt}" th:text="${@views.fmt(w.startedAt, 'yyyy.MM.dd')} + ' ~ ' + ${@views.fmt(w.endedAt, 'yyyy.MM.dd')}"></span> ·
+                <span class="badge" th:classappend="${w.status}" th:text="${@views.statusLabel(w.status)}"></span>
+            </p>
+        </div>
+        <span class="spacer"></span>
+        <form class="inline" method="post" th:action="@{/work-items/{id}/summarize(id=${w.id})}"><button type="submit">다시 요약</button></form>
+        <form class="inline" method="post" th:action="@{/work-items/{id}/confirm(id=${w.id})}">
+            <input type="hidden" name="value" th:value="${!w.confirmed}">
+            <button type="submit" th:classappend="${!w.confirmed} ? 'primary'" th:text="${w.confirmed} ? '초안으로 되돌리기' : '확정'"></button>
+        </form>
+    </div>
+
+    <div class="grid">
+        <section>
+            <div class="card">
+                <h2>작업 내용</h2>
+                <form method="post" th:action="@{/work-items/{id}(id=${w.id})}">
+                    <label>제목</label><input type="text" name="title" th:value="${w.title}" required>
+                    <label style="margin-top:10px">문제 (왜 했나)</label><textarea name="problem" th:text="${w.problem}"></textarea>
+                    <label style="margin-top:10px">해결 (무엇을 어떻게)</label><textarea name="solution" th:text="${w.solution}"></textarea>
+                    <label style="margin-top:10px">결과 (수치는 실제 측정값만)</label><textarea name="result" th:text="${w.result}"></textarea>
+                    <div class="form-grid" style="margin-top:10px">
+                        <div><label>기술 (쉼표로 구분)</label><input type="text" name="techStack" th:value="${@views.csv(w.techStack)}"></div>
+                        <div><label>영향</label>
+                            <select name="impact">
+                                <option value="">-</option>
+                                <option th:each="x : ${ {'상','중','하'} }" th:value="${x}" th:text="${x}" th:selected="${x == w.impact}"></option>
+                            </select></div>
+                        <div>
+                            <div class="check"><input type="checkbox" name="resumeCandidate" id="rc" th:checked="${w.resumeCandidate}"><label for="rc" style="margin:0">이력서 후보</label></div>
+                            <div class="check"><input type="checkbox" name="exportable" id="ex" th:checked="${w.exportable}"><label for="ex" style="margin:0">내보내기 가능 (확정된 작업만 나감)</label></div>
+                        </div>
+                    </div>
+                    <button type="submit" class="primary" style="margin-top:10px">저장</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2 th:text="'커밋 ' + ${#lists.size(commits)} + '개'"></h2>
+                <div class="commit" th:each="c : ${commits}">
+                    <div class="row">
+                        <span class="muted small" th:text="${@views.fmt(c.committedAt, 'yyyy-MM-dd')}"></span>
+                        <code class="muted" th:text="${c.shortHash()}"></code>
+                        <span class="title" th:text="${c.firstLine()}"></span>
+                        <span class="spacer"></span>
+                        <form class="inline" method="post" th:action="@{/work-items/{id}/detach(id=${w.id})}">
+                            <input type="hidden" name="hash" th:value="${c.hash}">
+                            <button type="submit" class="link small">이 작업에서 빼기</button>
+                        </form>
+                    </div>
+                    <div class="small" th:text="${c.summary}"></div>
+                    <div class="draft small" th:if="${c.draft}" th:text="${c.draft}"></div>
+                </div>
+            </div>
+        </section>
+
+        <aside>
+            <div class="card">
+                <h2>보강 질문</h2>
+                <p class="muted small">한두 줄로 답하면 '다시 요약' 때 결과와 문서 문장에 반영됩니다. 모르면 비워 두세요.</p>
+                <div th:if="${#lists.isEmpty(notes)}" class="muted small">질문이 없습니다.</div>
+                <div th:each="n : ${notes}" style="margin-bottom:14px">
+                    <div th:text="${n.question}" style="font-weight:600"></div>
+                    <form method="post" th:action="@{/notes/{nid}/answer(nid=${n.id})}">
+                        <input type="hidden" name="workItemId" th:value="${w.id}">
+                        <textarea name="answer" th:text="${n.answer}" style="min-height:50px" placeholder="예: 조회 2.1초 → 0.4초 (운영 DB, 월말 기준)"></textarea>
+                        <div class="row">
+                            <button type="submit" class="small">답 저장</button>
+                        </div>
+                    </form>
+                    <form method="post" th:action="@{/notes/{nid}/delete(nid=${n.id})}" class="inline">
+                        <input type="hidden" name="workItemId" th:value="${w.id}">
+                        <button type="submit" class="link small">질문 삭제</button>
+                    </form>
+                </div>
+                <h3 style="margin-top:16px">직접 메모 남기기</h3>
+                <form method="post" th:action="@{/work-items/{id}/memo(id=${w.id})}">
+                    <textarea name="memo" placeholder="배경, 협업, 측정값 등"></textarea>
+                    <button type="submit" class="small">메모 추가</button>
+                </form>
+            </div>
+            <div class="card">
+                <form method="post" th:action="@{/work-items/{id}/delete(id=${w.id})}" data-confirm="이 작업을 지울까요? 커밋은 남고 다시 묶을 수 있습니다.">
+                    <button type="submit" class="danger">작업 삭제</button>
+                </form>
+            </div>
+        </aside>
+    </div>
+</main>
+</body>
+</html>

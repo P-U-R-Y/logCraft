@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${d.title})}"></head>
+<body>
+<header th:replace="~{layout :: nav}"></header>
+<main>
+    <div th:replace="~{layout :: flash}"></div>
+    <a href="/documents" class="small">← 문서 목록</a>
+    <div class="row">
+        <h1 th:text="${d.title}"></h1>
+        <span class="spacer"></span>
+        <button type="button" data-copy="content">Markdown 복사</button>
+    </div>
+    <p class="lead">
+        <span th:text="${d.typeLabel()}"></span> ·
+        <span th:text="${roleLabel}"></span> ·
+        <span th:text="${d.periodFrom != null} ? ${d.periodFrom} + ' ~ ' + ${d.periodTo} : '전체 기간'"></span> ·
+        <span class="small" th:text="${d.model}"></span>
+    </p>
+
+    <div class="grid">
+        <section>
+            <div class="card doc" th:utext="${html}"></div>
+            <div class="card">
+                <details>
+                    <summary>직접 고치기</summary>
+                    <form method="post" th:action="@{/documents/{id}(id=${d.id})}" style="margin-top:10px">
+                        <label>제목</label><input type="text" name="title" th:value="${d.title}">
+                        <label style="margin-top:10px">Markdown</label>
+                        <textarea id="content" name="contentMd" style="min-height:360px" th:text="${d.contentMd}"></textarea>
+                        <button type="submit" class="primary" style="margin-top:8px">저장</button>
+                    </form>
+                </details>
+            </div>
+        </section>
+        <aside>
+            <div class="card">
+                <h2>근거 작업</h2>
+                <p class="muted small">문장 끝의 (근거: W번호)가 아래 작업입니다. 면접에서 설명할 수 있는지 확인하세요.</p>
+                <ul>
+                    <li th:each="w : ${sources}">
+                        <a th:href="@{/work-items/{id}(id=${w.id})}" th:text="'W' + ${w.id} + ' ' + ${w.title}"></a>
+                        <span class="badge" th:classappend="${w.status}" th:text="${@views.statusLabel(w.status)}"></span>
+                    </li>
+                </ul>
+            </div>
+            <div class="card">
+                <p class="muted small">입력에 없는 수치는 쓰지 않도록 지시했지만, 최종 문장은 꼭 직접 검토하세요.</p>
+                <form method="post" th:action="@{/documents/{id}/delete(id=${d.id})}" data-confirm="이 문서를 지울까요?">
+                    <button type="submit" class="danger">문서 삭제</button>
+                </form>
+            </div>
+        </aside>
+    </div>
+</main>
+</body>
+</html>

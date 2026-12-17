@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('설정·내보내기')}"></head>
+<body>
+<header th:replace="~{layout :: nav}"></header>
+<main>
+    <div th:replace="~{layout :: flash}"></div>
+    <h1>설정·내보내기</h1>
+    <p class="lead">본인 커밋을 판별할 이메일, 내보내기 정제 규칙, career-log 내보내기를 관리합니다.</p>
+
+    <div class="grid">
+        <section>
+            <div class="card">
+                <h2>본인 커밋 이메일</h2>
+                <p class="muted small">이 이메일로 작성된 커밋만 모읍니다. 회사 이메일과 개인 이메일을 모두 넣어 두세요. (확인: 프로젝트 폴더에서 <code>git log -1 --format=%ae</code>)</p>
+                <ul>
+                    <li th:each="e : ${emails}" class="row">
+                        <span th:text="${e}"></span>
+                        <form class="inline" method="post" action="/settings/emails/delete">
+                            <input type="hidden" name="email" th:value="${e}">
+                            <button type="submit" class="link small">삭제</button>
+                        </form>
+                    </li>
+                </ul>
+                <div th:unless="${#lists.isEmpty(emailSuggestions)}" style="margin:8px 0 12px">
+                    <span class="muted small">등록한 저장소에서 찾은 후보:</span>
+                    <form class="inline" method="post" action="/settings/emails" th:each="e : ${emailSuggestions}">
+                        <input type="hidden" name="email" th:value="${e.email()}">
+                        <button type="submit" class="small" style="margin:4px 4px 0 0">
+                            + <span th:text="${e.email()}"></span>
+                            <span class="muted" th:text="${e.configured()} ? '(git 설정)' : '(커밋 ' + ${e.commits()} + ')'"></span>
+                        </button>
+                    </form>
+                </div>
+                <form method="post" action="/settings/emails" class="row">
+                    <input type="email" name="email" placeholder="name@example.com" style="max-width:320px" required>
+                    <button type="submit">추가</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>내보내기 정제 규칙</h2>
+                <p class="muted small">
+                    저장소에 적은 고객사명은 자동으로 '고객사'로, 프로젝트명은 외부용 이름으로 바뀝니다.
+                    이메일·URL·IP·패키지명·파일 경로·snake_case 식별자(테이블·컬럼명)도 자동으로 지웁니다.
+                    그 밖에 지워야 할 사내 용어를 여기에 추가하세요.
+                </p>
+                <table th:unless="${#lists.isEmpty(rules)}">
+                    <tr><th>찾을 말</th><th>바꿀 말</th><th>정규식</th><th></th></tr>
+                    <tr th:each="r : ${rules}">
+                        <td><code th:text="${r.pattern}"></code></td>
+                        <td th:text="${r.replacement}"></td>
+                        <td th:text="${r.isRegex} ? '예' : ''"></td>
+                        <td><form class="inline" method="post" th:action="@{/settings/masks/{id}/delete(id=${r.id})}"><button type="submit" class="link small">삭제</button></form></td>
+                    </tr>
+                </table>
+                <form method="post" action="/settings/masks" class="row" style="margin-top:8px">
+                    <input type="text" name="pattern" placeholder="찾을 말 (예: 사내 시스템명)" style="max-width:220px" required>
+                    <input type="text" name="replacement" placeholder="바꿀 말 (예: 사내 시스템)" style="max-width:220px" required>
+                    <label class="check" style="margin:0"><input type="checkbox" name="isRegex" value="true"> 정규식</label>
+                    <button type="submit">추가</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>career-log 내보내기</h2>
+                <p class="muted small">
+                    '확정'했고 '내보내기 가능'으로 표시한 작업과 최근 문서를 정제해서
+                    <code th:text="${cfg.exportPath()}"></code>에 쓰고 커밋한 뒤
+                    <span th:text="${cfg.exportPush()} ? 'push 합니다' : '커밋만 합니다 (push 꺼짐)'"></span>.
+                    자동 실행: 매일 <b th:text="${cfg.exportTime()}"></b>
+                    <span th:unless="${cfg.exportEnabled()}">(꺼짐)</span> · 아래 '동작 설정'에서 바꿉니다
+                </p>
+                <div class="row">
+                    <a class="btn" href="/export/preview">내보낼 내용 미리보기</a>
+                    <form class="inline" method="post" action="/export/run" data-confirm="정제본을 career-log에 커밋하고 push 할까요?">
+                        <button type="submit" class="primary">지금 내보내기</button>
+                    </form>
+                </div>
+                <table style="margin-top:12px" th:unless="${#lists.isEmpty(exports)}">
+                    <tr><th>시각</th><th>결과</th><th>내용</th></tr>
+                    <tr th:each="x : ${exports}">
+                        <td class="small muted" th:text="${@views.fmt(x.exportedAt, 'MM-dd HH:mm')}"></td>
+                        <td><span class="badge" th:classappend="${x.status == 'FAILED'} ? 'bad' : (${x.status == 'PUSHED'} ? 'good' : '')" th:text="${x.status}"></span></td>
+                        <td class="small" th:text="${x.message}"></td>
+                    </tr>
+                </table>
+            </div>
+        </section>
+
+        <aside>
+            <div class="card">
+                <h2>LLM 연결</h2>
+                <p class="small" th:text="${engine}"></p>
+                <p class="small">claude 실행 명령: <code th:text="${claudeCommand}"></code></p>
+                <form method="post" action="/settings/llm-test" data-busy="확인 중…">
+                    <button type="submit">연결 테스트</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>DB 백업</h2>
+                <p class="muted small">매일 처음 켜질 때 자동으로 하나 만들고 최근 14개를 남깁니다. 위치: <code th:text="${backupDir}"></code></p>
+                <form method="post" action="/backups"><button type="submit">지금 백업</button></form>
+                <ul class="small" style="padding-left:18px">
+                    <li th:each="b : ${backups}">
+                        <a th:href="@{/backups/{n}(n=${b.name()})}" th:text="${b.name()}"></a>
+                        <span class="muted" th:text="${@views.num(b.bytes() / 1024)} + ' KB'"></span>
+                    </li>
+                </ul>
+                <details class="small"><summary>복원하는 방법</summary>
+                    <p>프로그램을 끄고, 사용자 폴더의 <code>.career-log-assistant\db</code> 폴더 안 파일을 다른 곳으로 옮긴 뒤, 백업 zip 의 내용을 그 폴더에 풀고 다시 켭니다.</p>
+                </details>
+            </div>
+
+            <div class="card">
+                <h2>프롬프트 버전</h2>
+                <p class="small">지금 버전: <code th:text="${promptVersion}"></code></p>
+                <p class="muted small" th:if="${oldPrompt == 0}">모든 분석이 지금 버전으로 되어 있습니다.</p>
+                <form th:if="${oldPrompt > 0}" method="post" action="/analysis/reanalyze-old" data-confirm="예전 프롬프트로 분석된 커밋을 다시 분석할까요? Claude 사용량을 씁니다.">
+                    <p class="muted small" th:text="'예전 버전으로 분석된 커밋 ' + ${oldPrompt} + '개'"></p>
+                    <button type="submit">다시 분석 대기로</button>
+                </form>
+            </div>
+        </aside>
+    </div>
+
+    <div class="card" id="runtime">
+        <h2>동작 설정</h2>
+        <p class="muted small">여기서 저장한 값이 application.yml 보다 우선하고, 다시 켜지 않아도 바로 적용됩니다. 비워 두면 yml 기본값을 씁니다.
+            API 키는 보안을 위해 여기 두지 않고 환경 변수 <code>ANTHROPIC_API_KEY</code>로만 받습니다.</p>
+        <form method="post" action="/settings/runtime">
+            <h3 style="margin-top:8px">LLM</h3>
+            <div class="form-grid">
+                <div><label>커밋 분석 엔진 (코드를 읽음)</label>
+                    <select name="commit-engine"><option th:each="e : ${engines}" th:value="${e}" th:text="${e}" th:selected="${e == cfg.commitEngine()}"></option></select></div>
+                <div><label>작성·비서 엔진 (요약 텍스트만 다룸)</label>
+                    <select name="writer-engine"><option th:each="e : ${engines}" th:value="${e}" th:text="${e}" th:selected="${e == cfg.writerEngine()}"></option></select></div>
+                <div><label>claude 경로 (비우면 자동으로 찾기)</label>
+                    <input type="text" name="claude-path" th:value="${cfg.claudePath()}" placeholder="예: C:/Users/me/AppData/Roaming/npm/claude.cmd"></div>
+                <div><label>claude 모델 (비우면 Claude Code 기본)</label>
+                    <input type="text" name="claude-model" th:value="${cfg.claudeModel()}" placeholder="예: sonnet"></div>
+                <div><label>커밋 분석에만 쓸 claude 모델 (가볍게)</label>
+                    <input type="text" name="claude-commit-model" th:value="${cfg.claudeCommitModel()}" placeholder="예: haiku"></div>
+                <div><label>한 번에 분석할 커밋 수 (1분마다)</label>
+                    <input type="text" name="batch-size" th:value="${cfg.batchSize()}"></div>
+                <div><label>Anthropic API 모델</label><input type="text" name="anthropic-model" th:value="${cfg.anthropicModel()}"></div>
+                <div><label>Anthropic API 커밋 분석 모델</label><input type="text" name="anthropic-commit-model" th:value="${cfg.anthropicCommitModel()}"></div>
+                <div><label>Ollama 주소 · 모델</label>
+                    <div class="row"><input type="text" name="ollama-base-url" th:value="${cfg.ollamaBaseUrl()}" style="flex:2"><input type="text" name="ollama-model" th:value="${cfg.ollamaModel()}" style="flex:1"></div></div>
+            </div>
+
+            <h3 style="margin-top:16px">career-log 내보내기</h3>
+            <div class="form-grid">
+                <div><label>career-log 클론 위치</label><input type="text" name="export-path" th:value="${cfg.exportPath()}"></div>
+                <div><label>매일 자동 내보내기 시각</label><input type="time" name="export-time" th:value="${cfg.exportTime()}"></div>
+                <div>
+                    <label class="check"><input type="checkbox" name="export-enabled" value="true" th:checked="${cfg.exportEnabled()}"> 자동 내보내기 켜기</label>
+                    <label class="check"><input type="checkbox" name="export-push" value="true" th:checked="${cfg.exportPush()}"> 커밋 뒤 push</label>
+                    <label class="check"><input type="checkbox" name="export-llm-rewrite" value="true" th:checked="${cfg.exportLlmRewrite()}"> LLM으로 한 번 더 일반화</label>
+                </div>
+            </div>
+
+            <h3 style="margin-top:16px">문서의 목표 직무</h3>
+            <label>한 줄에 하나씩. 문서를 만들 때 이 중에서 고르고, 그 직무가 중요하게 보는 역량을 강조합니다.</label>
+            <textarea name="roles" style="min-height:90px" th:text="${cfg.rolesText()}"></textarea>
+
+            <button type="submit" class="primary" style="margin-top:12px">저장</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('타임라인')}"></head>
+<body>
+<header th:replace="~{layout :: nav}"></header>
+<main>
+    <div th:replace="~{layout :: flash}"></div>
+    <div class="row">
+        <div>
+            <h1>타임라인</h1>
+            <p class="lead">커밋마다 요약과 이력서 문장 뼈대가 붙습니다. 대괄호 [ ]는 아직 모르는 값이에요.</p>
+        </div>
+        <span class="spacer"></span>
+        <form method="post" action="/analysis/retry-failed" style="margin-right:6px"><button type="submit">실패한 커밋 다시 시도</button></form>
+        <form method="post" action="/analysis/run" data-busy="분석 중…"><button type="submit" th:disabled="${running}" th:text="${running} ? '분석 진행 중' : '대기 커밋 지금 분석'"></button></form>
+    </div>
+
+    <div class="card">
+        <form method="get" action="/timeline" class="form-grid" style="grid-template-columns: repeat(7, 1fr)">
+            <div><label>저장소</label>
+                <select name="repoId">
+                    <option value="">전체</option>
+                    <option th:each="r : ${repos}" th:value="${r.id}" th:text="${r.name}" th:selected="${#strings.toString(r.id) == #strings.toString(f.repoId)}"></option>
+                </select></div>
+            <div><label>시작</label><input type="date" name="from" th:value="${f.from}"></div>
+            <div><label>끝</label><input type="date" name="to" th:value="${f.to}"></div>
+            <div><label>유형</label>
+                <select name="category">
+                    <option value="">전체</option>
+                    <option th:each="c : ${ {'기능','성능','장애 대응','연동','리팩터링','설정','테스트','문서'} }" th:value="${c}" th:text="${c}" th:selected="${c == f.category}"></option>
+                </select></div>
+            <div><label>이력서 가치</label>
+                <select name="resumeValue">
+                    <option value="">전체</option>
+                    <option th:each="c : ${ {'상','중','하','대상 아님'} }" th:value="${c}" th:text="${c}" th:selected="${c == f.resumeValue}"></option>
+                </select></div>
+            <div><label>상태</label>
+                <select name="status">
+                    <option value="">전체</option>
+                    <option th:each="c : ${ {'PENDING','DONE','SKIPPED','FAILED'} }" th:value="${c}" th:text="${@views.statusLabel(c)}" th:selected="${c == f.status}"></option>
+                </select></div>
+            <div><label>검색</label><input type="text" name="q" th:value="${f.q}"></div>
+            <div class="wide" style="grid-column: span 7"><button type="submit">적용</button> <a href="/timeline" class="small">초기화</a></div>
+        </form>
+    </div>
+
+    <div class="card">
+        <div th:replace="~{layout :: pager(${pg}, '')}"></div>
+        <div class="empty" th:if="${#lists.isEmpty(commits)}">커밋이 없습니다. 저장소를 등록하고 스캔하세요.</div>
+        <div class="commit" th:each="c : ${commits}">
+            <div class="row">
+                <span class="muted small" th:text="${@views.fmt(c.committedAt, 'yyyy-MM-dd HH:mm')}"></span>
+                <span class="badge" th:text="${c.repoName}"></span>
+                <span class="muted small" th:if="${c.branch}" th:text="${c.branch}"></span>
+                <code class="muted" th:text="${c.shortHash()}"></code>
+                <span class="spacer"></span>
+                <span class="badge" th:if="${c.category}" th:text="${c.category}"></span>
+                <span class="badge" th:if="${c.resumeValue}" th:classappend="${c.resumeValue}" th:text="'이력서 ' + ${c.resumeValue}"></span>
+                <span class="badge" th:classappend="${c.summaryStatus}" th:text="${@views.statusLabel(c.summaryStatus)}"></span>
+            </div>
+            <div class="title" th:text="${c.firstLine()}" style="margin-top:4px"></div>
+            <div th:if="${c.summary}" th:text="${c.summary}" style="margin-top:4px"></div>
+            <div class="draft" th:if="${c.draft}"><span class="muted small">문장 초안</span><br><span th:text="${c.draft}"></span></div>
+            <div th:unless="${#lists.isEmpty(@views.list(c.missing))}" style="margin-top:6px">
+                <span class="muted small">보강하면 좋은 정보:</span>
+                <span class="chip" th:each="x : ${@views.list(c.missing)}" th:text="${x}"></span>
+            </div>
+            <div class="row small" style="margin-top:6px">
+                <span class="muted" th:text="'+' + ${c.insertions} + ' / -' + ${c.deletions}"></span>
+                <span class="muted" th:unless="${#lists.isEmpty(@views.list(c.techTags))}" th:text="'· ' + ${@views.csv(c.techTags)}"></span>
+                <a th:if="${c.workItemId}" th:href="@{/work-items/{id}(id=${c.workItemId})}" th:text="'· 작업: ' + ${c.workItemTitle}"></a>
+                <span class="spacer"></span>
+                <form class="inline" method="post" th:action="@{/commits/{h}/reanalyze(h=${c.hash})}" data-busy="분석 중…"><button type="submit" class="link small">다시 분석</button></form>
+            </div>
+            <div class="flash error small" th:if="${c.errorMessage}" th:text="${c.errorMessage}" style="margin:6px 0 0"></div>
+            <details>
+                <summary>커밋 메시지 · 변경 파일</summary>
+                <pre th:text="${c.message}"></pre>
+                <ul class="small">
+                    <li th:each="fl : ${@views.files(c.files)}">
+                        <code th:text="${fl.path('path').asText()}"></code>
+                        <span class="muted" th:text="'+' + ${fl.path('insertions').asInt()} + ' -' + ${fl.path('deletions').asInt()}"></span>
+                        <span class="muted" th:if="${fl.path('excluded').asBoolean()}">(분석 제외)</span>
+                    </li>
+                </ul>
+            </details>
+        </div>
+        <div th:replace="~{layout :: pager(${pg}, '')}"></div>
+    </div>
+</main>
+</body>
+</html>

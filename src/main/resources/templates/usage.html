@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('사용량')}"></head>
+<body>
+<header th:replace="~{layout :: nav}"></header>
+<main th:with="s=${r.settings()}, scale=${T(java.lang.Math).max(r.maxDayCalls(), s.dailyAutoLimit()) * 1.15}">
+    <div th:replace="~{layout :: flash}"></div>
+    <div class="row">
+        <div>
+            <h1>사용량</h1>
+            <p class="lead">이 프로그램이 Claude를 얼마나 썼는지 보여 주고, 자동 분석이 업무용 사용량을 다 쓰지 않게 하루 한도를 지킵니다.</p>
+        </div>
+        <span class="spacer"></span>
+        <div class="pause-box">
+            <span class="badge" th:classappend="${manualPaused} ? 'PENDING' : 'good'"
+                  th:text="${manualPaused} ? '자동 분석 일시정지됨' : '자동 분석 켜짐'"></span>
+            <form method="post" action="/usage/pause" class="inline">
+                <input type="hidden" name="paused" th:value="${!manualPaused}">
+                <button type="submit" th:classappend="${manualPaused} ? 'primary'"
+                        th:text="${manualPaused} ? '다시 시작' : '일시정지'"></button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card note">
+        <b>구독의 남은 사용량(5시간·주간 %)은 여기서 볼 수 없습니다.</b>
+        Claude 구독 한도는 Claude 채팅, Claude Code, IntelliJ 플러그인과 이 프로그램이 함께 씁니다.
+        남은 양은 Claude Code에서 <code>/usage</code>를 실행하거나
+        <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener">claude.ai 설정 → 사용량</a>에서 확인하세요.
+        이 화면의 숫자는 이 프로그램이 쓴 양만 셉니다.
+    </div>
+
+    <div class="flash error" th:if="${r.blockedReason()}">
+        <b>자동 분석 대기 중</b> — <span th:text="${r.blockedReason()}"></span>
+        <form th:if="${pausedUntil}" method="post" action="/usage/resume" class="inline" style="margin-left:8px">
+            <button type="submit" class="small">지금 다시 시작</button>
+        </form>
+    </div>
+
+    <div class="tiles">
+        <div class="card tile">
+            <span class="muted small">오늘 자동 분석</span>
+            <b><span th:text="${r.automaticToday()}">0</span><span class="muted small" th:if="${s.dailyAutoLimit() > 0}" th:text="' / ' + ${s.dailyAutoLimit()} + '회'"></span></b>
+            <div class="meter" th:if="${s.dailyAutoLimit() > 0}">
+                <div th:style="'width:' + ${@views.pct(r.automaticToday(), s.dailyAutoLimit())} + '%'"
+                     th:classappend="${r.automaticToday() >= s.dailyAutoLimit()} ? 'full'"></div>
+            </div>
+            <span class="muted small" th:if="${s.dailyAutoLimit() == 0}">한도 없음</span>
+        </div>
+        <div class="card tile">
+            <span class="muted small">최근 5시간</span>
+            <b th:text="${r.last5h().calls()} + '회'">0회</b>
+            <span class="muted small" th:text="'토큰 ' + ${@views.num(r.last5h().tokens())}"></span>
+        </div>
+        <div class="card tile">
+            <span class="muted small">최근 7일</span>
+            <b th:text="${r.last7d().calls()} + '회'">0회</b>
+            <span class="muted small" th:text="'토큰 ' + ${@views.num(r.last7d().tokens())} + ' · 추정 ' + ${@views.usd(r.last7d().costUsd())}"></span>
+        </div>
+        <div class="card tile">
+            <span class="muted small">분석 대기 커밋</span>
+            <b th:text="${pending} + '개'">0개</b>
+            <span class="muted small" th:if="${s.dailyAutoLimit() > 0 and pending > 0}"
+                  th:text="'지금 한도로 약 ' + ${(pending + s.dailyAutoLimit() - 1) / s.dailyAutoLimit()} + '일'"></span>
+            <a class="small" href="/repos" th:if="${pending > 0}">너무 많으면 저장소에서 줄이기 →</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>최근 14일 호출 수</h2>
+        <p class="muted small" style="margin-top:-6px">막대에 마우스를 올리면 그날의 토큰과 추정 비용이 보입니다. 점선은 하루 자동 분석 한도입니다.</p>
+        <div class="bars" th:with="limitPct=${@views.pct(s.dailyAutoLimit(), scale)}">
+            <div class="limit-line" th:if="${s.dailyAutoLimit() > 0}" th:style="'bottom:' + ${limitPct} + '%'">
+                <span th:text="'한도 ' + ${s.dailyAutoLimit()} + '회'"></span>
+            </div>
+            <div class="bar-col" th:each="d, st : ${r.days()}">
+                <div class="bar" th:style="'height:' + ${@views.pct(d.totals().calls(), scale)} + '%'"
+                     th:title="${#temporals.format(d.date(), 'MM-dd')} + ' · 호출 ' + ${d.totals().calls()} + '회 (자동 ' + ${d.automatic()} + ') · 토큰 ' + ${@views.num(d.totals().tokens())} + ' · 추정 ' + ${@views.usd(d.totals().costUsd())}">
+                    <span class="bar-val" th:if="${d.totals().calls() > 0 and (st.last or d.totals().calls() == r.maxDayCalls())}" th:text="${d.totals().calls()}"></span>
+                </div>
+            </div>
+        </div>
+        <div class="bar-labels">
+            <span th:each="d, st : ${r.days()}" th:text="${st.index % 2 == 1 or st.last} ? ${#temporals.format(d.date(), 'M/d')} : ''"></span>
+        </div>
+    </div>
+
+    <div class="grid">
+        <section>
+            <div class="card">
+                <h2>작업별 사용량 (최근 7일)</h2>
+                <div class="empty" th:if="${#maps.isEmpty(r.byTask())}">아직 기록이 없습니다.</div>
+                <table th:unless="${#maps.isEmpty(r.byTask())}">
+                    <tr><th>작업</th><th class="r">호출</th><th class="r">실패</th><th class="r">입력</th><th class="r">출력</th><th class="r">캐시 읽기</th><th class="r">캐시 생성</th><th class="r">추정 비용</th><th class="r">평균 시간</th></tr>
+                    <tr th:each="e : ${r.byTask()}">
+                        <td th:text="${taskLabels.getOrDefault(e.key, e.key)}"></td>
+                        <td class="r" th:text="${e.value.calls()}"></td>
+                        <td class="r" th:text="${e.value.failures()}"></td>
+                        <td class="r" th:text="${@views.num(e.value.input())}"></td>
+                        <td class="r" th:text="${@views.num(e.value.output())}"></td>
+                        <td class="r" th:text="${@views.num(e.value.cacheRead())}"></td>
+                        <td class="r" th:text="${@views.num(e.value.cacheCreation())}"></td>
+                        <td class="r" th:text="${@views.usd(e.value.costUsd())}"></td>
+                        <td class="r" th:text="${@views.secs(e.value.avgDurationMs())}"></td>
+                    </tr>
+                </table>
+                <p class="muted small">추정 비용은 Claude Code가 API 정가로 계산한 값입니다. 구독 사용자에게 청구되는 금액이 아니라, 어떤 작업이 사용량을 많이 쓰는지 비교하는 용도입니다.</p>
+            </div>
+
+            <div class="card">
+                <h2 id="recent">최근 호출</h2>
+                <div class="empty" th:if="${#lists.isEmpty(pg.items())}">아직 기록이 없습니다.</div>
+                <table th:unless="${#lists.isEmpty(pg.items())}">
+                    <tr><th>시각</th><th>작업</th><th>모델</th><th class="r">토큰</th><th class="r">추정 비용</th><th class="r">시간</th><th>결과</th></tr>
+                    <tr th:each="c : ${pg.items()}">
+                        <td class="small muted" th:text="${@views.fmt(c.createdAt, 'MM-dd HH:mm')}"></td>
+                        <td>
+                            <span th:text="${taskLabels.getOrDefault(c.task, c.task)}"></span>
+                            <span class="badge" th:if="${c.automatic}">자동</span>
+                        </td>
+                        <td class="small" th:text="${c.model}"></td>
+                        <td class="r" th:text="${@views.num(c.totalTokens())}"></td>
+                        <td class="r" th:text="${c.costUsd != null} ? ${@views.usd(c.costUsd)} : '-'"></td>
+                        <td class="r" th:text="${c.durationMs != null} ? ${@views.secs(c.durationMs)} : '-'"></td>
+                        <td>
+                            <span class="badge good" th:if="${c.success}">성공</span>
+                            <span class="badge bad" th:unless="${c.success}" th:title="${c.error}">실패</span>
+                        </td>
+                    </tr>
+                </table>
+                <div th:replace="~{layout :: pager(${pg}, 'recent')}"></div>
+            </div>
+        </section>
+
+        <aside>
+            <div class="card">
+                <h2>자동 분석 한도</h2>
+                <p class="muted small">스케줄러와 커밋 훅이 하는 <b>자동 분석에만</b> 걸립니다. 화면에서 직접 누르는 문서 만들기, AI 비서, '지금 분석'은 막지 않습니다.</p>
+                <form method="post" action="/usage/settings">
+                    <label>하루 자동 분석 한도 (회, 0이면 제한 없음)</label>
+                    <input type="number" min="0" name="dailyAutoLimit" th:value="${s.dailyAutoLimit()}">
+                    <label style="margin-top:10px">자동 분석 쉬는 시간 (비우면 항상 실행)</label>
+                    <div class="row">
+                        <input type="time" name="quietStart" th:value="${s.quietStart()}" style="width:auto">
+                        <span class="muted">~</span>
+                        <input type="time" name="quietEnd" th:value="${s.quietEnd()}" style="width:auto">
+                    </div>
+                    <p class="muted small" style="margin:4px 0 0">예: 09:00~18:00 으로 두면 업무 시간에는 Claude 사용량을 업무용으로 남기고, 퇴근 후에 분석합니다.</p>
+                    <label style="margin-top:10px">사용량 한도에 걸리면 쉬는 시간 (분)</label>
+                    <input type="number" min="5" name="limitPauseMinutes" th:value="${s.limitPauseMinutes()}">
+                    <button type="submit" class="primary" style="margin-top:12px">저장</button>
+                </form>
+            </div>
+        </aside>
+    </div>
+</main>
+</body>
+</html>

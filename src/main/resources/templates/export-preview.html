@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('내보내기 미리보기')}"></head>
+<body>
+<header th:replace="~{layout :: nav}"></header>
+<main>
+    <a href="/settings" class="small">← 설정·내보내기</a>
+    <h1>내보내기 미리보기</h1>
+    <p class="lead">규칙 정제까지 적용한 결과입니다. 실제 내보내기에서는 LLM이 한 번 더 일반화합니다(설정에서 켠 경우). 회사 정보가 남아 있으면 정제 규칙을 추가하세요.</p>
+    <div class="empty card" th:if="${#maps.isEmpty(files)}">
+        내보낼 것이 없습니다. 작업을 '확정'하고 '내보내기 가능'으로 표시하거나 문서를 만드세요.
+    </div>
+    <div class="card" th:each="f : ${files}">
+        <h2><code th:text="${f.key}"></code></h2>
+        <div class="doc" th:utext="${f.value}"></div>
+    </div>
+</main>
+</body>
+</html>
