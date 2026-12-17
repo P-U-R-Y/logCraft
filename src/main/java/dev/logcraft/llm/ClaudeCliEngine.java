@@ -72,39 +72,17 @@ public class ClaudeCliEngine implements LlmEngine {
         cmd.addAll(isolationFlags(resolveCommand()));
         String stdin = "# 지시\n" + system + "\n\n# 입력\n" + user + "\n";
 
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(workDir.toFile());
-        Process p;
         try {
-            p = pb.start();
-        } catch (IOException e) {
+            CliProcess.Result r = CliProcess.run(cmd, workDir, stdin, props.timeoutSeconds());
+            return parse(r.stdout(), r.stderr(), r.exit());
+        } catch (CliProcess.StartFailed e) {
             resolved = null; // 다음 호출 때 다시 찾는다
             throw new LlmUnavailableException("claude 명령을 실행하지 못했습니다 (" + String.join(" ", cmd.subList(0, Math.min(3, cmd.size())))
-                    + "). PowerShell에서 where.exe claude 로 위치를 확인하고 설정 화면의 'claude 경로'에 적으세요", e);
-        }
-        CompletableFuture<byte[]> out = readAsync(p.getInputStream());
-        CompletableFuture<byte[]> err = readAsync(p.getErrorStream());
-        try (OutputStream os = p.getOutputStream()) {
-            os.write(stdin.getBytes(StandardCharsets.UTF_8));
+                    + "). 설정 화면에서 '다시 감지'를 누르거나 'claude 경로'를 적어 주세요", e);
+        } catch (CliProcess.TimedOut e) {
+            throw new LlmException("claude " + e.getMessage(), e);
         } catch (IOException e) {
-            killTree(p);
-            throw new LlmException("claude에 입력을 보내지 못했습니다", e);
-        }
-        try {
-            if (!p.waitFor(props.timeoutSeconds(), TimeUnit.SECONDS)) {
-                killTree(p);
-                throw new LlmException("claude 응답 시간 초과 (" + props.timeoutSeconds() + "초)");
-            }
-            String stdout = new String(out.get(10, TimeUnit.SECONDS), StandardCharsets.UTF_8).trim();
-            String stderr = new String(err.get(10, TimeUnit.SECONDS), StandardCharsets.UTF_8).trim();
-            return parse(stdout, stderr, p.exitValue());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            killTree(p);
-            throw new LlmException("중단됨", e);
-        } catch (LlmException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new LlmException("claude 출력 읽기 실패: " + e.getMessage(), e);
+            throw new LlmException("claude 실행 실패: " + e.getMessage(), e);
         }
     }
 
@@ -212,20 +190,8 @@ public class ClaudeCliEngine implements LlmEngine {
     }
 
     private String helpText(List<String> base) {
-        try {
-            List<String> cmd = new ArrayList<>(base);
-            cmd.add("--help");
-            Process p = new ProcessBuilder(cmd).directory(workDir.toFile()).redirectErrorStream(true).start();
-            p.getOutputStream().close();
-            CompletableFuture<byte[]> out = readAsync(p.getInputStream());
-            if (!p.waitFor(20, TimeUnit.SECONDS)) {
-                killTree(p);
-                return "";
-            }
-            return new String(out.get(5, TimeUnit.SECONDS), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            return "";
-        }
+        String h = CliProcess.quiet(CliProcess.append(base, "--help"), workDir, 20);
+        return h == null ? "" : h;
     }
 
     /** 지금 쓰는 claude 실행 명령 (설정 화면 표시용) */
@@ -264,36 +230,19 @@ public class ClaudeCliEngine implements LlmEngine {
     private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase().contains("win");
 
     private List<String> findOnWindows() {
-        List<String> candidates = new ArrayList<>();
-        // 1) PATH 에서 찾기
-        try {
-            Process w = new ProcessBuilder("where.exe", "claude").redirectErrorStream(true).start();
-            String out = new String(w.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            w.waitFor(10, TimeUnit.SECONDS);
-            for (String line : out.split("\\R")) {
-                String t = line.trim();
-                if (!t.isEmpty() && Files.exists(Path.of(t))) candidates.add(t);
-            }
-        } catch (Exception ignore) {
-            // where.exe 가 없거나 실패하면 아래 기본 위치로
-        }
-        // 2) 흔한 설치 위치
         String home = System.getProperty("user.home");
         String appData = System.getenv("APPDATA");
-        candidates.add(home + "\\.local\\bin\\claude.exe");
-        if (appData != null) candidates.add(appData + "\\npm\\claude.cmd");
-        candidates.add(home + "\\AppData\\Roaming\\npm\\claude.cmd");
+        List<String> extra = new ArrayList<>();
+        extra.add(home + "\\.local\\bin\\claude.exe");
+        if (appData != null) extra.add(appData + "\\npm\\claude.cmd");
+        extra.add(home + "\\AppData\\Roaming\\npm\\claude.cmd");
+        return CliProcess.locate("claude", extra);
+    }
 
-        String exe = null, cmd = null;
-        for (String c : candidates) {
-            if (!Files.exists(Path.of(c))) continue;
-            String lower = c.toLowerCase();
-            if (exe == null && lower.endsWith(".exe")) exe = c;
-            if (cmd == null && (lower.endsWith(".cmd") || lower.endsWith(".bat"))) cmd = c;
-        }
-        if (exe != null) return List.of(exe);
-        if (cmd != null) return List.of("cmd", "/c", cmd);
-        return List.of("claude"); // 못 찾으면 이름 그대로 (실행 시 안내 메시지가 나감)
+    /** 설치 여부·버전 확인용 (설정 화면의 자동 감지) */
+    public String version() {
+        String v = CliProcess.quiet(CliProcess.append(resolveCommand(), "--version"), workDir, 15);
+        return v == null ? null : v.lines().findFirst().orElse("").trim();
     }
 
     private static boolean looksLikeAuthProblem(String msg) {
@@ -302,25 +251,7 @@ public class ClaudeCliEngine implements LlmEngine {
                 || m.contains("api key") || m.contains("credit balance") || m.contains("unauthorized");
     }
 
-    /**
-     * Windows 에서 claude.cmd 는 cmd → node 로 실행되므로, cmd 만 끄면 node 가 남아 사용량을 계속 쓴다.
-     * 자식 프로세스까지 끈다.
-     */
-    static void killTree(Process p) {
-        p.descendants().forEach(ProcessHandle::destroyForcibly);
-        p.destroyForcibly();
-    }
 
-    private static CompletableFuture<byte[]> readAsync(InputStream in) {
-        return CompletableFuture.supplyAsync(() -> {
-            try (in; ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
-                in.transferTo(bos);
-                return bos.toByteArray();
-            } catch (IOException e) {
-                return new byte[0];
-            }
-        });
-    }
 
     private static boolean notBlank(String s) {
         return s != null && !s.isBlank();

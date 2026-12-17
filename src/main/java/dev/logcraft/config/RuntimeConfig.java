@@ -13,7 +13,7 @@ import java.util.*;
 @Component
 public class RuntimeConfig {
 
-    public static final List<String> ENGINES = List.of("claude-cli", "anthropic", "ollama", "mock");
+    public static final List<String> ENGINES = List.of("claude-cli", "codex-cli", "anthropic", "ollama", "mock");
     /** AI 비서 화면의 빠른 질문 기본값 ('버튼 이름 | 질문' 한 줄에 하나) */
     public static final String DEFAULT_QUICK_PROMPTS = String.join("\n",
             "최근 한 달 요약 | 최근 한 달 동안 한 일을 프로젝트별로 5줄 안에 요약해줘.",
@@ -87,15 +87,36 @@ public class RuntimeConfig {
      * 실제로 있는 파일이고 이름이 claude 로 시작할 때만 받는다.
      */
     public static void validateClaudePath(String path) {
+        validateToolPath(path, "claude");
+    }
+
+    /** 실행 파일 경로 검사: 실제로 있는 파일이고 이름이 tool 로 시작해야 한다 (아무 프로그램이나 실행되지 않게) */
+    public static void validateToolPath(String path, String tool) {
         if (path == null || path.isBlank()) return;
         java.nio.file.Path p = java.nio.file.Path.of(path.trim());
         String name = p.getFileName() == null ? "" : p.getFileName().toString().toLowerCase(Locale.ROOT);
-        if (!name.startsWith("claude")) {
-            throw new IllegalArgumentException("claude 경로는 claude.exe 또는 claude.cmd 파일을 가리켜야 합니다: " + path);
+        if (!name.startsWith(tool)) {
+            throw new IllegalArgumentException(tool + " 경로는 " + tool + " 실행 파일(" + tool + ".exe, " + tool + ".cmd 등)을 가리켜야 합니다: " + path);
         }
         if (!java.nio.file.Files.isRegularFile(p)) {
-            throw new IllegalArgumentException("파일이 없습니다: " + path + " (PowerShell에서 where.exe claude 로 확인)");
+            throw new IllegalArgumentException("파일이 없습니다: " + path + " (Windows: where.exe " + tool + ", macOS·Linux: which " + tool + ")");
         }
+    }
+
+    /** 화면에서 적은 codex 경로. 비어 있으면 null (자동으로 찾기 / yml 값) */
+    public String codexPath() {
+        String yml = app.llm().codexCli() == null ? null : app.llm().codexCli().path();
+        return or(get("codex-path"), yml == null || yml.isBlank() ? null : yml.trim());
+    }
+
+    public String codexModel() {
+        String yml = app.llm().codexCli() == null ? null : app.llm().codexCli().model();
+        return or(get("codex-model"), yml);
+    }
+
+    /** 사용자가 엔진을 직접 정한 적이 있는지 (없으면 처음 실행 때 자동 감지 결과를 적용) */
+    public boolean engineChosen() {
+        return get("commit-engine") != null;
     }
 
     public String claudeModel() {

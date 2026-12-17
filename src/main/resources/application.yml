@@ -90,7 +90,7 @@ app:
       - "**/*secret*"
       - "**/*.tfstate"
   llm:
-    # 엔진: claude-cli / anthropic / ollama / mock
+    # 엔진: claude-cli / codex-cli / anthropic / ollama / mock (처음 실행할 때 설치된 것을 찾아 자동으로 정합니다)
     commit-engine: claude-cli     # 커밋 분석 (코드를 읽는 단계)
     writer-engine: claude-cli     # 작업 요약, 문서 생성, AI 비서, 정제
     claude-cli:
@@ -98,6 +98,10 @@ app:
       path: ""
       model: ""                   # 비우면 Claude Code 기본 모델
       commit-model: ""            # 커밋 분석에만 다른 모델을 쓰려면 지정 (예: haiku)
+      timeout-seconds: 300
+    codex-cli:
+      path: ""                    # codex 실행 파일 경로. 비우면 자동으로 찾습니다
+      model: ""                   # 비우면 Codex 기본 모델
       timeout-seconds: 300
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:}

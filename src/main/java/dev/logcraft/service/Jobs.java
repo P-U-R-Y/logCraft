@@ -23,14 +23,16 @@ public class Jobs {
     private final boolean openBrowser;
 
     private final BackupService backup;
+    private final EnvironmentProbe probe;
     private final dev.logcraft.mapper.SettingsMapper settings;
     private final JobService jobs;
     private final dev.logcraft.config.RuntimeConfig cfg;
 
-    public Jobs(dev.logcraft.mapper.SettingsMapper settings, BackupService backup, JobService jobs, dev.logcraft.config.RuntimeConfig cfg,
+    public Jobs(EnvironmentProbe probe, dev.logcraft.mapper.SettingsMapper settings, BackupService backup, JobService jobs, dev.logcraft.config.RuntimeConfig cfg,
                 ScanService scan, AnalysisService analysis, ExportService export, AppProperties app,
                 @Value("${server.port}") int port, @Value("${app.open-browser:true}") boolean openBrowser) {
         this.backup = backup;
+        this.probe = probe;
         this.settings = settings;
         this.jobs = jobs;
         this.cfg = cfg;
@@ -51,9 +53,25 @@ public class Jobs {
         log.info(" 이 창을 닫으면 프로그램도 꺼집니다.");
         log.info("============================================================");
         openBrowser(url);
+        autoSetup();
         int revived = analysis.reviveEngineFailures();
         if (revived > 0) log.info("LLM 설정 문제로 실패했던 커밋 {}개를 다시 분석 대기로 돌렸습니다", revived);
         if (app.scan().scanOnStartup()) scan.scanAll();
+    }
+
+    /** 엔진을 직접 정한 적이 없으면, 이 PC 에 있는 AI 도구를 찾아 추천 설정을 적용한다 */
+    private void autoSetup() {
+        if (cfg.engineChosen()) return;
+        try {
+            EnvironmentProbe.Report r = probe.report(true);
+            if (r.recommended() == null) {
+                log.warn("쓸 수 있는 AI 도구(Claude Code, Codex, API 키, Ollama)를 찾지 못했습니다. 설정 화면의 안내를 확인하세요");
+                return;
+            }
+            log.info("AI 도구 자동 설정: {}", probe.apply(r, false));
+        } catch (Exception e) {
+            log.warn("AI 도구 자동 설정 실패: {}", e.getMessage());
+        }
     }
 
     /** Windows면 기본 브라우저로 화면을 연다 */
