@@ -1,5 +1,7 @@
 package dev.logcraft.service;
 
+import dev.logcraft.config.AppHome;
+import dev.logcraft.config.RuntimeConfig;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import dev.logcraft.config.AppProperties;
@@ -48,16 +50,16 @@ public class ExportService {
     private final LlmRouter llm;
     private final ObjectMapper om;
     private final AppProperties.Export props;
-    private final dev.logcraft.config.RuntimeConfig cfg;
+    private final RuntimeConfig cfg;
     private final ReentrantLock lock = new ReentrantLock();
     private final DocumentTypes types;
-    private final Path cacheFile = dev.logcraft.config.AppHome.home().resolve("export-cache.properties");
+    private final Path cacheFile = AppHome.home().resolve("export-cache.properties");
     /** 지난번에 내보낸 정제본 원문 (LLM 이 다시 쓰기 전). 미리보기에서 '원본에서 바뀐 줄'을 보여 주는 데만 쓴다. PC 에만 남는다 */
-    private final Path lastSourceDir = dev.logcraft.config.AppHome.home().resolve("export-src");
+    private final Path lastSourceDir = AppHome.home().resolve("export-src");
 
     public ExportService(DocumentTypes types, WorkItemMapper items, NoteMapper notes, RepoMapper repos, DocumentMapper docs,
                          SettingsMapper settings, Sanitizer sanitizer, LlmRouter llm, ObjectMapper om, AppProperties app,
-                         dev.logcraft.config.RuntimeConfig cfg) {
+                         RuntimeConfig cfg) {
         this.cfg = cfg;
         this.types = types;
         this.items = items;

@@ -1,5 +1,6 @@
 package dev.logcraft.demo;
 
+import dev.logcraft.config.AppHome;
 import dev.logcraft.domain.CommitLog;
 import dev.logcraft.domain.Document;
 import dev.logcraft.domain.WorkItem;
@@ -29,7 +30,7 @@ class DemoScenarioTest {
             Path home = Files.createTempDirectory("logcraft-it");
             System.setProperty("logcraft.home", home.toString());
             System.clearProperty("logcraft.db"); // AppHome 이 home 기준으로 다시 정한다
-            dev.logcraft.config.AppHome.init();
+            AppHome.init();
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

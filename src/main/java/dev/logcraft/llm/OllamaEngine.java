@@ -1,5 +1,6 @@
 package dev.logcraft.llm;
 
+import java.io.IOException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -71,7 +72,7 @@ public class OllamaEngine implements LlmEngine {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new LlmException("중단됨", e);
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             throw new LlmUnavailableException("Ollama에 연결하지 못했습니다 (ollama serve 실행 여부 확인): " + e.getMessage(), e);
         } catch (Exception e) {
             throw new LlmException("Ollama 호출 실패: " + e.getMessage(), e);

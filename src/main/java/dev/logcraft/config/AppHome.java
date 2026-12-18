@@ -1,5 +1,6 @@
 package dev.logcraft.config;
 
+import java.nio.file.attribute.PosixFilePermissions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,7 +47,7 @@ public final class AppHome {
         try {
             Files.createDirectories(home);
             if (Files.getFileStore(home).supportsFileAttributeView("posix")) {
-                Files.setPosixFilePermissions(home, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+                Files.setPosixFilePermissions(home, PosixFilePermissions.fromString("rwx------"));
             }
         } catch (Exception e) {
             log.debug("데이터 폴더 권한을 바꾸지 못했습니다: {}", e.toString());

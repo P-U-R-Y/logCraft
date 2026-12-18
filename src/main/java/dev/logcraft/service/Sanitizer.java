@@ -1,5 +1,7 @@
 package dev.logcraft.service;
 
+import java.util.regex.Matcher;
+import dev.logcraft.llm.SecretRedactor;
 import dev.logcraft.domain.MaskRule;
 import dev.logcraft.domain.Repo;
 import dev.logcraft.mapper.RepoMapper;
@@ -36,7 +38,7 @@ public class Sanitizer {
 
     public String sanitize(String text) {
         if (text == null) return null;
-        String t = dev.logcraft.llm.SecretRedactor.redact(text);
+        String t = SecretRedactor.redact(text);
         // 주소류를 먼저 지운다 (이름을 먼저 바꾸면 'dev@고객사.com' 처럼 패턴이 깨져 남는다)
         t = EMAIL.matcher(t).replaceAll("(이메일)");
         t = URL.matcher(t).replaceAll("(URL)");
@@ -69,7 +71,7 @@ public class Sanitizer {
 
     static String replaceIgnoreCase(String text, String word, String replacement) {
         return Pattern.compile(Pattern.quote(word), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
-                .matcher(text).replaceAll(java.util.regex.Matcher.quoteReplacement(replacement));
+                .matcher(text).replaceAll(Matcher.quoteReplacement(replacement));
     }
 
     private static boolean notBlank(String s) {

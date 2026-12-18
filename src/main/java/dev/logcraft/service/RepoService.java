@@ -1,5 +1,18 @@
 package dev.logcraft.service;
 
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.slf4j.LoggerFactory;
+import dev.logcraft.config.RuntimeConfig;
+import dev.logcraft.llm.CliProcess;
+import dev.logcraft.mapper.CommitMapper;
+import dev.logcraft.support.NotFoundException;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.domain.Repo;
 import dev.logcraft.git.GitScanner;
@@ -13,15 +26,15 @@ import java.io.IOException;
 @Service
 public class RepoService {
 
-    private final dev.logcraft.config.RuntimeConfig cfg;
+    private final RuntimeConfig cfg;
 
     private final RepoMapper repos;
     private final HookInstaller hooks;
     private final AppProperties app;
-    private final dev.logcraft.mapper.CommitMapper commits;
+    private final CommitMapper commits;
 
-    public RepoService(RepoMapper repos, HookInstaller hooks, AppProperties app, dev.logcraft.config.RuntimeConfig cfg,
-                       dev.logcraft.mapper.CommitMapper commits) {
+    public RepoService(RepoMapper repos, HookInstaller hooks, AppProperties app, RuntimeConfig cfg,
+                       CommitMapper commits) {
         this.commits = commits;
         this.cfg = cfg;
         this.repos = repos;
@@ -33,25 +46,25 @@ public class RepoService {
     static final int NAME_MAX = 200, PATH_MAX = 1000, ROLE_MAX = 500, EXPORT_NAME_MAX = 100;
 
     /** Windows 에서 파일 이름으로 쓸 수 없는 이름 (내보내기 파일 projects/{외부용 이름}.md) */
-    private static final java.util.Set<String> WINDOWS_RESERVED = java.util.Set.of(
+    private static final Set<String> WINDOWS_RESERVED = Set.of(
             "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
             "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9");
 
-    public java.util.List<Repo> list() {
+    public List<Repo> list() {
         return repos.findAll();
     }
 
-    public java.util.List<Repo> listActive() {
+    public List<Repo> listActive() {
         return repos.findActive();
     }
 
     public Repo require(long id) {
-        return dev.logcraft.support.NotFoundException.require(repos.find(id), "저장소");
+        return NotFoundException.require(repos.find(id), "저장소");
     }
 
     /** 저장소별로 '이 날짜 이전은 분석하지 않음'으로 건너뛴 커밋 수 */
-    public java.util.Map<Long, Integer> skippedCounts(java.util.List<Repo> list) {
-        java.util.Map<Long, Integer> out = new java.util.HashMap<>();
+    public Map<Long, Integer> skippedCounts(List<Repo> list) {
+        Map<Long, Integer> out = new HashMap<>();
         for (Repo r : list) out.put(r.id, commits.countSkippedByDate(r.id));
         return out;
     }
@@ -69,7 +82,7 @@ public class RepoService {
         try {
             uninstallHook(id);
         } catch (Exception e) {
-            org.slf4j.LoggerFactory.getLogger(RepoService.class).info("hook not removed for repo {}: {}", id, e.toString());
+            LoggerFactory.getLogger(RepoService.class).info("hook not removed for repo {}: {}", id, e.toString());
         }
         repos.delete(id);
     }
@@ -78,8 +91,8 @@ public class RepoService {
         if (r.localPath == null || r.localPath.isBlank()) throw new IllegalArgumentException("저장소 폴더 경로를 입력하세요");
         String path = r.localPath.trim();
         if (path.length() > PATH_MAX) throw new IllegalArgumentException("경로가 너무 깁니다 (" + PATH_MAX + "자 이하)");
-        java.nio.file.Path dir = dev.logcraft.llm.CliProcess.toPath(path);
-        if (dir == null || !java.nio.file.Files.isDirectory(dir)) {
+        Path dir = CliProcess.toPath(path);
+        if (dir == null || !Files.isDirectory(dir)) {
             throw new IllegalArgumentException("폴더가 없습니다: " + path + " (탐색기 주소 표시줄의 경로를 그대로 붙여 넣어 보세요)");
         }
         String workTree;
@@ -99,7 +112,7 @@ public class RepoService {
             }
         }
         r.localPath = workTree.replace('\\', '/');
-        String folder = new java.io.File(workTree).getName();
+        String folder = new File(workTree).getName();
         normalize(r, folder);
         repos.insert(r);
         return r;
@@ -107,7 +120,7 @@ public class RepoService {
 
     /** 화면에서 고친 값으로 바꾼다. 경로·활성 여부·스캔 기록은 그대로 둔다 */
     public void update(long id, Repo changes) {
-        Repo current = dev.logcraft.support.NotFoundException.require(repos.find(id), "저장소");
+        Repo current = NotFoundException.require(repos.find(id), "저장소");
         changes.id = id;
         changes.active = current.active;
         if (changes.name == null || changes.name.isBlank()) changes.name = current.name;
@@ -132,7 +145,7 @@ public class RepoService {
         if (r.periodStart != null && r.periodEnd != null && r.periodStart.isAfter(r.periodEnd)) {
             throw new IllegalArgumentException("참여 시작(" + r.periodStart + ")이 참여 종료(" + r.periodEnd + ")보다 늦습니다");
         }
-        if (r.backfillFrom != null && r.backfillFrom.isAfter(java.time.LocalDate.now())) {
+        if (r.backfillFrom != null && r.backfillFrom.isAfter(LocalDate.now())) {
             throw new IllegalArgumentException("백필 시작일은 오늘이나 그 이전이어야 합니다");
         }
         r.exportName = exportName(r.exportName, fallbackExportName, r.name);
@@ -162,14 +175,14 @@ public class RepoService {
     }
 
     public String installHook(long id) throws IOException {
-        Repo r = dev.logcraft.support.NotFoundException.require(repos.find(id), "저장소");
+        Repo r = NotFoundException.require(repos.find(id), "저장소");
         HookInstaller.Result res = hooks.install(r.localPath);
         repos.setHookInstalled(id, true);
         return res.message();
     }
 
     public void uninstallHook(long id) throws IOException {
-        Repo r = dev.logcraft.support.NotFoundException.require(repos.find(id), "저장소");
+        Repo r = NotFoundException.require(repos.find(id), "저장소");
         hooks.uninstall(r.localPath);
         repos.setHookInstalled(id, false);
     }

@@ -1,5 +1,6 @@
 package dev.logcraft.mapper;
 
+import java.util.Collection;
 import dev.logcraft.domain.WorkItem;
 import org.apache.ibatis.annotations.*;
 
@@ -119,7 +120,7 @@ public interface WorkItemMapper {
              WHERE id IN <foreach item="i" collection="ids" open="(" separator="," close=")">#{i}</foreach>
             </script>
             """)
-    int setFlag(@Param("column") String column, @Param("value") Object value, @Param("ids") java.util.Collection<Long> ids);
+    int setFlag(@Param("column") String column, @Param("value") Object value, @Param("ids") Collection<Long> ids);
 
     @Delete("DELETE FROM work_item WHERE id = #{id}")
     void delete(long id);

@@ -1,5 +1,7 @@
 package dev.logcraft.service;
 
+import java.util.function.Supplier;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import dev.logcraft.config.AppProperties;
@@ -111,11 +113,11 @@ public class EnvironmentProbe {
      * 도구 하나를 확인하다 생긴 문제가 설정 화면 전체를 깨뜨리지 않게 한다.
      * 그 도구는 '찾지 못함'으로 보이고, 원인은 로그에 남는다.
      */
-    private static <T> T safely(String tool, java.util.function.Supplier<T> check) {
+    private static <T> T safely(String tool, Supplier<T> check) {
         try {
             return check.get();
         } catch (RuntimeException e) {
-            org.slf4j.LoggerFactory.getLogger(EnvironmentProbe.class).warn("{} 확인 실패: {}", tool, e.toString());
+            LoggerFactory.getLogger(EnvironmentProbe.class).warn("{} 확인 실패: {}", tool, e.toString());
             return null;
         }
     }

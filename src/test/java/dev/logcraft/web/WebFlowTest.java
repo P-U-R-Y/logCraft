@@ -1,5 +1,6 @@
 package dev.logcraft.web;
 
+import dev.logcraft.config.AppHome;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.mapper.DocumentMapper;
 import dev.logcraft.mapper.NoteMapper;
@@ -40,7 +41,7 @@ class WebFlowTest {
             Path home = Files.createTempDirectory("logcraft-web");
             System.setProperty("logcraft.home", home.toString());
             System.clearProperty("logcraft.db");
-            dev.logcraft.config.AppHome.init();
+            AppHome.init();
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

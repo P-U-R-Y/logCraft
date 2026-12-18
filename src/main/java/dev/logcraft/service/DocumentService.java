@@ -1,5 +1,7 @@
 package dev.logcraft.service;
 
+import java.util.ArrayList;
+import dev.logcraft.support.NotFoundException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import dev.logcraft.domain.*;
@@ -98,12 +100,12 @@ public class DocumentService {
     }
 
     public Document require(long id) {
-        return dev.logcraft.support.NotFoundException.require(docs.find(id), "문서");
+        return NotFoundException.require(docs.find(id), "문서");
     }
 
     /** 이 문서를 쓸 때 근거로 쓴 작업 (지워진 작업은 빠진다) */
     public List<WorkItem> sources(long id) {
-        List<WorkItem> out = new java.util.ArrayList<>();
+        List<WorkItem> out = new ArrayList<>();
         for (Long wid : docs.sourceIds(id)) {
             WorkItem w = items.find(wid);
             if (w != null) out.add(w);
@@ -150,7 +152,7 @@ public class DocumentService {
      * 작업 기록에서 다시 쓰지 않고 지금 문서(직접 고친 내용 포함)를 옮기므로, 검토한 문장이 그대로 이어진다.
      */
     public Document translate(long id, String lang) {
-        Document src = dev.logcraft.support.NotFoundException.require(docs.find(id), "문서");
+        Document src = NotFoundException.require(docs.find(id), "문서");
         if (!Document.LANGUAGES.containsKey(lang)) throw new IllegalArgumentException("지원하지 않는 언어입니다: " + lang);
         if (lang.equals(Document.normalizeLang(src.lang))) throw new IllegalArgumentException("이미 " + src.langLabel() + " 문서입니다");
         if (src.contentMd == null || src.contentMd.isBlank()) throw new IllegalStateException("내용이 비어 있어 옮길 수 없습니다");

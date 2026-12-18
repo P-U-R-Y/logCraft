@@ -1,5 +1,6 @@
 package dev.logcraft.llm;
 
+import java.util.Map;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -62,12 +63,12 @@ public final class CliProcess {
     }
 
     static Result run(List<String> cmd, Path workDir, String stdin, long timeoutSeconds, Charset outputCharset) throws IOException {
-        return run(cmd, workDir, stdin, timeoutSeconds, outputCharset, java.util.Map.of());
+        return run(cmd, workDir, stdin, timeoutSeconds, outputCharset, Map.of());
     }
 
     /** @param env 이 실행에만 더하거나 바꿀 환경 변수 (나머지는 그대로 물려받는다) */
     public static Result run(List<String> cmd, Path workDir, String stdin, long timeoutSeconds, Charset outputCharset,
-                             java.util.Map<String, String> env) throws IOException {
+                             Map<String, String> env) throws IOException {
         ProcessBuilder pb = new ProcessBuilder(cmd);
         if (workDir != null) pb.directory(workDir.toFile());
         if (env != null && !env.isEmpty()) pb.environment().putAll(env);

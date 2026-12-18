@@ -1,5 +1,6 @@
 package dev.logcraft.llm;
 
+import dev.logcraft.config.RuntimeConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -46,7 +47,7 @@ class CliProcessTest {
     @Test
     void invalidToolPathIsAFriendlyInputError() {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> dev.logcraft.config.RuntimeConfig.validateToolPath("co\u0000dex", "codex"));
+                () -> RuntimeConfig.validateToolPath("co\u0000dex", "codex"));
         assertTrue(e.getMessage().contains("경로 형식"));
     }
 }

@@ -1,5 +1,10 @@
 package dev.logcraft.config;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
+import org.springframework.beans.factory.annotation.Value;
+import dev.logcraft.llm.CliProcess;
 import dev.logcraft.mapper.UsageMapper;
 import org.springframework.stereotype.Component;
 
@@ -37,7 +42,7 @@ public class RuntimeConfig {
         public static final String THEME = "theme";
         public static final String DOC_LANG = "doc-lang";
 
-        public static final java.util.Set<String> ALL = java.util.Set.of(
+        public static final Set<String> ALL = Set.of(
                 COMMIT_ENGINE, WRITER_ENGINE, CLAUDE_PATH, CLAUDE_MODEL, CLAUDE_COMMIT_MODEL, ANTHROPIC_MODEL, ANTHROPIC_COMMIT_MODEL, CODEX_PATH, CODEX_MODEL, OLLAMA_BASE_URL, OLLAMA_MODEL, BATCH_SIZE, EXPORT_PATH, EXPORT_TIME, EXPORT_ENABLED, EXPORT_PUSH, EXPORT_LLM_REWRITE, ROLES, QUICK_PROMPTS, THEME, DOC_LANG);
 
         private Keys() {
@@ -61,7 +66,7 @@ public class RuntimeConfig {
     private final boolean demo;
 
     public RuntimeConfig(AppProperties app, UsageMapper store,
-                         @org.springframework.beans.factory.annotation.Value("${app.demo:false}") boolean demo) {
+                         @Value("${app.demo:false}") boolean demo) {
         this.app = app;
         this.store = store;
         this.demo = demo;
@@ -125,13 +130,13 @@ public class RuntimeConfig {
     /** 실행 파일 경로 검사: 실제로 있는 파일이고 이름이 tool 로 시작해야 한다 (아무 프로그램이나 실행되지 않게) */
     public static void validateToolPath(String path, String tool) {
         if (path == null || path.isBlank()) return;
-        java.nio.file.Path p = dev.logcraft.llm.CliProcess.toPath(path);
+        Path p = CliProcess.toPath(path);
         if (p == null) throw new IllegalArgumentException("경로 형식이 올바르지 않습니다: " + path + " (예: C:\\Users\\me\\AppData\\Roaming\\npm\\" + tool + ".cmd)");
         String name = p.getFileName() == null ? "" : p.getFileName().toString().toLowerCase(Locale.ROOT);
         if (!name.startsWith(tool)) {
             throw new IllegalArgumentException(tool + " 경로는 " + tool + " 실행 파일(" + tool + ".exe, " + tool + ".cmd 등)을 가리켜야 합니다: " + path);
         }
-        if (!java.nio.file.Files.isRegularFile(p)) {
+        if (!Files.isRegularFile(p)) {
             throw new IllegalArgumentException("파일이 없습니다: " + path + " (Windows: where.exe " + tool + ", macOS·Linux: which " + tool + ")");
         }
     }

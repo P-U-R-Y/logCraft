@@ -1,5 +1,6 @@
 package dev.logcraft.llm;
 
+import java.io.IOException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -91,7 +92,7 @@ public class AnthropicApiEngine implements LlmEngine {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new LlmException("중단됨", e);
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             throw new LlmUnavailableException("Anthropic API에 연결하지 못했습니다: " + e.getMessage(), e);
         } catch (Exception e) {
             throw new LlmException("Anthropic API 호출 실패: " + e.getMessage(), e);

@@ -1,5 +1,7 @@
 package dev.logcraft.service;
 
+import dev.logcraft.config.RuntimeConfig;
+import dev.logcraft.support.NotFoundException;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.domain.Repo;
 import dev.logcraft.git.GitScanner;
@@ -20,7 +22,7 @@ import java.util.*;
 @Service
 public class SetupService {
 
-    private final dev.logcraft.config.RuntimeConfig cfg;
+    private final RuntimeConfig cfg;
 
     private static final Logger log = LoggerFactory.getLogger(SetupService.class);
 
@@ -31,7 +33,7 @@ public class SetupService {
     private final AppProperties app;
 
     public SetupService(RepoMapper repos, SettingsMapper settings, CommitMapper commits, RepoService repoService,
-                        AppProperties app, dev.logcraft.config.RuntimeConfig cfg) {
+                        AppProperties app, RuntimeConfig cfg) {
         this.cfg = cfg;
         this.repos = repos;
         this.settings = settings;
@@ -150,7 +152,7 @@ public class SetupService {
     public int skipBefore(long repoId, LocalDate before) {
         if (before == null) throw new IllegalArgumentException("날짜를 고르세요");
         int n = commits.skipPendingBefore(repoId, before.atStartOfDay(ZoneId.systemDefault()).toOffsetDateTime());
-        Repo r = dev.logcraft.support.NotFoundException.require(repos.find(repoId), "저장소");
+        Repo r = NotFoundException.require(repos.find(repoId), "저장소");
         if (r.backfillFrom == null || r.backfillFrom.isBefore(before)) {
             r.backfillFrom = before;
             repos.update(r);
@@ -160,7 +162,7 @@ public class SetupService {
 
     /** 날짜 기준으로 건너뛴 커밋을 다시 분석 대기로, 백필 날짜도 비운다 */
     public int unskip(long repoId) {
-        Repo r = dev.logcraft.support.NotFoundException.require(repos.find(repoId), "저장소");
+        Repo r = NotFoundException.require(repos.find(repoId), "저장소");
         r.backfillFrom = null;
         repos.update(r);
         return commits.unskip(repoId);

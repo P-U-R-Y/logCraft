@@ -1,5 +1,7 @@
 package dev.logcraft.service;
 
+import java.util.regex.Pattern;
+import dev.logcraft.config.AppHome;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,10 +27,10 @@ public class BackupService {
     private static final int KEEP = 14;
     private static final String PREFIX = "logcraft-";
     /** 새 이름(logcraft-)과 예전 이름(careerlog-) 백업 모두 */
-    private static final java.util.regex.Pattern NAME = java.util.regex.Pattern.compile("(logcraft|careerlog)-\\d{8}-\\d{6}\\.zip");
+    private static final Pattern NAME = Pattern.compile("(logcraft|careerlog)-\\d{8}-\\d{6}\\.zip");
 
     private final JdbcTemplate jdbc;
-    private final Path dir = dev.logcraft.config.AppHome.home().resolve("backup");
+    private final Path dir = AppHome.home().resolve("backup");
 
     public BackupService(JdbcTemplate jdbc) {
         this.jdbc = jdbc;

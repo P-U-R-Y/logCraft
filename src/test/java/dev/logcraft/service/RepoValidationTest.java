@@ -1,5 +1,9 @@
 package dev.logcraft.service;
 
+import org.mockito.ArgumentMatcher;
+import org.mockito.ArgumentMatchers;
+import dev.logcraft.mapper.CommitMapper;
+import dev.logcraft.support.NotFoundException;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.domain.Repo;
 import dev.logcraft.mapper.RepoMapper;
@@ -37,7 +41,7 @@ class RepoValidationTest {
             stored.add(r);
             return null;
         }).when(mapper).insert(any());
-        service = new RepoService(mapper, null, null, cfg, mock(dev.logcraft.mapper.CommitMapper.class));
+        service = new RepoService(mapper, null, null, cfg, mock(CommitMapper.class));
     }
 
     private static Path gitRepo(Path base, String name) throws Exception {
@@ -134,10 +138,10 @@ class RepoValidationTest {
 
     @Test
     void updatingAMissingRepositoryIsNotFound() {
-        assertThrows(dev.logcraft.support.NotFoundException.class, () -> service.update(99L, new Repo()));
+        assertThrows(NotFoundException.class, () -> service.update(99L, new Repo()));
     }
 
-    private static <T> T argThat(org.mockito.ArgumentMatcher<T> m) {
-        return org.mockito.ArgumentMatchers.argThat(m);
+    private static <T> T argThat(ArgumentMatcher<T> m) {
+        return ArgumentMatchers.argThat(m);
     }
 }

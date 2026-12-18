@@ -1,5 +1,8 @@
 package dev.logcraft.service;
 
+import java.time.LocalDate;
+import dev.logcraft.config.RuntimeConfig;
+import dev.logcraft.llm.SecretRedactor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -36,7 +39,7 @@ public class AnalysisService {
     private final ObjectMapper om;
     private final AppProperties.Analysis props;
     private final UsageService usage;
-    private final dev.logcraft.config.RuntimeConfig cfg;
+    private final RuntimeConfig cfg;
     private final AtomicBoolean running = new AtomicBoolean(false);
     /** LLM을 부를 수 없을 때의 마지막 오류 (화면 상단에 표시). 분석이 한 번 성공하면 지워진다. */
     private volatile String lastEngineError;
@@ -46,7 +49,7 @@ public class AnalysisService {
     }
 
     public AnalysisService(CommitMapper commits, RepoMapper repos, GitScanner git, LlmRouter llm, ObjectMapper om,
-                           AppProperties app, UsageService usage, dev.logcraft.config.RuntimeConfig cfg) {
+                           AppProperties app, UsageService usage, RuntimeConfig cfg) {
         this.usage = usage;
         this.cfg = cfg;
         this.commits = commits;
@@ -58,9 +61,9 @@ public class AnalysisService {
     }
 
     /** 타임라인 검색 한 쪽과 전체 개수 */
-    public record SearchPage(java.util.List<dev.logcraft.domain.CommitLog> commits, long total) {}
+    public record SearchPage(List<CommitLog> commits, long total) {}
 
-    public SearchPage search(Long repoId, java.time.LocalDate from, java.time.LocalDate to, String category,
+    public SearchPage search(Long repoId, LocalDate from, LocalDate to, String category,
                              String resumeValue, String status, String q, int limit, int offset) {
         return new SearchPage(commits.search(repoId, from, to, category, resumeValue, status, q, limit, offset),
                 commits.countSearch(repoId, from, to, category, resumeValue, status, q));
@@ -165,7 +168,7 @@ public class AnalysisService {
         sb.append("\n브랜치: ").append(c.branch == null ? "(알 수 없음)" : c.branch);
         sb.append("\n커밋: ").append(c.shortHash()).append(" (").append(c.committedAt.toLocalDate()).append(")\n\n");
         // 커밋 메시지와 diff 는 외부 LLM 으로 나가므로 비밀값을 먼저 가린다
-        sb.append("## 커밋 메시지\n").append(dev.logcraft.llm.SecretRedactor.redact(c.message)).append("\n\n");
+        sb.append("## 커밋 메시지\n").append(SecretRedactor.redact(c.message)).append("\n\n");
         sb.append("## 변경 파일 (+추가/-삭제 줄)\n");
         JsonNode files = om.readTree(c.files == null ? "[]" : c.files);
         for (JsonNode f : files) {
@@ -174,7 +177,7 @@ public class AnalysisService {
             if (f.path("excluded").asBoolean(false)) sb.append(" [분석 제외]");
             sb.append('\n');
         }
-        sb.append("\n## diff\n").append(dev.logcraft.llm.SecretRedactor.redact(diff));
+        sb.append("\n## diff\n").append(SecretRedactor.redact(diff));
         return sb.toString();
     }
 

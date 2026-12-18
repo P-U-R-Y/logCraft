@@ -1,5 +1,7 @@
 package dev.logcraft.service;
 
+import dev.logcraft.config.RuntimeConfig;
+import dev.logcraft.mapper.WorkItemMapper;
 import dev.logcraft.domain.Status;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.domain.CommitLog;
@@ -29,21 +31,21 @@ import java.util.concurrent.locks.ReentrantLock;
 @Service
 public class ScanService {
 
-    private final dev.logcraft.config.RuntimeConfig cfg;
+    private final RuntimeConfig cfg;
 
     private static final Logger log = LoggerFactory.getLogger(ScanService.class);
     private final RepoMapper repos;
     private final CommitMapper commits;
     private final SettingsMapper settings;
-    private final dev.logcraft.mapper.WorkItemMapper workItems;
+    private final WorkItemMapper workItems;
     private final GitScanner scanner;
     private final AnalysisService analysis;
     private final AppProperties app;
     private final ScanService self;
     private final Map<Long, ReentrantLock> locks = new ConcurrentHashMap<>();
 
-    public ScanService(dev.logcraft.mapper.WorkItemMapper workItems, RepoMapper repos, CommitMapper commits, SettingsMapper settings, GitScanner scanner,
-                       AnalysisService analysis, AppProperties app, @Lazy ScanService self, dev.logcraft.config.RuntimeConfig cfg) {
+    public ScanService(WorkItemMapper workItems, RepoMapper repos, CommitMapper commits, SettingsMapper settings, GitScanner scanner,
+                       AnalysisService analysis, AppProperties app, @Lazy ScanService self, RuntimeConfig cfg) {
         this.cfg = cfg;
         this.repos = repos;
         this.commits = commits;

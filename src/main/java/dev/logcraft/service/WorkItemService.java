@@ -1,5 +1,8 @@
 package dev.logcraft.service;
 
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import dev.logcraft.support.NotFoundException;
 import dev.logcraft.domain.Status;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -32,11 +35,11 @@ public class WorkItemService {
     private final NoteMapper notes;
     private final LlmRouter llm;
     private final ObjectMapper om;
-    private final org.springframework.transaction.support.TransactionTemplate tx;
+    private final TransactionTemplate tx;
 
     public WorkItemService(WorkItemMapper items, CommitMapper commits, NoteMapper notes, LlmRouter llm, ObjectMapper om,
-                           org.springframework.transaction.PlatformTransactionManager txManager) {
-        this.tx = new org.springframework.transaction.support.TransactionTemplate(txManager);
+                           PlatformTransactionManager txManager) {
+        this.tx = new TransactionTemplate(txManager);
         this.items = items;
         this.commits = commits;
         this.notes = notes;
@@ -54,7 +57,7 @@ public class WorkItemService {
     }
 
     public WorkItem require(long id) {
-        return dev.logcraft.support.NotFoundException.require(items.find(id), "작업 W" + id);
+        return NotFoundException.require(items.find(id), "작업 W" + id);
     }
 
     /** 없으면 null (진행 표시 이름처럼 없어도 되는 곳) */
@@ -62,7 +65,7 @@ public class WorkItemService {
         return items.find(id);
     }
 
-    public List<dev.logcraft.domain.CommitLog> commitsOf(long id) {
+    public List<CommitLog> commitsOf(long id) {
         return commits.findByWorkItem(id);
     }
 
@@ -155,7 +158,7 @@ public class WorkItemService {
 
     /** 작업 요약(문제/해결/결과/기술/영향)과 보강 질문을 만든다. 사용자가 답한 메모를 반영한다. */
     public void summarize(long id) {
-        WorkItem w = dev.logcraft.support.NotFoundException.require(items.find(id), "작업 W" + id);
+        WorkItem w = NotFoundException.require(items.find(id), "작업 W" + id);
         List<CommitLog> cs = commits.findByWorkItem(id);
         List<WorkItemNote> ns = notes.findByWorkItem(id);
 
@@ -212,7 +215,7 @@ public class WorkItemService {
     }
 
     public void updateEditable(WorkItem form) {
-        WorkItem w = dev.logcraft.support.NotFoundException.require(items.find(form.id), "작업 W" + form.id);
+        WorkItem w = NotFoundException.require(items.find(form.id), "작업 W" + form.id);
         if (form.title == null || form.title.isBlank()) throw new IllegalArgumentException("작업 제목을 적어 주세요");
         if (form.title.length() > 290) throw new IllegalArgumentException("작업 제목은 290자 안으로 적어 주세요");
         // 화면은 모든 칸을 보낸다(빈 칸은 ""). JSON API 는 일부만 보낼 수 있으니, 보내지 않은 칸(null)은 그대로 둔다.

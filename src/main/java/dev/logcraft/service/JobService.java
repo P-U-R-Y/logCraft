@@ -1,5 +1,6 @@
 package dev.logcraft.service;
 
+import dev.logcraft.support.UserMessages;
 import dev.logcraft.domain.Status;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,7 +100,7 @@ public class JobService {
                 job.message = result == null ? "완료" : result;
                 job.status = Status.Job.DONE;
             } catch (Exception e) {
-                job.message = dev.logcraft.support.UserMessages.of(e);
+                job.message = UserMessages.of(e);
                 job.status = Status.Job.FAILED;
                 log.warn("background job '{}' failed: {}", label, job.message);
             } finally {

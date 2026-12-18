@@ -1,5 +1,6 @@
 package dev.logcraft.mapper;
 
+import java.time.OffsetDateTime;
 import dev.logcraft.domain.CommitLog;
 import org.apache.ibatis.annotations.*;
 
@@ -95,7 +96,7 @@ public interface CommitMapper {
              WHERE repository_id = #{repoId} AND summary_status IN ('PENDING', 'FAILED')
                AND committed_at < #{before}
             """)
-    int skipPendingBefore(@Param("repoId") long repoId, @Param("before") java.time.OffsetDateTime before);
+    int skipPendingBefore(@Param("repoId") long repoId, @Param("before") OffsetDateTime before);
 
     /** 날짜 기준으로 건너뛴 커밋을 다시 대기로 */
     @Update("""
@@ -197,7 +198,7 @@ public interface CommitMapper {
 
     /** 가장 최근에 분석을 마친 시각 (없으면 null) */
     @Select("SELECT MAX(analyzed_at) FROM commit_log")
-    java.time.OffsetDateTime lastAnalyzedAt();
+    OffsetDateTime lastAnalyzedAt();
 
     @Select("""
             <script>

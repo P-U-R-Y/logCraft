@@ -1,5 +1,6 @@
 package dev.logcraft.web;
 
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,7 +14,7 @@ public record Page<T>(List<T> items, int page, int size, long total, String base
     /** 지금 요청 주소에서 page 파라미터를 뺀 것 (검색 조건 유지용) */
     private static String currentBase() {
         try {
-            var u = org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromCurrentRequest()
+            var u = ServletUriComponentsBuilder.fromCurrentRequest()
                     .replaceQueryParam("page").build();
             String q = u.getQuery();
             return u.getPath() + "?" + (q == null || q.isEmpty() ? "" : q + "&");

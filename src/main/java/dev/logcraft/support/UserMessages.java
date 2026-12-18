@@ -1,5 +1,8 @@
 package dev.logcraft.support;
 
+import java.lang.reflect.UndeclaredThrowableException;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import dev.logcraft.llm.LlmException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,8 +42,8 @@ public final class UserMessages {
 
     private static Throwable unwrap(Throwable e) {
         Throwable t = e;
-        while ((t instanceof java.util.concurrent.CompletionException || t instanceof java.util.concurrent.ExecutionException
-                || t instanceof java.lang.reflect.UndeclaredThrowableException) && t.getCause() != null) {
+        while ((t instanceof CompletionException || t instanceof ExecutionException
+                || t instanceof UndeclaredThrowableException) && t.getCause() != null) {
             t = t.getCause();
         }
         return t;

@@ -1,5 +1,10 @@
 package dev.logcraft;
 
+import java.time.LocalTime;
+import dev.logcraft.git.ExcludeMatcher;
+import dev.logcraft.git.HookInstaller;
+import dev.logcraft.llm.ClaudeCliEngine;
+import dev.logcraft.service.UsageService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import dev.logcraft.llm.JsonExtractor;
@@ -25,7 +30,7 @@ class UnitTests {
 
     @Test
     void excludeGlobs() throws Exception {
-        var m = dev.logcraft.git.ExcludeMatcher.class.getDeclaredMethod("globToRegex", String.class);
+        var m = ExcludeMatcher.class.getDeclaredMethod("globToRegex", String.class);
         m.setAccessible(true);
         Pattern lock = (Pattern) m.invoke(null, "**/package-lock.json");
         assertTrue(lock.matcher("/package-lock.json").matches());
@@ -40,7 +45,7 @@ class UnitTests {
 
     @Test
     void hookBlockIsReplacedNotDuplicated() throws Exception {
-        var m = dev.logcraft.git.HookInstaller.class.getDeclaredMethod("removeBlock", String.class);
+        var m = HookInstaller.class.getDeclaredMethod("removeBlock", String.class);
         m.setAccessible(true);
         // 예전 이름(career-log-assistant)과 새 이름(logcraft) 블록을 모두 지운다
         String existing = "#!/bin/sh\necho mine\n# >>> career-log-assistant >>>\ncurl ...\n# <<< career-log-assistant <<<\n"
@@ -51,7 +56,7 @@ class UnitTests {
 
     @Test
     void limitMessagesAreDetected() throws Exception {
-        var m = dev.logcraft.llm.ClaudeCliEngine.class.getDeclaredMethod("looksLikeLimit", String.class);
+        var m = ClaudeCliEngine.class.getDeclaredMethod("looksLikeLimit", String.class);
         m.setAccessible(true);
         assertTrue((boolean) m.invoke(null, "claude 오류: 5-hour limit reached - resets 3pm"));
         assertTrue((boolean) m.invoke(null, "You've hit your weekly limit. It resets Mon at 9:00"));
@@ -60,13 +65,13 @@ class UnitTests {
 
     @Test
     void quietWindowHandlesMidnight() throws Exception {
-        var m = dev.logcraft.service.UsageService.class.getDeclaredMethod("inWindow",
-                java.time.LocalTime.class, java.time.LocalTime.class, java.time.LocalTime.class);
+        var m = UsageService.class.getDeclaredMethod("inWindow",
+                LocalTime.class, LocalTime.class, LocalTime.class);
         m.setAccessible(true);
-        var t = java.time.LocalTime.class;
-        assertTrue((boolean) m.invoke(null, java.time.LocalTime.of(10, 0), java.time.LocalTime.of(9, 0), java.time.LocalTime.of(18, 0)));
-        assertFalse((boolean) m.invoke(null, java.time.LocalTime.of(18, 0), java.time.LocalTime.of(9, 0), java.time.LocalTime.of(18, 0)));
-        assertTrue((boolean) m.invoke(null, java.time.LocalTime.of(23, 30), java.time.LocalTime.of(22, 0), java.time.LocalTime.of(7, 0)));
-        assertFalse((boolean) m.invoke(null, java.time.LocalTime.of(12, 0), java.time.LocalTime.of(22, 0), java.time.LocalTime.of(7, 0)));
+        var t = LocalTime.class;
+        assertTrue((boolean) m.invoke(null, LocalTime.of(10, 0), LocalTime.of(9, 0), LocalTime.of(18, 0)));
+        assertFalse((boolean) m.invoke(null, LocalTime.of(18, 0), LocalTime.of(9, 0), LocalTime.of(18, 0)));
+        assertTrue((boolean) m.invoke(null, LocalTime.of(23, 30), LocalTime.of(22, 0), LocalTime.of(7, 0)));
+        assertFalse((boolean) m.invoke(null, LocalTime.of(12, 0), LocalTime.of(22, 0), LocalTime.of(7, 0)));
     }
 }

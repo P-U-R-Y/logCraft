@@ -1,5 +1,6 @@
 package dev.logcraft.llm;
 
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -12,7 +13,7 @@ class InputFrameTest {
         String framed = InputFrame.wrap(attack);
         assertTrue(framed.startsWith(InputFrame.BEGIN + "\n"));
         assertTrue(framed.endsWith("\n" + InputFrame.END));
-        assertEquals(1, framed.split(java.util.regex.Pattern.quote(InputFrame.END), -1).length - 1, "끝 구분자는 하나뿐");
+        assertEquals(1, framed.split(Pattern.quote(InputFrame.END), -1).length - 1, "끝 구분자는 하나뿐");
         assertEquals("plain", InputFrame.unwrap(InputFrame.wrap("plain")));
     }
 }

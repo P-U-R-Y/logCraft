@@ -1,5 +1,11 @@
 package dev.logcraft.service;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import dev.logcraft.config.RuntimeConfig;
+import dev.logcraft.domain.ExportLog;
+import dev.logcraft.mapper.SettingsMapper;
 import dev.logcraft.domain.Status;
 import dev.logcraft.config.AppProperties;
 import org.slf4j.Logger;
@@ -25,11 +31,11 @@ public class Jobs {
 
     private final BackupService backup;
     private final EnvironmentProbe probe;
-    private final dev.logcraft.mapper.SettingsMapper settings;
+    private final SettingsMapper settings;
     private final JobService jobs;
-    private final dev.logcraft.config.RuntimeConfig cfg;
+    private final RuntimeConfig cfg;
 
-    public Jobs(EnvironmentProbe probe, dev.logcraft.mapper.SettingsMapper settings, BackupService backup, JobService jobs, dev.logcraft.config.RuntimeConfig cfg,
+    public Jobs(EnvironmentProbe probe, SettingsMapper settings, BackupService backup, JobService jobs, RuntimeConfig cfg,
                 ScanService scan, AnalysisService analysis, ExportService export, AppProperties app,
                 @Value("${server.port}") int port, @Value("${app.open-browser:true}") boolean openBrowser) {
         this.backup = backup;
@@ -97,8 +103,8 @@ public class Jobs {
         if (n > 0) log.info("커밋 {}개 분석 완료", n);
     }
 
-    private volatile java.time.LocalDate lastExportDate;
-    private volatile java.time.LocalDate lastBackupDate;
+    private volatile LocalDate lastExportDate;
+    private volatile LocalDate lastBackupDate;
 
     /**
      * 1분마다: 설정 화면에서 정한 시각이 되면 하루 한 번 내보내기, 날짜가 바뀌면 하루 한 번 DB 백업.
@@ -106,7 +112,7 @@ public class Jobs {
      */
     @Scheduled(initialDelay = 60_000, fixedDelay = 60_000)
     public void everyMinute() {
-        java.time.LocalDate today = java.time.LocalDate.now();
+        LocalDate today = LocalDate.now();
         if (!today.equals(lastBackupDate)) {
             backup.dailyIfMissing();
             lastBackupDate = today;
@@ -118,12 +124,12 @@ public class Jobs {
                     .map(l -> l.exportedAt.toLocalDate()).filter(today::equals).findFirst().orElse(null);
         }
         if (!cfg.exportEnabled() || today.equals(lastExportDate)) return;
-        String now = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+        String now = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
         if (now.compareTo(cfg.exportTime()) < 0) return; // 아직 시각 전
         lastExportDate = today;
         jobs.submit("자동 내보내기", p -> {
             p.resultUrl("/settings");
-            dev.logcraft.domain.ExportLog l = export.export();
+            ExportLog l = export.export();
             if (Status.Export.FAILED.equals(l.status)) throw new IllegalStateException(l.message);
             return l.message;
         });

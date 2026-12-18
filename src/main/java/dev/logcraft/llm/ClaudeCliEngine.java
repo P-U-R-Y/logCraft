@@ -1,5 +1,6 @@
 package dev.logcraft.llm;
 
+import java.util.Objects;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import dev.logcraft.config.AppProperties;
@@ -8,17 +9,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Claude Code CLI(claude -p)를 호출한다. Claude 구독 로그인을 그대로 쓰므로 API 키가 필요 없다.
@@ -212,7 +207,7 @@ public class ClaudeCliEngine implements LlmEngine {
     List<String> resolveCommand() {
         List<String> configured = cfg.claudeCommand();
         List<String> r = resolved;
-        if (r != null && java.util.Objects.equals(configured, resolvedFor)) return r; // 설정이 바뀌면 다시 찾는다
+        if (r != null && Objects.equals(configured, resolvedFor)) return r; // 설정이 바뀌면 다시 찾는다
         resolvedFor = configured;
         isolation = null; // 실행 파일이 바뀌면 지원 옵션도 다시 확인
         if (configured != null) {

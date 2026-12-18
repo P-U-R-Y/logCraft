@@ -1,5 +1,6 @@
 package dev.logcraft.service;
 
+import dev.logcraft.config.AppProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -21,7 +22,7 @@ class ExportGitRunnerTest {
     /** git() 만 쓰므로 다른 의존성 없이 만든다 */
     private static ExportService runner() {
         return new ExportService(null, null, null, null, null, null, null, null, null,
-                new dev.logcraft.config.AppProperties(null, null, null, null, null, null), null);
+                new AppProperties(null, null, null, null, null, null), null);
     }
 
     private static void sh(Path dir, String... cmd) throws Exception {
