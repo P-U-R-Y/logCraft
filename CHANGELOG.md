@@ -3,6 +3,18 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.5.0] - 2026-12-18 — 다크 모드, 문서 작성 언어
+
+### 추가
+- 다크 모드: 시스템(기본) / 어둡게 / 밝게. 위쪽 메뉴의 버튼으로 바꾸고 설정에 저장
+- 문서 작성 언어: 한국어·English·日本語. 기록·분석은 한국어 그대로 두고 문서만 고른 언어로 씀 (DB V4: `document.lang`)
+
+### 바뀐 점
+- 화면의 색을 디자인 토큰으로 모음 (`light-dark()`), 어두운 테마의 글자 대비 4.5:1 이상
+
+### 프롬프트
+- document v5: 작성 언어 지시. 기존 문서는 그대로이고 다시 만들 필요 없음
+
 ## [1.4.0] - 2026-12-18
 
 ### 추가
