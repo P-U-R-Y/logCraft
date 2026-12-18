@@ -33,6 +33,18 @@ spring:
     enabled: true
   thymeleaf:
     cache: false
+  web:
+    resources:
+      # 화면 파일(app.css·app.js) 주소에 내용 해시를 붙인다 (/app-3f2a….css).
+      # 업데이트하면 주소가 바뀌어 브라우저가 예전 파일을 쓰지 않고, 바뀌지 않은 파일은 오래 캐시한다
+      chain:
+        strategy:
+          content:
+            enabled: true
+            paths: /**
+      cache:
+        cachecontrol:
+          max-age: 365d
   task:
     scheduling:
       pool:

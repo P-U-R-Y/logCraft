@@ -3,6 +3,13 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.6.1] - 2026-12-18
+
+### 고침
+- 업데이트 뒤 브라우저가 예전 app.css·app.js 를 그대로 써서 새 화면이 깨지던 문제 (예: 테마 버튼이 빈칸으로 보이고 눌러도 반응 없음).
+  화면 파일 주소에 내용 해시를 붙여(`/app-3f2a….css`) 바뀌면 새 주소로 받고, 바뀌지 않은 파일은 1년 캐시
+- 테마 아이콘은 CSS 를 읽기 전에도 제 크기·선으로 그려짐
+
 ## [1.6.0] - 2026-12-18 — 테마·문서 언어 다듬기
 
 ### 추가
