@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.domain.*;
 import dev.logcraft.git.PathNormalizer;
+import dev.logcraft.llm.CliProcess;
 import dev.logcraft.llm.LlmRouter;
 import dev.logcraft.llm.LlmTask;
 import dev.logcraft.mapper.*;
@@ -21,7 +22,6 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -347,6 +347,14 @@ public class ExportService {
             return "원격 저장소에 이 PC에 없는 커밋이 있어 push 가 거절됐습니다. " + where
                     + " 에서 git pull --rebase 후 다시 내보내세요. (원문: " + clip(msg) + ")";
         }
+        if (msg.contains("Host key verification failed")) {
+            return "처음 접속하는 서버라 SSH 가 호스트 키 확인을 기다립니다. PowerShell 에서 " + where
+                    + " 로 가서 git fetch 를 한 번 실행해 'yes' 로 등록한 뒤 다시 내보내세요. (원문: " + clip(msg) + ")";
+        }
+        if (msg.contains("could not read Username") || msg.contains("terminal prompts disabled") || msg.contains("Authentication failed")) {
+            return "원격 저장소가 로그인을 요구합니다. logCraft 는 로그인 창을 띄우지 않으므로, PowerShell 에서 " + where
+                    + " 로 가서 git push 를 한 번 해 로그인 정보를 저장하거나 SSH 주소(git@github.com:…)를 쓰세요. (원문: " + clip(msg) + ")";
+        }
         if (msg.contains("Permission denied") || msg.contains("denied to") || msg.contains("publickey") || msg.contains("write access") || msg.contains("403")) {
             return "GitHub 이 push 권한을 거절했습니다. 배포 키(deploy key)라면 'Allow write access' 로 등록했는지, SSH 키가 맞는지 확인하세요. (원문: "
                     + clip(msg) + ")";
@@ -363,23 +371,84 @@ public class ExportService {
         return t.length() > 300 ? t.substring(0, 300) + "…" : t;
     }
 
-    private String git(Path dir, String... args) throws IOException, InterruptedException {
-        List<String> cmd = new ArrayList<>();
-        cmd.add("git");
-        cmd.add("-C");
-        cmd.add(dir.toString());
+    /**
+     * git 을 사람의 입력 없이 실행한다. 이 실행에서는 git 이 묻지 못하게 막는다:
+     * <ul>
+     *   <li>GIT_TERMINAL_PROMPT=0, GCM_INTERACTIVE=never — 사용자 이름·비밀번호를 묻는 대신 바로 실패</li>
+     *   <li>ssh 는 BatchMode=yes — 처음 보는 호스트 키나 키 암호를 묻는 대신 바로 실패.
+     *       저장소에 core.sshCommand(배포 키 설정 등)가 있으면 그 명령 뒤에 옵션만 붙이고, 덮어쓰지 않는다</li>
+     *   <li>LC_ALL=C — 오류 문장을 영어로 받아 거절·권한·네트워크를 정확히 구분</li>
+     * </ul>
+     * 출력은 따로 읽고, 시간 안에 끝나지 않으면 git 과 그 자식(ssh, 자격 증명 도우미)까지 끈다.
+     * 예전에는 출력을 다 읽은 뒤에 시간을 재서, git 이 무언가를 묻고 기다리면 영원히 멈췄다.
+     */
+    String git(Path dir, String... args) throws IOException {
+        List<String> cmd = new ArrayList<>(List.of("git", "-C", dir.toString()));
+        boolean network = NETWORK_COMMANDS.contains(args[0]);
+        if (network && System.getenv("GIT_SSH_COMMAND") == null) {
+            String ssh = batchSshCommand(dir);
+            if (ssh != null) cmd.addAll(List.of("-c", "core.sshCommand=" + ssh));
+        }
         cmd.addAll(Arrays.asList(args));
-        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-        String out;
-        try (InputStream in = p.getInputStream()) {
-            out = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        long timeout = network ? networkTimeoutSeconds : localTimeoutSeconds;
+        CliProcess.Result r;
+        try {
+            r = CliProcess.run(cmd, null, null, timeout, StandardCharsets.UTF_8, GIT_ENV);
+        } catch (CliProcess.TimedOut e) {
+            throw new IOException("git " + args[0] + " 이(가) " + timeout + "초 안에 끝나지 않아 멈췄습니다. "
+                    + (network ? "네트워크나 인증(SSH 키·로그인)이 응답하지 않았을 수 있습니다" : "저장소가 다른 작업에 잠겨 있을 수 있습니다"), e);
+        } catch (CliProcess.StartFailed e) {
+            throw new IOException("git 을 실행하지 못했습니다. Git 이 설치돼 있고 PATH 에 있는지 확인하세요", e);
         }
-        if (!p.waitFor(120, TimeUnit.SECONDS)) {
-            p.destroyForcibly();
-            throw new IOException("git " + args[0] + " 시간 초과");
+        if (!r.ok()) {
+            String detail = (r.stderr() + "\n" + r.stdout()).trim();
+            throw new IOException("git " + String.join(" ", args) + " 실패: " + detail);
         }
-        if (p.exitValue() != 0) throw new IOException("git " + String.join(" ", args) + " 실패: " + out.trim());
-        return out;
+        return r.stdout();
+    }
+
+    /**
+     * 이번 실행에 쓸 ssh 명령: 저장소(또는 전역)의 core.sshCommand 가 있으면 그 뒤에 BatchMode 를 붙이고,
+     * 없으면 기본 ssh 에 붙인다. ssh 가 아닌 명령(plink 등)이면 건드리지 않는다(null).
+     */
+    String batchSshCommand(Path dir) {
+        String configured = "";
+        try {
+            configured = git(dir, "config", "--get", "core.sshCommand").trim();
+        } catch (IOException e) {
+            // 설정이 없으면 git config 가 1 로 끝난다: 기본 ssh 를 쓴다
+        }
+        return withBatchMode(configured);
+    }
+
+    static String withBatchMode(String configured) {
+        if (configured == null || configured.isBlank()) return "ssh -o BatchMode=yes";
+        if (configured.contains("BatchMode")) return configured;
+        String c = configured.trim();
+        // 첫 낱말이 실행 파일: "C:/Program Files/.../ssh.exe" 처럼 따옴표로 감싼 경로는 따옴표까지
+        String first = c.startsWith("\"") && c.indexOf('"', 1) > 0 ? c.substring(1, c.indexOf('"', 1)) : c.split("\\s+")[0];
+        first = first.toLowerCase(Locale.ROOT);
+        boolean isSsh = first.endsWith("ssh") || first.endsWith("ssh.exe");
+        return isSsh ? configured.trim() + " -o BatchMode=yes" : null;
+    }
+
+    /** 원격과 주고받는 명령 (느릴 수 있어 시간을 넉넉히) */
+    static final Set<String> NETWORK_COMMANDS = Set.of("push", "pull", "fetch");
+
+    /** git 이 사람에게 묻지 않고 바로 실패하게 하는 환경 */
+    static final Map<String, String> GIT_ENV = Map.of(
+            "GIT_TERMINAL_PROMPT", "0",
+            "GCM_INTERACTIVE", "never",
+            "SSH_ASKPASS_REQUIRE", "never",
+            "LC_ALL", "C");
+
+    private long networkTimeoutSeconds = 120;
+    private long localTimeoutSeconds = 30;
+
+    /** 테스트용: 멈춤을 빨리 확인하려고 시간을 줄인다 */
+    void timeouts(long network, long local) {
+        this.networkTimeoutSeconds = network;
+        this.localTimeoutSeconds = local;
     }
 
     private Properties loadCache() {

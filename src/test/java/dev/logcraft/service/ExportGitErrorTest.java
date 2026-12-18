@@ -23,5 +23,9 @@ class ExportGitErrorTest {
                 || ExportService.explainGitError("Permission denied (publickey).", null).contains("push 권한"));
         assertTrue(ExportService.explainGitError("ssh: Could not resolve host: github.com", null).contains("네트워크"));
         assertEquals("다른 오류", ExportService.explainGitError("다른 오류", null));
+        assertTrue(ExportService.explainGitError("fatal: could not read Username for 'https://github.com': terminal prompts disabled", "C:\\career-log")
+                .startsWith("원격 저장소가 로그인을 요구합니다"));
+        assertTrue(ExportService.explainGitError("Host key verification failed.\nfatal: Could not read from remote repository.", null)
+                .contains("호스트 키"));
     }
 }
