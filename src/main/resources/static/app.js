@@ -67,33 +67,38 @@ function openHashTarget() {
 window.addEventListener('hashchange', openHashTarget);
 openHashTarget();
 
-// 화면 테마 버튼: 시스템 → 어둡게 → 밝게 → 시스템. 서버에 저장하고(모든 브라우저·화면에 같은 테마) 새로고침 없이 바꾼다
+// 화면 테마 (시스템·밝게·어둡게): 서버 설정에 저장해 모든 화면·브라우저에 같게. 새로고침 없이 바꾸고 색이 부드럽게 넘어간다
 (function () {
     const form = document.querySelector('form.theme-switch');
     if (!form) return;
-    const NEXT = {system: 'dark', dark: 'light', light: 'system'};
-    const LABEL = {system: '◐ 시스템', dark: '☾ 어둡게', light: '☀ 밝게'};
-    const DESC = {system: 'PC 설정을 따름', dark: '어둡게', light: '밝게'};
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function apply(theme) {
+        const root = document.documentElement;
+        if (!reduceMotion) {
+            root.classList.add('theme-anim');
+            setTimeout(() => root.classList.remove('theme-anim'), 300);
+        }
+        root.setAttribute('data-theme', theme);
+        form.querySelectorAll('button[name=theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.value === theme)));
+    }
     form.addEventListener('submit', async (e) => {
-        e.preventDefault(); // 아래 공통 submit 처리(버튼 잠금)는 건너뛴다
-        const input = form.querySelector('input[name=theme]');
-        const btn = form.querySelector('button');
-        const theme = input.value;
+        e.preventDefault(); // 공통 submit 처리(버튼 잠금)는 건너뛴다
+        const btn = e.submitter;
+        if (!btn || btn.getAttribute('aria-pressed') === 'true') return;
+        const before = document.documentElement.getAttribute('data-theme') || 'system';
+        apply(btn.value); // 먼저 바꿔 보여 주고
         try {
             const res = await fetch(form.action, {
                 method: 'POST',
                 headers: {'X-Requested-With': 'fetch', 'Content-Type': 'application/x-www-form-urlencoded'},
-                body: new URLSearchParams({theme}),
+                body: new URLSearchParams({theme: btn.value}),
             });
             if (!res.ok) throw new Error(String(res.status));
         } catch (err) {
-            form.submit(); // 스크립트로 못 하면 일반 전송으로
-            return;
+            apply(before); // 저장하지 못했으면 되돌리고 알린다 (다음 화면에서 달라지지 않게)
+            const box = document.getElementById('jobs');
+            if (box) box.insertAdjacentHTML('afterbegin', '<div class="job bad"><b>테마를 저장하지 못했습니다</b> <span class="muted">프로그램이 꺼져 있지 않은지 확인하세요</span></div>');
         }
-        document.documentElement.setAttribute('data-theme', theme);
-        input.value = NEXT[theme];
-        btn.textContent = LABEL[theme];
-        btn.title = '화면 테마: ' + DESC[theme] + ' — 누르면 바뀝니다';
     });
 })();
 
