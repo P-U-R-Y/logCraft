@@ -4,20 +4,59 @@ import org.commonmark.Extension;
 import org.commonmark.ext.gfm.tables.TablesExtension;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
+import org.commonmark.renderer.html.UrlSanitizer;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
-/** 화면에서 Markdown을 HTML로 보여 준다. 원문 HTML은 이스케이프한다. */
+/**
+ * 화면에서 Markdown을 HTML로 보여 준다. LLM 이 쓴 글도 여기로 오므로:
+ * 원문 HTML 은 이스케이프하고, 링크·그림 주소는 허용한 형식만 남긴다.
+ */
 @Component("md")
 public class Markdown {
 
     private final List<Extension> ext = List.of(TablesExtension.create());
     private final Parser parser = Parser.builder().extensions(ext).build();
-    private final HtmlRenderer renderer = HtmlRenderer.builder().extensions(ext).escapeHtml(true).sanitizeUrls(true).build();
+    private final HtmlRenderer renderer = HtmlRenderer.builder().extensions(ext)
+            .escapeHtml(true).sanitizeUrls(true).urlSanitizer(new StrictUrls()).build();
 
     public String html(String markdown) {
         if (markdown == null) return "";
         return renderer.render(parser.parse(markdown));
+    }
+
+    /**
+     * 링크는 http·https·mailto·이 화면 안의 주소만, 그림은 http·https·이 화면 안의 주소와 data:image/(png|jpeg|gif|webp)만.
+     * 라이브러리 기본 규칙은 그림에 data: 를 모두 허용해(data:text/html 등) 더 좁힌다.
+     */
+    static final class StrictUrls implements UrlSanitizer {
+        private static final Pattern SCHEME = Pattern.compile("^([a-z][a-z0-9+.-]*):");
+        private static final Pattern SAFE_DATA_IMAGE = Pattern.compile("^data:image/(png|jpeg|gif|webp);base64,[a-z0-9+/=]+$");
+
+        @Override
+        public String sanitizeLinkUrl(String url) {
+            return allowed(url, List.of("http", "https", "mailto")) ? url : "";
+        }
+
+        @Override
+        public String sanitizeImageUrl(String url) {
+            String u = clean(url);
+            if (SAFE_DATA_IMAGE.matcher(u).matches()) return url;
+            return allowed(url, List.of("http", "https")) ? url : "";
+        }
+
+        private static boolean allowed(String url, List<String> schemes) {
+            String u = clean(url);
+            var m = SCHEME.matcher(u);
+            return !m.find() || schemes.contains(m.group(1)); // 스킴이 없으면 이 화면 안의 주소
+        }
+
+        /** 브라우저가 무시하는 공백·제어 문자를 빼고 비교 (예: "java\tscript:") */
+        private static String clean(String url) {
+            return url == null ? "" : url.replaceAll("[\\x00-\\x20]", "").toLowerCase(Locale.ROOT);
+        }
     }
 }
