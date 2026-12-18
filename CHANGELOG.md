@@ -3,6 +3,19 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.6.2] - 2026-12-18
+
+### 고침
+- 내보내기의 git 이 로그인 창·SSH 호스트 키 확인을 기다리며 영원히 멈추고, 그동안 문서 만들기 등 다른 작업까지 멈추던 문제.
+  묻지 않고 바로 실패하게(GIT_TERMINAL_PROMPT=0, GCM_INTERACTIVE=never, ssh BatchMode — 배포 키 설정은 유지),
+  원격 명령 120초·나머지 30초 제한, 끝나지 않으면 자식 프로세스까지 종료. 로그인·호스트 키 오류는 해야 할 일과 함께 안내
+- 저장소 등록·수정에서 DB 오류가 '오류 번호' 화면으로 보이던 경우: 없는 폴더·git 아닌 폴더·중복 등록(하위 폴더 포함)·
+  길이 초과·기간 역순·미래 백필일을 안내하고, 외부용 이름은 항상 안전한 파일 이름으로 (Windows 예약 이름 포함).
+  없는 저장소 수정은 404 안내
+
+### 추가
+- GitHub Actions CI (Ubuntu·Windows 에서 빌드·테스트), Dependabot (Maven·Actions 매주)
+
 ## [1.6.1] - 2026-12-18
 
 ### 고침
