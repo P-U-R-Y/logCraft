@@ -6,6 +6,7 @@
 ![Java 17](https://img.shields.io/badge/Java-17-007396)
 ![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F)
 ![Windows · macOS · Linux](https://img.shields.io/badge/OS-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
 
 "지난달에 뭘 했더라?"를 커밋 로그를 뒤져 가며 다시 맞추지 않도록, **커밋하는 순간의 맥락**(메시지와 바뀐 코드)을 바로 정리해 둡니다.
 사람에게는 코드에 없는 정보(수치, 배경)만 짧게 묻고, 모든 기록은 내 PC 안에만 저장합니다.
@@ -211,3 +212,7 @@ python scripts/capture_screenshots.py
 - push·PR마다 Windows·Ubuntu에서 빌드와 테스트를 돌립니다. 변경 이력은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
 
 Java 17 · Spring Boot 4.2 · MyBatis · H2 · Flyway · JGit · Thymeleaf · commonmark
+
+## 라이선스
+
+[MIT](LICENSE)
