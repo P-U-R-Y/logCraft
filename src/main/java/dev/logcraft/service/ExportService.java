@@ -91,6 +91,9 @@ public class ExportService {
             }
             Path root = Path.of(cfg.exportPath()).toAbsolutePath();
             checkTarget(root);
+            // 다른 PC·GitHub 화면에서 올린 커밋이 있으면 먼저 받아 둔다 (push 가 거절되지 않게)
+            boolean tracking = cfg.exportPush() && hasUpstream(root);
+            if (tracking) syncFromRemote(root);
             Properties cache = loadCache();
             Map<String, String> built = build();
             for (Map.Entry<String, String> e : built.entrySet()) {
@@ -140,8 +143,15 @@ public class ExportService {
                 status = git(root, st.toArray(String[]::new)).trim();
             }
             if (status.isEmpty()) {
-                result.status = "NO_CHANGE";
-                result.message = "바뀐 내용이 없습니다";
+                if (tracking && ahead(root) > 0) {
+                    // 지난번에 커밋만 되고 push 가 실패한 것이 남아 있으면 이번에 올린다
+                    push(root);
+                    result.status = "PUSHED";
+                    result.message = "바뀐 내용은 없고, 지난번에 올리지 못한 커밋을 push 했습니다";
+                } else {
+                    result.status = "NO_CHANGE";
+                    result.message = "바뀐 내용이 없습니다";
+                }
             } else {
                 // 관리 폴더만 커밋한다 (사용자가 따로 올려 둔 변경은 섞지 않는다)
                 List<String> commit = new ArrayList<>(List.of("commit", "-m", "docs: update work log " + LocalDate.now(), "--"));
@@ -149,7 +159,7 @@ public class ExportService {
                 git(root, commit.toArray(String[]::new));
                 result.gitCommitHash = git(root, "rev-parse", "HEAD").trim();
                 if (cfg.exportPush()) {
-                    git(root, "push");
+                    push(root);
                     result.status = "PUSHED";
                     result.message = "커밋하고 push 했습니다 (" + changed.size() + "개 파일)";
                 } else {
@@ -160,7 +170,7 @@ public class ExportService {
         } catch (Exception e) {
             log.warn("export failed: {}", e.getMessage());
             result.status = "FAILED";
-            result.message = e.getMessage();
+            result.message = explainGitError(e.getMessage(), cfg.exportPath());
         } finally {
             ArrayNode files = om.createArrayNode();
             changed.forEach(files::add);
@@ -280,6 +290,77 @@ public class ExportService {
                 throw new IllegalStateException("내보내기 폴더가 분석 대상 저장소로 등록돼 있습니다. 저장소 목록에서 지우세요.");
             }
         }
+    }
+
+    private boolean hasUpstream(Path root) {
+        try {
+            git(root, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}");
+            return true;
+        } catch (Exception e) {
+            return false; // 원격 브랜치를 따라가지 않는 저장소: 받아올 것도 없다
+        }
+    }
+
+    private int ahead(Path root) throws IOException, InterruptedException {
+        return Integer.parseInt(git(root, "rev-list", "--count", "@{u}..HEAD").trim());
+    }
+
+    /** 원격의 새 커밋을 받아 내 커밋을 그 위로 옮긴다. 충돌하면 원래대로 되돌리고 알려 준다 */
+    private void syncFromRemote(Path root) throws IOException, InterruptedException {
+        try {
+            git(root, "pull", "--rebase", "--autostash");
+        } catch (IOException e) {
+            try {
+                git(root, "rebase", "--abort");
+            } catch (Exception ignore) {
+                // rebase 중이 아니었으면 되돌릴 것도 없다
+            }
+            throw new IOException("원격 저장소의 변경을 받아오지 못했습니다: " + e.getMessage(), e);
+        }
+    }
+
+    /** push 가 '원격이 앞서 있음'으로 거절되면 한 번 받아온 뒤 다시 올린다 (그사이 다른 곳에서 push 한 경우) */
+    private void push(Path root) throws IOException, InterruptedException {
+        try {
+            git(root, "push");
+        } catch (IOException e) {
+            if (!isBehind(e.getMessage())) throw e;
+            syncFromRemote(root);
+            git(root, "push");
+        }
+    }
+
+    static boolean isBehind(String gitOutput) {
+        String m = gitOutput == null ? "" : gitOutput;
+        return m.contains("fetch first") || m.contains("non-fast-forward") || m.contains("Updates were rejected because the tip");
+    }
+
+    /** git 의 영어 오류를 무엇을 하면 되는지 알 수 있는 문장으로 */
+    static String explainGitError(String msg, String exportPath) {
+        if (msg == null) return "내보내기에 실패했습니다";
+        String where = exportPath == null ? "내보내기 폴더" : exportPath;
+        if (msg.contains("CONFLICT") || msg.contains("could not apply") || msg.contains("Merge conflict")) {
+            return "원격 저장소와 같은 파일이 서로 다르게 바뀌어 자동으로 합치지 못했습니다. 아무것도 바꾸지 않고 되돌렸습니다. "
+                    + where + " 에서 git pull 로 직접 맞춘 뒤 다시 내보내세요. (원문: " + clip(msg) + ")";
+        }
+        if (isBehind(msg)) {
+            return "원격 저장소에 이 PC에 없는 커밋이 있어 push 가 거절됐습니다. " + where
+                    + " 에서 git pull --rebase 후 다시 내보내세요. (원문: " + clip(msg) + ")";
+        }
+        if (msg.contains("Permission denied") || msg.contains("denied to") || msg.contains("publickey") || msg.contains("write access") || msg.contains("403")) {
+            return "GitHub 이 push 권한을 거절했습니다. 배포 키(deploy key)라면 'Allow write access' 로 등록했는지, SSH 키가 맞는지 확인하세요. (원문: "
+                    + clip(msg) + ")";
+        }
+        if (msg.contains("Could not resolve host") || msg.contains("Connection timed out") || msg.contains("unable to access")) {
+            return "GitHub 에 연결하지 못했습니다. 네트워크(회사 방화벽·VPN)를 확인하세요. 커밋은 PC에 남아 있어 다음 내보내기 때 함께 올라갑니다. (원문: "
+                    + clip(msg) + ")";
+        }
+        return msg;
+    }
+
+    private static String clip(String s) {
+        String t = s.replaceAll("\\s+", " ").trim();
+        return t.length() > 300 ? t.substring(0, 300) + "…" : t;
     }
 
     private String git(Path dir, String... args) throws IOException, InterruptedException {
