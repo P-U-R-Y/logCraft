@@ -3,6 +3,14 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.7.1] - 2026-12-18
+
+### 바뀐 점
+- Spring Boot 4.1.4 → 4.2.1 (Spring Framework 7.1.1, Flyway 12.11). 화면·기능·설정은 그대로
+- Dependabot 이 제안한 4.2.0 대신 4.2.1 로 올림: 4.2.0 은 4.1.4 보다 Tomcat(11.0.27 < 11.0.30)과
+  Jackson(3.1.8 < 3.1.9)이 오히려 낮은 버전이라, 보안 패치가 빠지는 셈이었다
+- H2 는 계속 2.3.232 고정 (Boot 4.2 기본값은 2.5.252)
+
 ## [1.7.0] - 2026-12-18 — Spring Boot 4.1
 
 화면과 기능은 그대로이고, 오픈소스 지원이 끝난 Spring Boot 3.5 를 지원 중인 4.1 로 올렸다.
