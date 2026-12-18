@@ -135,7 +135,9 @@ perf(주문조회): 목록 조회 쿼리에 복합 인덱스 추가
 - 오류 화면에는 내부 정보 대신 오류 번호만 보여 주고, 같은 번호로 로그를 남깁니다.
 - API 키는 화면이나 DB에 두지 않고 환경 변수 `ANTHROPIC_API_KEY` 로만 받습니다.
 - 내보내기를 끄거나 작업·문서를 지우면, 이미 내보낸 파일도 다음 내보내기 때 지웁니다.
-- 데이터 폴더를 옮기려면 `-Dlogcraft.home=<폴더>` 로 실행합니다. DB를 SQL로 보려면 `--spring.h2.console.enabled=true` (기본은 꺼짐).
+- **원본 DB가 있는 데이터 폴더는 본인만 열 수 있게 합니다.** 실행할 때마다 권한을 확인해, 이 PC의 다른 사용자·그룹(Users, Authenticated Users 등)에게 열려 있으면 본인·SYSTEM·Administrators 만 남깁니다(Windows는 icacls, macOS·Linux는 700). 기본 위치(사용자 폴더 안)는 원래 본인만 열 수 있어 바꾸지 않습니다. 확인만 하려면 `--logcraft.protect-data=false`.
+- 데이터 폴더가 OneDrive·Dropbox·iCloud·Google Drive·Box 동기화 폴더 안이면 모든 화면 위쪽에 알립니다. 상태는 **설정 → 데이터 폴더**에서 봅니다.
+- 데이터 폴더를 옮기려면 프로그램을 끄고 폴더를 옮긴 뒤 `run.bat --logcraft.home=<폴더>` 로 실행합니다(`java -Dlogcraft.home=<폴더> -jar …` 도 됩니다). DB를 SQL로 보려면 `--spring.h2.console.enabled=true` (기본은 꺼짐).
 
 ## LLM 엔진
 

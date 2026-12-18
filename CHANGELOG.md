@@ -3,6 +3,18 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.9.0] - 2026-12-18 — 원본 기록 보호
+
+### 새 기능
+- 데이터 폴더(원본 DB·백업) 권한 확인: 이 PC 의 다른 사용자·그룹에게 열려 있으면 본인·SYSTEM·Administrators 만 남긴다
+  (Windows icacls, macOS·Linux 700). 기본 위치는 원래 본인만 열 수 있어 바꾸지 않음. `--logcraft.protect-data=false` 면 확인만
+- 데이터 폴더가 OneDrive·Dropbox·iCloud·Google Drive·Box 동기화 폴더 안이면 모든 화면 위쪽에 경고
+- 설정 화면에 '데이터 폴더' 상태(위치·접근·동기화)
+- `run.bat --logcraft.home=<폴더>` 로 데이터 폴더를 옮길 수 있음 (전에는 run.bat 뒤의 -D 가 적용되지 않았음)
+
+### 고침
+- 백업 복원 안내가 데이터 폴더를 옮겨도 기본 위치를 가리키던 문제
+
 ## [1.8.0] - 2026-12-18 — 구조 정리
 
 화면과 기능은 그대로이고, 코드 구조만 정리했다. 바뀌기 전 동작을 테스트로 먼저 고정하고 옮겼다.
