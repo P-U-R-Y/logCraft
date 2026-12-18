@@ -32,7 +32,8 @@ class ExportPreviewTest {
     @Test
     void pathsOutsideTheExportRepositoryAreRefused() {
         Path root = Path.of("/tmp/career-log");
-        assertEquals(root.resolve("projects/shop-api.md"), ExportService.safeResolve(root, "projects/shop-api.md"));
+        // Windows 에서는 /tmp 가 현재 드라이브(D:\\tmp …)로 바뀌므로 절대 경로끼리 비교한다
+        assertEquals(root.toAbsolutePath().normalize().resolve("projects/shop-api.md"), ExportService.safeResolve(root, "projects/shop-api.md"));
         assertThrows(IllegalStateException.class, () -> ExportService.safeResolve(root, "../outside.md"));
         assertThrows(IllegalStateException.class, () -> ExportService.safeResolve(root, "projects/../../x.md"));
     }
