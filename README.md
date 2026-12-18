@@ -175,7 +175,7 @@ src/main/java/dev/logcraft/
   service/  스캔·분석·작업·문서·비서·정제·내보내기·백업·한도·백그라운드 작업
   mapper/   MyBatis 매퍼
   support/  사용자에게 보여 줄 오류 문구, 404 예외
-  web/      화면별 컨트롤러, JSON API, 로컬 전용 필터, 오류 화면
+  web/      화면별 컨트롤러(요청·화면만), JSON API, 로컬 전용 필터, 화면·API 오류 처리
   demo/     데모 모드 (가상 시나리오, 데모 엔진, 데이터 생성)
 src/main/resources/
   prompts/        버전 붙은 프롬프트 (docs/PROMPTS.md)

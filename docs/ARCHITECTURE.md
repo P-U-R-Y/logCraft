@@ -8,7 +8,7 @@ flowchart TB
         Hook["post-commit 훅<br/>curl -m 2 (실패해도 커밋 영향 없음)"]
         subgraph App["Spring Boot 앱"]
             Filter["LocalOnlyFilter<br/>Host·Origin 검사, 보안 헤더"]
-            Web["화면 컨트롤러 7개 + JSON API"]
+            Web["화면 컨트롤러 10개 + JSON API 3개<br/>(요청·화면만, Mapper 직접 사용 없음)"]
             Scan["ScanService<br/>JGit 스캔"]
             Analysis["AnalysisService<br/>1분마다 batch"]
             Work["WorkItem / Document / Assistant"]
@@ -37,6 +37,17 @@ flowchart TB
     Export --> Out -->|git push| GH
     App --> DB
 ```
+
+## 계층 규칙
+
+| 계층 | 하는 일 | 하지 않는 일 |
+| --- | --- | --- |
+| `web` 컨트롤러 | 요청 값 받기, 서비스 호출, 결과 문구·화면 고르기 | DB(Mapper) 직접 사용, 검증 규칙 (생성자 의존성 6개 이하) |
+| `web` 공통 | `GlobalModelAdvice`(데모·테마·LLM 오류), `PageExceptionHandler`(화면 오류), `ApiSupport`(JSON 오류), `Flash`(처리 후 알림) | |
+| `service` | 규칙·검증·여러 Mapper 조합. `StatusService`(지금 상태 숫자), `SettingsService`(설정 규칙) 등 | 화면 문구 만들기 |
+| `mapper` | SQL | 규칙 |
+
+상태 값(`domain.Status`)과 설정 이름(`RuntimeConfig.Keys`)은 상수로만 쓴다. 화면 동작은 `WebFlowTest`(MockMvc)가 고정한다.
 
 ## 데이터 흐름
 
