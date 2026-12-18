@@ -184,6 +184,27 @@ public class SettingsPageController {
         });
     }
 
+    /**
+     * 화면 테마 바꾸기 (위쪽 메뉴의 테마 버튼). 화면 스크립트는 fetch 로 불러 새로고침 없이 바꾸고(204),
+     * 스크립트가 없으면 보던 화면으로 돌아간다.
+     */
+    @PostMapping("/settings/theme")
+    public Object theme(@RequestParam String theme, @RequestHeader(value = "X-Requested-With", required = false) String xrw,
+                        @RequestHeader(value = "Referer", required = false) String referer) {
+        cfg.setTheme(theme);
+        if ("fetch".equals(xrw)) return org.springframework.http.ResponseEntity.noContent().build();
+        String back = "/";
+        if (referer != null) {
+            try {
+                java.net.URI u = java.net.URI.create(referer);
+                back = Flash.localPath(u.getRawPath() + (u.getRawQuery() == null ? "" : "?" + u.getRawQuery()), "/");
+            } catch (IllegalArgumentException ignore) {
+                // 잘못된 Referer 는 무시하고 홈으로
+            }
+        }
+        return "redirect:" + back;
+    }
+
     @PostMapping("/settings/runtime")
     public String saveRuntime(@RequestParam Map<String, String> form, RedirectAttributes ra) {
         return Flash.act(ra, "/settings", () -> {

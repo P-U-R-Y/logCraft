@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" th:attr="data-theme=${theme}">
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,6 +20,13 @@
         <a href="/usage" th:classappend="${page == 'usage'} ? 'on'">사용량</a>
         <a href="/settings" th:classappend="${page == 'settings'} ? 'on'">설정</a>
     </nav>
+    <form class="theme-switch" method="post" action="/settings/theme"
+          th:with="t=${theme ?: 'system'}, next=${t == 'system'} ? 'dark' : (${t == 'dark'} ? 'light' : 'system')">
+        <input type="hidden" name="theme" th:value="${next}">
+        <button type="submit" class="link small" th:attr="data-theme-current=${t}"
+                th:title="'화면 테마: ' + (${t == 'system'} ? 'PC 설정을 따름' : (${t == 'dark'} ? '어둡게' : '밝게')) + ' — 누르면 바뀝니다'"
+                th:text="${t == 'system'} ? '◐ 시스템' : (${t == 'dark'} ? '☾ 어둡게' : '☀ 밝게')">◐ 시스템</button>
+    </form>
 </header>
 <div th:fragment="flash">
     <div class="flash demo" th:if="${demoMode}">

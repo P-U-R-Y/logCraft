@@ -24,9 +24,12 @@ public class Flash {
 
     private final AnalysisService analysis;
     private final boolean demo;
+    private final dev.logcraft.config.RuntimeConfig cfg;
 
-    public Flash(AnalysisService analysis, @org.springframework.beans.factory.annotation.Value("${app.demo:false}") boolean demo) {
+    public Flash(AnalysisService analysis, dev.logcraft.config.RuntimeConfig cfg,
+                 @org.springframework.beans.factory.annotation.Value("${app.demo:false}") boolean demo) {
         this.analysis = analysis;
+        this.cfg = cfg;
         this.demo = demo;
     }
 
@@ -34,6 +37,12 @@ public class Flash {
     @ModelAttribute("demoMode")
     public boolean demoMode() {
         return demo;
+    }
+
+    /** 모든 화면의 <html data-theme> (system / light / dark) */
+    @ModelAttribute("theme")
+    public String theme() {
+        return cfg.theme();
     }
 
     /** 모든 화면 상단에 LLM 연결 문제를 띄운다 */

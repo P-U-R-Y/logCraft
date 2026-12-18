@@ -182,6 +182,20 @@ public class RuntimeConfig {
         return v == null ? app.export().llmRewrite() : Boolean.parseBoolean(v);
     }
 
+    // ------------------------------------------------------------ 화면
+    public static final List<String> THEMES = List.of("system", "light", "dark");
+
+    /** 화면 테마: system(OS 설정을 따름, 기본) / light / dark */
+    public String theme() {
+        String v = get("theme");
+        return v != null && THEMES.contains(v) ? v : "system";
+    }
+
+    public void setTheme(String theme) {
+        if (!THEMES.contains(theme)) throw new IllegalArgumentException("테마는 system, light, dark 중 하나입니다");
+        save(Map.of("theme", theme));
+    }
+
     /** 하루 한 번 자동 내보내기 시각 (HH:mm) */
     public String exportTime() {
         String yml = app.export().time();

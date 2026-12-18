@@ -67,6 +67,36 @@ function openHashTarget() {
 window.addEventListener('hashchange', openHashTarget);
 openHashTarget();
 
+// 화면 테마 버튼: 시스템 → 어둡게 → 밝게 → 시스템. 서버에 저장하고(모든 브라우저·화면에 같은 테마) 새로고침 없이 바꾼다
+(function () {
+    const form = document.querySelector('form.theme-switch');
+    if (!form) return;
+    const NEXT = {system: 'dark', dark: 'light', light: 'system'};
+    const LABEL = {system: '◐ 시스템', dark: '☾ 어둡게', light: '☀ 밝게'};
+    const DESC = {system: 'PC 설정을 따름', dark: '어둡게', light: '밝게'};
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault(); // 아래 공통 submit 처리(버튼 잠금)는 건너뛴다
+        const input = form.querySelector('input[name=theme]');
+        const btn = form.querySelector('button');
+        const theme = input.value;
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                headers: {'X-Requested-With': 'fetch', 'Content-Type': 'application/x-www-form-urlencoded'},
+                body: new URLSearchParams({theme}),
+            });
+            if (!res.ok) throw new Error(String(res.status));
+        } catch (err) {
+            form.submit(); // 스크립트로 못 하면 일반 전송으로
+            return;
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+        input.value = NEXT[theme];
+        btn.textContent = LABEL[theme];
+        btn.title = '화면 테마: ' + DESC[theme] + ' — 누르면 바뀝니다';
+    });
+})();
+
 // '이전 화면' 링크: 이전 기록이 있으면 돌아가고, 없으면 링크 주소로
 document.querySelectorAll('[data-back]').forEach((a) => a.addEventListener('click', (e) => {
     if (history.length > 1) {
