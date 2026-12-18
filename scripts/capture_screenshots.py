@@ -23,7 +23,7 @@ JAR = ROOT / "target" / "logcraft.jar"
 BASE = "http://127.0.0.1:18081"
 VIEWPORT = {"width": 1280, "height": 820}
 
-# (파일 이름, 경로 또는 찾아갈 방법, 설명)
+# (파일 이름, 경로 또는 찾아갈 방법, 설명[, 색 구성])
 SHOTS = [
     ("01-assistant", "/", "AI 비서 — 기록을 근거로 대화형 정리"),
     ("02-timeline", "/timeline?resumeValue=%EC%83%81", "타임라인 — 커밋마다 요약·중요도·성과 문장"),
@@ -31,6 +31,7 @@ SHOTS = [
     ("04-questions", "/questions", "보강 질문 — 코드에 없는 수치·배경만 묻기"),
     ("05-document", "doc:프로젝트 회고", "문서 — 근거 작업(W번호)이 붙은 문서"),
     ("06-documents", "/documents", "문서 종류 — 직접 정의한 형식 추가"),
+    ("07-dark", "/work-items", "어두운 테마 — 시스템 설정을 따름", "dark"),
 ]
 GIF_FRAMES = ["01-assistant", "02-timeline", "03-work-item", "04-questions", "05-document"]
 
@@ -65,8 +66,12 @@ def main():
         OUT.mkdir(parents=True, exist_ok=True)
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            page = browser.new_page(viewport=VIEWPORT, locale="ko-KR")
-            for name, target, _ in SHOTS:
+            pages = {}
+            for name, target, _, *scheme in SHOTS:
+                color = scheme[0] if scheme else "light"
+                if color not in pages:
+                    pages[color] = browser.new_page(viewport=VIEWPORT, locale="ko-KR", color_scheme=color)
+                page = pages[color]
                 page.goto(resolve(page, target))
                 page.wait_for_load_state("networkidle")
                 page.wait_for_timeout(400)
