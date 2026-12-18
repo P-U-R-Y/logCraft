@@ -359,6 +359,45 @@ class WebFlowTest {
         }
 
         @Test
+        void statusApiKeepsItsShape() throws Exception {
+            mvc.perform(get("/api/status")).andExpect(jsonPath("$.*", hasSize(11)))
+                    .andExpect(jsonPath("$.pending").isNumber()).andExpect(jsonPath("$.failed").isNumber())
+                    .andExpect(jsonPath("$.openQuestions").isNumber()).andExpect(jsonPath("$.autoToday").isNumber())
+                    .andExpect(jsonPath("$.autoBlocked").isString()).andExpect(jsonPath("$.lastAnalyzedAt").isString());
+        }
+
+        @Test
+        void moreJsonApis() throws Exception {
+            mvc.perform(get("/api/commits").param("from", "2020-01-01")).andExpect(jsonPath("$", hasSize(14)));
+            mvc.perform(form("/api/hooks/commit", "path", "/not/registered")).andExpect(status().isAccepted())
+                    .andExpect(jsonPath("$.result").isString());
+            long id = firstItem();
+            mvc.perform(get("/api/work-items/" + id + "/questions")).andExpect(jsonPath("$").isArray());
+            mvc.perform(MockMvcRequestBuilders.put("/api/work-items/" + id).header("Host", "127.0.0.1:" + port)
+                            .header("Origin", "http://127.0.0.1:" + port)
+                            .contentType("application/json").content("{\"title\":\"API 로 고친 제목\",\"status\":\"CONFIRMED\"}"))
+                    .andExpect(jsonPath("$.ok").value(true));
+            assertEquals("API 로 고친 제목", items.find(id).title);
+            assertNotNull(items.find(id).techStack, "보내지 않은 칸은 그대로 (예전에는 null 로 덮어써 500)");
+            assertTrue(items.find(id).isConfirmed());
+            mvc.perform(post("/api/assistant/ask").header("Origin", "http://127.0.0.1:" + port)
+                            .contentType("application/json").content("{\"question\":\"이번 달 성과\"}"))
+                    .andExpect(jsonPath("$.answer").isString()).andExpect(jsonPath("$.html").isString());
+        }
+
+        @Test
+        void badApiRequestsAre400WithAMessage() throws Exception {
+            mvc.perform(post("/api/assistant/ask").header("Origin", "http://127.0.0.1:" + port)
+                            .contentType("application/json").content("{bad json"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").isString());
+            mvc.perform(post("/api/documents").header("Origin", "http://127.0.0.1:" + port)
+                            .contentType("application/json").content("{\"from\":\"2026-99-99\"}"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error", is("요청 형식이 올바르지 않습니다")));
+            mvc.perform(post("/api/repos/9999/scan").header("Origin", "http://127.0.0.1:" + port))
+                    .andExpect(jsonPath("$.error").isString());
+        }
+
+        @Test
         void analysisActions() throws Exception {
             mvc.perform(form("/analysis/retry-failed")).andExpect(status().is3xxRedirection());
             okFlash(form("/analysis/reanalyze-old"), "/settings", "다시 분석 대기");

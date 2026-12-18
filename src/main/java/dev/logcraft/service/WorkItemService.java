@@ -184,12 +184,14 @@ public class WorkItemService {
         WorkItem w = dev.logcraft.support.NotFoundException.require(items.find(form.id), "작업 W" + form.id);
         if (form.title == null || form.title.isBlank()) throw new IllegalArgumentException("작업 제목을 적어 주세요");
         if (form.title.length() > 290) throw new IllegalArgumentException("작업 제목은 290자 안으로 적어 주세요");
+        // 화면은 모든 칸을 보낸다(빈 칸은 ""). JSON API 는 일부만 보낼 수 있으니, 보내지 않은 칸(null)은 그대로 둔다.
+        // (예전에는 null 로 덮어써서 tech_stack NOT NULL 위반으로 500 이 났다)
         w.title = form.title;
-        w.problem = blankToNull(form.problem);
-        w.solution = blankToNull(form.solution);
-        w.result = blankToNull(form.result);
-        w.techStack = form.techStack;
-        w.impact = blankToNull(form.impact);
+        if (form.problem != null) w.problem = blankToNull(form.problem);
+        if (form.solution != null) w.solution = blankToNull(form.solution);
+        if (form.result != null) w.result = blankToNull(form.result);
+        if (form.techStack != null) w.techStack = form.techStack;
+        if (form.impact != null) w.impact = blankToNull(form.impact);
         w.resumeCandidate = form.resumeCandidate;
         w.exportable = form.exportable;
         items.updateEditable(w);
