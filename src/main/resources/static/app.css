@@ -150,3 +150,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 summary { cursor: pointer; }
 button[disabled] { opacity: .6; cursor: progress; }
+
+/* 작업 목록의 일괄 버튼: 목적별로 묶어 보이기 */
+.bulkbar .group { display: inline-flex; gap: 4px; align-items: center; padding-left: 10px; margin-left: 4px; border-left: 1px solid var(--line); }
+.bulkbar .group > .muted { margin-right: 2px; }
+.guide table td, .guide table th { vertical-align: top; }

@@ -7,7 +7,8 @@
 // ---------------------------------------------------------------------------------------------
 document.addEventListener('submit', (e) => {
     const form = e.target;
-    const msg = form.getAttribute('data-confirm');
+    // 버튼마다 다른 확인 문구가 필요하면 버튼에 data-confirm (합치기·다시 요약처럼 되돌리기 어려운 것)
+    const msg = (e.submitter && e.submitter.getAttribute('data-confirm')) || form.getAttribute('data-confirm');
     if (msg && !window.confirm(msg)) {
         e.preventDefault();
         return;
@@ -40,6 +41,7 @@ window.addEventListener('pageshow', () => {
             if (b.dataset.label) b.textContent = b.dataset.label;
         });
     });
+    document.querySelectorAll('form[data-selection]').forEach(updateSelection);
 });
 
 document.addEventListener('keydown', (e) => {
@@ -154,9 +156,23 @@ document.querySelectorAll('[data-check-all]').forEach((all) => {
         all.closest('form').querySelectorAll('input[type=checkbox][name="' + name + '"]').forEach((c) => {
             if (!c.disabled) c.checked = all.checked;
         });
+        all.closest('form').dispatchEvent(new Event('change'));
     });
 });
 
+// 고른 개수에 따라 버튼을 켜고 끈다: <form data-selection="ids"> 안의 data-min-selected="2" 버튼, data-selected-count 표시
+function updateSelection(form) {
+    const name = form.getAttribute('data-selection');
+    const n = form.querySelectorAll('input[type=checkbox][name="' + name + '"]:checked').length;
+    form.querySelectorAll('[data-selected-count]').forEach((el) => (el.textContent = n ? n + '개 고름' : '작업을 고르세요'));
+    form.querySelectorAll('[data-min-selected]').forEach((b) => {
+        b.disabled = n < Number(b.getAttribute('data-min-selected'));
+    });
+}
+document.querySelectorAll('form[data-selection]').forEach((form) => {
+    form.addEventListener('change', () => updateSelection(form));
+    updateSelection(form);
+});
 
 // 화면 위쪽 진행 표시 + '지금 상태' 숫자 실시간 갱신 (모든 화면 공통)
 //  - 백그라운드 작업(/api/jobs)과 자동 분석 상태(/api/status)를 함께 묻는다

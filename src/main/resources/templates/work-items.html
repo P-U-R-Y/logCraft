@@ -8,6 +8,25 @@
     <h1>작업</h1>
     <p class="lead">보고와 정리는 커밋보다 작업 단위가 자연스럽습니다. 묶음 제안을 받은 뒤 확인하고 '확정'하세요.</p>
 
+    <details class="card guide">
+        <summary><b>작업 화면 사용법</b> <span class="muted small">— 처음이라면 한 번 읽어 보세요</span></summary>
+        <ol class="steps" style="margin-top:10px">
+            <li><b>묶음 제안 받기</b> — AI가 커밋을 작업 단위로 묶고 요약과 보강 질문을 만듭니다. 이때 작업은 모두 <b>초안</b>입니다.</li>
+            <li><b>작업을 열어 확인</b> — 제목·문제·해결·결과를 직접 고치고, 보강 질문(수치·이유 등)에 답합니다.</li>
+            <li><b>다시 요약</b> — 답한 내용을 요약에 반영하고 싶을 때만 누릅니다.</li>
+            <li><b>확정</b> — 내용이 맞으면 확정합니다. 확정한 작업만 문서의 '확정한 작업만' 옵션과 내보내기에 쓰입니다.</li>
+            <li>필요하면 <b>주요 성과</b>나 <b>내보내기</b> 표시를 붙입니다.</li>
+        </ol>
+        <table class="small" style="margin-top:8px">
+            <tr><th style="width:150px">버튼</th><th>하는 일</th><th>어디에 영향</th><th style="width:150px">되돌리기</th></tr>
+            <tr><td>확정 / 초안으로</td><td>내용을 검토했는지 표시합니다</td><td>문서 만들기의 '확정한 작업만', 내보내기(확정한 작업만 나감)</td><td>반대 버튼</td></tr>
+            <tr><td>주요 성과 표시 / 해제</td><td>내세울 만한 작업에 '주요 성과' 배지를 붙입니다</td><td>문서 만들기의 '주요 성과만', 문서를 쓸 때 AI가 더 비중 있게 다룸</td><td>해제</td></tr>
+            <tr><td>내보내기 포함 / 제외</td><td>정제본(회사명·주소 등 제거)을 내보내기 저장소에 올릴지 정합니다</td><td>내보내기 — <b>확정 + 포함</b>인 작업만 나갑니다</td><td>제외하면 다음 내보내기 때 그 파일도 지웁니다</td></tr>
+            <tr><td>다시 요약</td><td>커밋 분석과 질문의 답으로 문제·해결·결과·기술·영향을 AI가 다시 씁니다</td><td><b>직접 고친 문제·해결·결과는 새 요약으로 바뀝니다</b>. 작업당 LLM 1회</td><td>없음</td></tr>
+            <tr><td>합치기</td><td>같은 일로 나뉜 작업을 하나로 모읍니다. 커밋과 질문을 맨 위에서 고른 작업으로 옮기고 나머지 작업은 지웁니다</td><td>합친 뒤 '다시 요약'을 누르면 내용이 정리됩니다</td><td><b>되돌릴 수 없음</b></td></tr>
+        </table>
+    </details>
+
     <div class="flash ok" th:if="${openQuestions > 0}">
         아직 답하지 않은 보강 질문이 <b th:text="${openQuestions}"></b>개 있어요.
         <a href="/questions">한 화면에서 모아 답하기 →</a>
@@ -42,16 +61,30 @@
             <button type="submit">적용</button>
         </form>
 
-        <form method="post" action="/work-items/merge" style="margin-top:12px">
+        <form method="post" action="/work-items/merge" style="margin-top:12px" data-selection="ids">
             <div class="bulkbar" th:unless="${#lists.isEmpty(items)}">
-                <span class="muted small">고른 작업을</span>
-                <button type="submit" formaction="/work-items/bulk" name="action" value="confirm">확정</button>
-                <button type="submit" formaction="/work-items/bulk" name="action" value="draft">초안으로</button>
-                <button type="submit" formaction="/work-items/bulk" name="action" value="resume-on">주요 성과로</button>
-                <button type="submit" formaction="/work-items/bulk" name="action" value="export-on">내보내기 가능</button>
-                <button type="submit" formaction="/work-items/bulk" name="action" value="export-off">내보내기 해제</button>
-                <button type="submit" formaction="/work-items/bulk" name="action" value="summarize">다시 요약</button>
-                <button type="submit">합치기</button>
+                <b class="small" data-selected-count>작업을 고르세요</b>
+                <span class="group"><span class="muted small">검토</span>
+                    <button type="submit" formaction="/work-items/bulk" name="action" value="confirm" data-min-selected="1"
+                            title="내용을 확인했다는 표시. 확정한 작업만 문서의 '확정한 작업만'과 내보내기에 쓰입니다">확정</button>
+                    <button type="submit" formaction="/work-items/bulk" name="action" value="draft" data-min-selected="1"
+                            title="확정을 취소하고 다시 검토할 작업으로 돌립니다">초안으로</button></span>
+                <span class="group"><span class="muted small">표시</span>
+                    <button type="submit" formaction="/work-items/bulk" name="action" value="resume-on" data-min-selected="1"
+                            title="내세울 만한 작업. 문서 만들기의 '주요 성과만'으로 골라 쓸 수 있습니다">주요 성과 표시</button>
+                    <button type="submit" formaction="/work-items/bulk" name="action" value="resume-off" data-min-selected="1">주요 성과 해제</button>
+                    <button type="submit" formaction="/work-items/bulk" name="action" value="export-on" data-min-selected="1"
+                            title="정제본을 내보내기 저장소에 올립니다 (확정한 작업만 나갑니다)">내보내기 포함</button>
+                    <button type="submit" formaction="/work-items/bulk" name="action" value="export-off" data-min-selected="1"
+                            title="내보내기 저장소에서 뺍니다. 이미 올라간 파일은 다음 내보내기 때 지웁니다">내보내기 제외</button></span>
+                <span class="group"><span class="muted small">AI</span>
+                    <button type="submit" formaction="/work-items/bulk" name="action" value="summarize" data-min-selected="1"
+                            data-confirm="고른 작업의 문제·해결·결과를 AI가 다시 씁니다. 직접 고친 내용은 새 요약으로 바뀝니다. 계속할까요?"
+                            title="커밋 분석과 질문의 답으로 요약을 다시 만듭니다 (작업당 LLM 1회)">다시 요약</button></span>
+                <span class="group"><span class="muted small">정리</span>
+                    <button type="submit" data-min-selected="2"
+                            data-confirm="고른 작업을 맨 위 작업 하나로 합칩니다. 나머지 작업은 지워지고 되돌릴 수 없습니다. 계속할까요?"
+                            title="두 개 이상 고르면 맨 위에서 고른 작업으로 커밋과 질문을 모읍니다">합치기</button></span>
             </div>
             <div class="empty" th:if="${#lists.isEmpty(items)}">작업이 없습니다. 위에서 묶음 제안을 받으세요.</div>
             <table th:unless="${#lists.isEmpty(items)}">
@@ -73,7 +106,7 @@
                 </tr>
             </table>
             <div th:replace="~{layout :: pager(${pg}, '')}"></div>
-            <p class="muted small" th:unless="${#lists.isEmpty(items)}">'합치기'는 두 개 이상 고르면 맨 위에서 고른 작업으로 모읍니다. 확정 + 내보내기 가능인 작업만 내보내기 저장소로 나갑니다.</p>
+            <p class="muted small" th:unless="${#lists.isEmpty(items)}">버튼에 마우스를 올리면 설명이 나옵니다. 자세한 내용은 위 '작업 화면 사용법'에 있습니다.</p>
         </form>
     </div>
 </main>

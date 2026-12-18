@@ -17,7 +17,7 @@
             </p>
         </div>
         <span class="spacer"></span>
-        <form class="inline" method="post" th:action="@{/work-items/{id}/summarize(id=${w.id})}"><button type="submit">다시 요약</button></form>
+        <form class="inline" method="post" th:action="@{/work-items/{id}/summarize(id=${w.id})}" data-confirm="문제·해결·결과를 AI가 다시 씁니다. 직접 고친 내용은 새 요약으로 바뀝니다. 계속할까요?"><button type="submit" title="커밋 분석과 질문의 답으로 요약을 다시 만듭니다 (LLM 1회)">다시 요약</button></form>
         <form class="inline" method="post" th:action="@{/work-items/{id}/confirm(id=${w.id})}">
             <input type="hidden" name="value" th:value="${!w.confirmed}">
             <button type="submit" th:classappend="${!w.confirmed} ? 'primary'" th:text="${w.confirmed} ? '초안으로 되돌리기' : '확정'"></button>
@@ -41,8 +41,8 @@
                                 <option th:each="x : ${ {'상','중','하'} }" th:value="${x}" th:text="${x}" th:selected="${x == w.impact}"></option>
                             </select></div>
                         <div>
-                            <div class="check"><input type="checkbox" name="resumeCandidate" id="rc" th:checked="${w.resumeCandidate}"><label for="rc" style="margin:0">주요 성과</label></div>
-                            <div class="check"><input type="checkbox" name="exportable" id="ex" th:checked="${w.exportable}"><label for="ex" style="margin:0">내보내기 가능 (확정된 작업만 나감)</label></div>
+                            <div class="check"><input type="checkbox" name="resumeCandidate" id="rc" th:checked="${w.resumeCandidate}"><label for="rc" style="margin:0" title="문서 만들기의 '주요 성과만'으로 골라 쓸 수 있습니다">주요 성과</label></div>
+                            <div class="check"><input type="checkbox" name="exportable" id="ex" th:checked="${w.exportable}"><label for="ex" style="margin:0" title="정제본을 내보내기 저장소에 올립니다">내보내기에 포함 (확정한 작업만 나감)</label></div>
                         </div>
                     </div>
                     <button type="submit" class="primary" style="margin-top:10px">저장</button>
