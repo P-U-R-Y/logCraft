@@ -17,6 +17,12 @@ updates:
       # Spring Boot 4 로의 메이저 업그레이드는 코드 수정(Jackson 3 등)이 필요해 따로 진행한다
       - dependency-name: org.springframework.boot:spring-boot-starter-parent
         update-types: [version-update:semver-major]
+      # MyBatis 스타터 4.x 는 Spring Boot 4 용이라 Boot 업그레이드 때 함께 올린다
+      - dependency-name: org.mybatis.spring.boot:mybatis-spring-boot-starter
+        update-types: [version-update:semver-major]
+      # JGit 8 은 Java 25 가 필요하다 (class file 69). 실행 Java 를 17 로 지원하는 동안은 7.x 를 쓴다
+      - dependency-name: org.eclipse.jgit:org.eclipse.jgit
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: build
       include: scope
