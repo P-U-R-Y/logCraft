@@ -6,14 +6,55 @@
 <main>
     <a href="/settings" class="small">← 설정·내보내기</a>
     <h1>내보내기 미리보기</h1>
-    <p class="lead">규칙 정제까지 적용한 결과입니다. 실제 내보내기에서는 LLM이 한 번 더 일반화합니다(설정에서 켠 경우). 회사 정보가 남아 있으면 정제 규칙을 추가하세요.</p>
-    <div class="empty card" th:if="${#maps.isEmpty(files)}">
-        내보낼 것이 없습니다. 작업을 '확정'하고 '내보내기 가능'으로 표시하거나 문서를 만드세요.
+    <p class="lead">내보내기는 파일에 덧붙이지 않고 <b>항상 지금 상태로 덮어씁니다</b>. 그래서 예전에 올린 내용도 여기에 그대로 보이지만,
+        같은 내용이 두 번 올라가지는 않습니다. 아래 표시로 이번에 실제로 바뀌는 파일을 확인하세요.</p>
+
+    <div class="empty card" th:if="${#lists.isEmpty(files)}">
+        내보낼 것이 없습니다. 작업을 '확정'하고 '내보내기 포함'으로 표시하거나 문서를 만드세요.
     </div>
-    <div class="card" th:each="f : ${files}">
-        <h2><code th:text="${f.key}"></code></h2>
-        <div class="doc" th:utext="${f.value}"></div>
+
+    <div class="card" th:unless="${#lists.isEmpty(files)}">
+        <h2>지금 내보내면</h2>
+        <th:block th:if="${compared}">
+            <p class="stat-line">
+                <span class="badge good" th:text="'새 파일 ' + ${counts['NEW'] ?: 0}">새 파일</span>
+                <span class="badge PENDING" th:text="'바뀜 ' + ${counts['CHANGED'] ?: 0}">바뀜</span>
+                <span class="badge bad" th:text="'지움 ' + ${counts['DELETE'] ?: 0}">지움</span>
+                <span class="badge" th:text="'그대로 ' + ${counts['SAME'] ?: 0}">그대로</span>
+            </p>
+            <p th:if="${changes == 0}" class="flash ok" style="margin:8px 0 0">
+                바뀐 내용이 없습니다. 지금 내보내도 <b>새 커밋을 만들지 않습니다</b> (같은 내용이 중복으로 올라가지 않음).</p>
+            <p th:if="${changes > 0}" style="margin:8px 0 0">
+                <span th:text="${changes}">0</span>개 파일만 바뀐 채로 <code th:text="${exportPath}"></code> 에 커밋됩니다. 나머지는 손대지 않습니다.</p>
+        </th:block>
+        <p th:unless="${compared}" class="muted">
+            내보내기 저장소를 아직 정하지 않았거나 git 저장소가 아니어서, 무엇이 바뀌는지 비교하지 못했습니다.
+            <a href="/settings#runtime">설정 → 고급 설정</a>에서 내보내기 저장소 위치를 정하면 비교해 보여 줍니다.</p>
+        <p class="muted small" style="margin-top:8px">규칙 정제까지 적용한 결과입니다. 설정에서 'LLM 으로 한 번 더 일반화'를 켰다면 실제 문장은 조금 달라질 수 있습니다.
+            회사 정보가 남아 있으면 정제 규칙을 추가하세요.</p>
     </div>
+
+    <details class="card" th:each="f : ${files}" th:open="${f.status().name() != 'SAME'}">
+        <summary>
+            <span th:switch="${f.status().name()}">
+                <span th:case="'NEW'" class="badge good">새 파일</span>
+                <span th:case="'CHANGED'" class="badge PENDING">바뀜</span>
+                <span th:case="'DELETE'" class="badge bad">지움</span>
+                <span th:case="'SAME'" class="badge">그대로</span>
+                <span th:case="*" class="badge">비교 안 함</span>
+            </span>
+            <code th:text="${f.path()}"></code>
+        </summary>
+        <p th:if="${f.status().name() == 'DELETE'}" class="muted small" style="margin-top:8px">
+            내보내기를 끄거나 지운 작업·문서의 파일이라 저장소에서도 지웁니다.</p>
+        <div th:unless="${#lists.isEmpty(f.diff())}" style="margin-top:8px">
+            <p class="small muted" style="margin:0 0 4px" th:text="${llmRewrite} ? '원본(정제 후)에서 바뀐 줄 — LLM 이 다시 쓰므로 실제 문장은 조금 다를 수 있습니다' : '이번에 바뀌는 줄'">이번에 바뀌는 줄</p>
+            <pre class="diff"><span th:each="l : ${f.diff()}" th:class="${l.startsWith('+')} ? 'add' : 'del'" th:text="${l} + '&#10;'"></span></pre>
+        </div>
+        <p th:if="${f.status().name() == 'CHANGED' and #lists.isEmpty(f.diff())}" class="muted small" style="margin-top:8px">
+            지난번 원본 기록이 없어(이 기능 전에 내보낸 파일) 줄 단위 비교를 보여 주지 못합니다. 한 번 내보낸 뒤부터 보입니다.</p>
+        <div class="doc" th:if="${f.status().name() != 'DELETE'}" th:utext="${html[f.path()]}" style="margin-top:8px"></div>
+    </details>
 </main>
 </body>
 </html>

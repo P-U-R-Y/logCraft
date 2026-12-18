@@ -285,11 +285,22 @@ public class SettingsPageController {
     }
 
     @GetMapping("/export/preview")
-    public String preview(Model m) {
-        Map<String, String> files = export.preview();
+    public String preview(Model m) throws java.io.IOException {
+        var files = export.previewChanges();
         Map<String, String> html = new LinkedHashMap<>();
-        files.forEach((k, v) -> html.put(k, md.html(v)));
-        m.addAttribute("files", html);
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (var f : files) {
+            html.put(f.path(), md.html(f.content()));
+            counts.merge(f.status().name(), 1L, Long::sum);
+        }
+        long changes = counts.getOrDefault("NEW", 0L) + counts.getOrDefault("CHANGED", 0L) + counts.getOrDefault("DELETE", 0L);
+        m.addAttribute("files", files);
+        m.addAttribute("html", html);
+        m.addAttribute("counts", counts);
+        m.addAttribute("changes", changes);
+        m.addAttribute("compared", !counts.containsKey("UNKNOWN"));
+        m.addAttribute("exportPath", cfg.exportPath());
+        m.addAttribute("llmRewrite", cfg.exportLlmRewrite());
         m.addAttribute("page", "settings");
         return "export-preview";
     }

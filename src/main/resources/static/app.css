@@ -222,3 +222,8 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 }
 /* 화면에는 안 보이고 화면 낭독기만 읽는 글 */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* 내보내기 미리보기의 줄 단위 차이 */
+pre.diff { font-size: 13px; }
+pre.diff .add { color: var(--ok); }
+pre.diff .del { color: var(--bad); text-decoration: line-through; }

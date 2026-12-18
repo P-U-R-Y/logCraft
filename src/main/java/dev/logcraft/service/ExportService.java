@@ -52,6 +52,8 @@ public class ExportService {
     private final ReentrantLock lock = new ReentrantLock();
     private final DocumentTypes types;
     private final Path cacheFile = dev.logcraft.config.AppHome.home().resolve("export-cache.properties");
+    /** 지난번에 내보낸 정제본 원문 (LLM 이 다시 쓰기 전). 미리보기에서 '원본에서 바뀐 줄'을 보여 주는 데만 쓴다. PC 에만 남는다 */
+    private final Path lastSourceDir = dev.logcraft.config.AppHome.home().resolve("export-src");
 
     public ExportService(DocumentTypes types, WorkItemMapper items, NoteMapper notes, RepoMapper repos, DocumentMapper docs,
                          SettingsMapper settings, Sanitizer sanitizer, LlmRouter llm, ObjectMapper om, AppProperties app,
@@ -73,6 +75,121 @@ public class ExportService {
     public Map<String, String> preview() {
         Map<String, String> out = new LinkedHashMap<>();
         build().forEach((k, v) -> out.put(k, sanitizer.sanitize(v)));
+        return out;
+    }
+
+    /** 미리보기 한 파일: 지금 내보내면 내보내기 저장소에서 어떻게 되는지 */
+    public record PreviewFile(String path, Status status, String content, List<String> diff) {
+        public enum Status { NEW, CHANGED, SAME, DELETE, UNKNOWN }
+    }
+
+    /**
+     * 내보내기는 파일을 덧붙이지 않고 '지금 상태'로 덮어쓴다. 그래서 미리보기에는 예전에 올린 내용도 그대로 보인다.
+     * 실제로 무엇이 바뀌는지 알 수 있게, 내보내기 저장소에 있는 파일과 비교해 새로 생김/바뀜/그대로/지움을 붙인다.
+     * export() 와 같은 규칙(finalContent, 캐시, staleFiles)으로 계산하므로 결과가 어긋나지 않는다.
+     */
+    public List<PreviewFile> previewChanges() throws IOException {
+        Map<String, String> built = build();
+        String exportPath = cfg.exportPath();
+        Path root = exportPath == null || exportPath.isBlank() ? null : CliProcess.toPath(exportPath);
+        boolean ready = root != null && Files.isDirectory(root.resolve(".git"));
+        Properties cache = loadCache();
+        List<PreviewFile> out = new ArrayList<>();
+        for (Map.Entry<String, String> e : built.entrySet()) {
+            String masked = sanitizer.sanitize(e.getValue());
+            if (!ready) {
+                out.add(new PreviewFile(e.getKey(), PreviewFile.Status.UNKNOWN, masked, List.of()));
+                continue;
+            }
+            Path file = safeResolve(root, e.getKey());
+            if (!Files.exists(file)) {
+                out.add(new PreviewFile(e.getKey(), PreviewFile.Status.NEW, masked, List.of()));
+                continue;
+            }
+            String old = Files.readString(file, StandardCharsets.UTF_8);
+            if (cfg.exportLlmRewrite()) {
+                // LLM 이 다시 쓴 결과는 미리 알 수 없다: 원본이 지난번과 같으면 export() 도 건너뛴다.
+                // 바뀌었으면 지난번 원본과 비교해 '원본에서 바뀐 줄'을 보여 준다 (예전 버전이 만든 파일은 원본 기록이 없을 수 있다)
+                boolean same = sha(masked).equals(cache.getProperty(e.getKey() + ".src"));
+                List<String> diff = List.of();
+                if (!same) {
+                    String last = lastSource(e.getKey());
+                    if (last != null) diff = changedLines(last, masked);
+                }
+                out.add(new PreviewFile(e.getKey(), same ? PreviewFile.Status.SAME : PreviewFile.Status.CHANGED, masked, diff));
+            } else {
+                String next = finalContent(masked);
+                boolean same = next.equals(old);
+                out.add(new PreviewFile(e.getKey(), same ? PreviewFile.Status.SAME : PreviewFile.Status.CHANGED, masked,
+                        same ? List.of() : changedLines(old, next)));
+            }
+        }
+        if (ready) {
+            for (String stale : staleFiles(root, built.keySet())) {
+                out.add(new PreviewFile(stale, PreviewFile.Status.DELETE, "", List.of()));
+            }
+        }
+        return out;
+    }
+
+    private void saveLastSource(String key, String masked) {
+        try {
+            Path f = safeResolve(lastSourceDir, key);
+            Files.createDirectories(f.getParent());
+            Files.writeString(f, masked, StandardCharsets.UTF_8);
+        } catch (IOException | RuntimeException e) {
+            log.debug("export source save skipped: {}", e.toString()); // 미리보기 편의 기능이라 실패해도 내보내기는 계속
+        }
+    }
+
+    private String lastSource(String key) {
+        try {
+            Path f = safeResolve(lastSourceDir, key);
+            return Files.exists(f) ? Files.readString(f, StandardCharsets.UTF_8) : null;
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** 규칙 정제를 마친 글이 실제 파일에 쓰이는 모양 (LLM 다시 쓰기를 끈 경우) */
+    String finalContent(String masked) {
+        return HEADER + sanitizer.sanitize(masked).strip() + "\n";
+    }
+
+    /** 내보내기 저장소 밖으로 나가는 경로는 쓰지 않는다 (이름 정리를 거친 값이지만 마지막으로 한 번 더) */
+    static Path safeResolve(Path root, String key) {
+        Path base = root.toAbsolutePath().normalize();
+        Path p = base.resolve(key).normalize();
+        if (!p.startsWith(base)) throw new IllegalStateException("내보내기 저장소 밖의 경로입니다: " + key);
+        return p;
+    }
+
+    /**
+     * 두 글의 줄 단위 차이: '- 지운 줄', '+ 더한 줄' 만. 너무 크면(줄 수 곱이 400만 넘음) 비교하지 않는다.
+     */
+    static List<String> changedLines(String oldText, String newText) {
+        String[] a = oldText.split("\\R", -1), b = newText.split("\\R", -1);
+        if ((long) a.length * b.length > 4_000_000L) return List.of("(파일이 커서 줄 단위 비교를 생략했습니다)");
+        int[][] lcs = new int[a.length + 1][b.length + 1];
+        for (int i = a.length - 1; i >= 0; i--) {
+            for (int j = b.length - 1; j >= 0; j--) {
+                lcs[i][j] = a[i].equals(b[j]) ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+            }
+        }
+        List<String> out = new ArrayList<>();
+        int i = 0, j = 0;
+        while (i < a.length || j < b.length) {
+            if (i < a.length && j < b.length && a[i].equals(b[j])) {
+                i++;
+                j++;
+            } else if (i < a.length && (j == b.length || lcs[i + 1][j] >= lcs[i][j + 1])) {
+                if (!a[i].isBlank()) out.add("- " + a[i]); // 지운 줄을 먼저
+                i++;
+            } else {
+                if (!b[j].isBlank()) out.add("+ " + b[j]);
+                j++;
+            }
+        }
         return out;
     }
 
@@ -100,13 +217,13 @@ public class ExportService {
                 String masked = sanitizer.sanitize(e.getValue());
                 String key = e.getKey();
                 String hash = sha(masked);
-                Path file = root.resolve(key);
+                Path file = safeResolve(root, key);
                 String content;
                 if (hash.equals(cache.getProperty(key + ".src")) && Files.exists(file)) {
                     continue; // 원본이 그대로면 다시 만들지 않는다 (LLM 호출 절약)
                 }
-                content = cfg.exportLlmRewrite() ? rewrite(masked) : masked;
-                content = HEADER + sanitizer.sanitize(content).strip() + "\n";
+                content = finalContent(cfg.exportLlmRewrite() ? rewrite(masked) : masked);
+                saveLastSource(key, masked);
                 Files.createDirectories(file.getParent());
                 String old = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
                 if (!content.equals(old)) {
@@ -120,6 +237,11 @@ public class ExportService {
                 Path f = root.resolve(stale);
                 Files.delete(f);
                 cache.remove(stale + ".src");
+                try {
+                    Files.deleteIfExists(safeResolve(lastSourceDir, stale));
+                } catch (IOException | RuntimeException ignore) {
+                    // 원본 기록은 미리보기용이라 남아도 문제없다
+                }
                 changed.add(stale + " (삭제)");
                 // 비어 버린 폴더도 지운다 (관리 폴더 안에서만)
                 for (Path dir = f.getParent(); dir != null && !dir.equals(root); dir = dir.getParent()) {
@@ -205,12 +327,14 @@ public class ExportService {
             }
             files.put("projects/" + e.getKey() + ".md", sb.toString());
         }
-        // 문서: 종류·기간마다 가장 최근 것 하나 (최신순으로 오므로 처음 본 것을 쓴다)
+        // 문서: 종류·기간·언어마다 가장 최근 것 하나 (최신순으로 오므로 처음 본 것을 쓴다).
+        // 한국어는 예전 이름 그대로, 다른 언어는 .en.md 처럼 언어를 붙여 번역본이 원본을 덮어쓰지 않게 한다
         Map<String, String> folders = new HashMap<>();
         for (DocumentTypes.Kind k : types.list()) folders.put(k.code(), k.folder());
         for (Document d : docs.findAll()) {
             String folder = folders.getOrDefault(d.type, d.type.toLowerCase());
-            String name = d.periodFrom == null ? "all" : d.periodFrom + "_" + d.periodTo;
+            String name = (d.periodFrom == null ? "all" : d.periodFrom + "_" + d.periodTo)
+                    + ("ko".equals(Document.normalizeLang(d.lang)) ? "" : "." + Document.normalizeLang(d.lang));
             files.putIfAbsent("documents/" + folder + "/" + name + ".md", d.contentMd);
         }
         return files;
