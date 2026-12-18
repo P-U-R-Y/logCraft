@@ -1,0 +1,32 @@
+# 의존성 업데이트 PR 을 매주 받는다. 보안 취약점 알림·보안 업데이트는 저장소 설정(Code security)에서 켠다.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Seoul
+    open-pull-requests-limit: 5
+    groups:
+      # 패치·마이너는 한 PR 로 묶어 검토를 줄인다
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Spring Boot 4 로의 메이저 업그레이드는 코드 수정(Jackson 3 등)이 필요해 따로 진행한다
+      - dependency-name: org.springframework.boot:spring-boot-starter-parent
+        update-types: [version-update:semver-major]
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Seoul
+    commit-message:
+      prefix: ci
