@@ -210,6 +210,13 @@ public class SettingsPageController {
             if (!bs.isBlank() && !bs.matches("\\d{1,2}")) throw new IllegalArgumentException("한 번에 분석할 커밋 수는 1~50 사이 숫자로 적어 주세요");
             String path = v.getOrDefault("export-path", "");
             if (!path.isBlank()) {
+                java.nio.file.Path dir = dev.logcraft.llm.CliProcess.toPath(path);
+                if (dir == null || !java.nio.file.Files.isDirectory(dir)) {
+                    throw new IllegalArgumentException("내보내기 폴더가 없습니다: " + path + " (먼저 git clone 한 뒤 그 폴더를 적어 주세요)");
+                }
+                if (!java.nio.file.Files.exists(dir.resolve(".git"))) {
+                    throw new IllegalArgumentException("git 저장소가 아닙니다: " + path + " (git clone 으로 받은 폴더를 적어 주세요)");
+                }
                 String norm = dev.logcraft.git.PathNormalizer.normalize(path);
                 for (Repo r : repos.findAll()) {
                     if (norm.equals(dev.logcraft.git.PathNormalizer.normalize(r.localPath))) {

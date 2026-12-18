@@ -93,14 +93,14 @@
                 <h2>내보내기</h2>
                 <p class="muted small" th:unless="${cfg.exportConfigured()}">
                     선택 기능입니다. 작업 기록과 문서를 정제(회사명·주소·식별자 제거)한 Markdown을 별도 git 저장소에 커밋해 두고 싶을 때 씁니다.
-                    쓰려면 저장소를 클론한 뒤 아래 '동작 설정'에서 위치를 적으세요.
+                    쓰려면 저장소를 클론한 뒤 <a href="#runtime">고급 설정</a>의 '내보내기 저장소 위치'에 그 폴더를 적으세요.
                 </p>
                 <p class="muted small" th:if="${cfg.exportConfigured()}">
                     '확정'했고 '내보내기 가능'으로 표시한 작업과 최근 문서를 정제해서
                     <code th:text="${cfg.exportPath()}"></code>에 쓰고 커밋한 뒤
                     <span th:text="${cfg.exportPush()} ? 'push 합니다' : '커밋만 합니다 (push 꺼짐)'"></span>.
                     자동 실행: 매일 <b th:text="${cfg.exportTime()}"></b>
-                    <span th:unless="${cfg.exportEnabled()}">(꺼짐)</span> · 아래 '동작 설정'에서 바꿉니다
+                    <span th:unless="${cfg.exportEnabled()}">(꺼짐)</span> · <a href="#runtime">고급 설정</a>에서 바꿉니다
                 </p>
                 <div class="row">
                     <a class="btn" href="/export/preview">내보낼 내용 미리보기</a>

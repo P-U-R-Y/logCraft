@@ -87,7 +87,7 @@ public class ExportService {
         List<String> changed = new ArrayList<>();
         try {
             if (!cfg.exportConfigured()) {
-                throw new IllegalStateException("내보내기 저장소를 먼저 정하세요 (설정 → 동작 설정 → 내보내기 저장소 위치)");
+                throw new IllegalStateException("내보내기 저장소를 먼저 정하세요 (설정 화면 맨 아래 '고급 설정' → 내보내기 저장소 위치)");
             }
             Path root = Path.of(cfg.exportPath()).toAbsolutePath();
             checkTarget(root);
@@ -272,7 +272,7 @@ public class ExportService {
 
     private void checkTarget(Path root) {
         if (!Files.isDirectory(root.resolve(".git"))) {
-            throw new IllegalStateException("내보내기 폴더가 git 저장소가 아닙니다: " + root + " (app.export.local-path 확인)");
+            throw new IllegalStateException("내보내기 폴더가 git 저장소가 아닙니다: " + root + " (git clone 한 폴더를 적어 주세요. 설정 → 고급 설정 → 내보내기 저장소 위치)");
         }
         String norm = PathNormalizer.normalize(root.toString());
         for (Repo r : repos.findAll()) {
