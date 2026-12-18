@@ -129,6 +129,10 @@ public class DemoEngine implements LlmEngine {
         List<Work> works = works(user);
         StringBuilder sb = new StringBuilder("# ").append(kind.replaceAll("\\s*\\(.*$", ""))
                 .append(period.isBlank() ? "" : " (" + period + ")").append("\n\n");
+        String lang = line(system, "작성 언어: ");
+        if (!lang.isBlank() && !lang.startsWith("한국어")) {
+            sb.append("> 데모 모드는 LLM 을 부르지 않아 미리 만든 한국어 예시를 보여 줍니다. 실제로는 ").append(lang).append(" 로 씁니다.\n\n");
+        }
         if (system.contains("이번 달 한 일")) {
             sb.append("## 이번 달 한 일\n");
             for (Work w : works) sb.append("- ").append(w.title).append(": ").append(w.brief()).append(" (근거: W").append(w.id).append(")\n");

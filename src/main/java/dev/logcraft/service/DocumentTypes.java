@@ -51,9 +51,9 @@ public class DocumentTypes {
     }
 
     /** 이 종류로 문서를 쓰게 하는 지시문 */
-    public String systemPrompt(Kind k, String focus) {
-        return k.custom() ? Prompts.customDocument(k.label(), k.instruction(), k.external(), focus)
-                : Prompts.document(k.code(), focus);
+    public String systemPrompt(Kind k, String focus, String language) {
+        return k.custom() ? Prompts.customDocument(k.label(), k.instruction(), k.external(), focus, language)
+                : Prompts.document(k.code(), focus, language);
     }
 
     public DocTemplate save(String name, String instruction, boolean external) {

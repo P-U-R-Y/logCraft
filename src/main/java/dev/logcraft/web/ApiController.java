@@ -137,7 +137,7 @@ public class ApiController {
         LocalDate to = body.get("to") == null ? null : LocalDate.parse(body.get("to"));
         return documents.generate(body.getOrDefault("type", DocType.REPORT), body.getOrDefault("focus", ""),
                 from, to, Boolean.parseBoolean(body.getOrDefault("confirmedOnly", "false")),
-                Boolean.parseBoolean(body.getOrDefault("highlightOnly", "false")));
+                Boolean.parseBoolean(body.getOrDefault("highlightOnly", "false")), body.getOrDefault("lang", "ko"));
     }
 
     @GetMapping("/documents/{id}")

@@ -19,6 +19,25 @@ public class Document {
     public String model;
     public String promptVersion;
     public OffsetDateTime createdAt;
+    /** 쓴 언어 코드 (ko / en / ja) */
+    public String lang;
+
+    /** 문서를 쓸 수 있는 언어. 코드 → 화면 이름 (프롬프트에도 이 이름으로 넘긴다) */
+    public static final java.util.Map<String, String> LANGUAGES = new java.util.LinkedHashMap<>(java.util.Map.of());
+
+    static {
+        LANGUAGES.put("ko", "한국어");
+        LANGUAGES.put("en", "English");
+        LANGUAGES.put("ja", "日本語");
+    }
+
+    public static String normalizeLang(String code) {
+        return code != null && LANGUAGES.containsKey(code) ? code : "ko";
+    }
+
+    public String langLabel() {
+        return LANGUAGES.getOrDefault(normalizeLang(lang), "한국어");
+    }
 
     public String typeLabel() {
         return typeLabel != null ? typeLabel : DocType.label(type);

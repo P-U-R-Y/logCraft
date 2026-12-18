@@ -21,7 +21,10 @@
                 <div><label>강조할 관점 (선택)</label>
                     <input type="text" name="focus" list="focus-presets" placeholder="예: 성능 개선, 협업, 운영 자동화 — 비우면 영향이 큰 순">
                     <datalist id="focus-presets"><option th:each="r : ${focusPresets}" th:value="${r}"></option></datalist></div>
-                <div></div>
+                <div><label>작성 언어</label>
+                    <select name="lang" title="작업 기록은 한국어 그대로 두고, 문서만 고른 언어로 씁니다">
+                        <option th:each="l : ${languages}" th:value="${l.key}" th:text="${l.value}"></option>
+                    </select></div>
                 <div><label>기간 시작 (비우면 전체)</label><input type="date" name="from" th:value="${defaultFrom}"></div>
                 <div><label>기간 끝</label><input type="date" name="to" th:value="${defaultTo}"></div>
                 <div>
@@ -72,7 +75,8 @@
             <tr><th>제목</th><th>종류</th><th>기간</th><th>만든 날</th></tr>
             <tr th:each="d : ${docs}">
                 <td><a th:href="@{/documents/{id}(id=${d.id})}" th:text="${d.title}"></a></td>
-                <td th:text="${d.typeLabel()}"></td>
+                <td><span th:text="${d.typeLabel()}"></span>
+                    <span class="badge" th:if="${d.lang != null and d.lang != 'ko'}" th:text="${d.langLabel()}"></span></td>
                 <td class="small muted" th:text="${d.periodFrom != null} ? ${d.periodFrom} + ' ~ ' + ${d.periodTo} : '전체'"></td>
                 <td class="small muted" th:text="${@views.fmt(d.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
             </tr>

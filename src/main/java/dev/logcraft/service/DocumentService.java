@@ -46,6 +46,16 @@ public class DocumentService {
      */
     public Document generate(String type, String focus, LocalDate from, LocalDate to,
                              boolean confirmedOnly, boolean highlightOnly) {
+        return generate(type, focus, from, to, confirmedOnly, highlightOnly, "ko");
+    }
+
+    /** @param lang 문서를 쓸 언어 (ko / en / ja). 작업 기록은 한국어 그대로 두고 문서만 그 언어로 쓴다 */
+    public Document generate(String type, String focus, LocalDate from, LocalDate to,
+                             boolean confirmedOnly, boolean highlightOnly, String lang) {
+        if (lang != null && !lang.isBlank() && !Document.LANGUAGES.containsKey(lang)) {
+            throw new IllegalArgumentException("지원하지 않는 언어입니다: " + lang + " (" + String.join(", ", Document.LANGUAGES.keySet()) + ")");
+        }
+        String code = Document.normalizeLang(lang);
         if (from != null && to != null && from.isAfter(to)) throw new IllegalArgumentException("기간 시작이 끝보다 늦습니다");
         if (focus != null && focus.length() > 200) throw new IllegalArgumentException("강조할 관점은 200자 안으로 적어 주세요");
         DocumentTypes.Kind kind = types.find(type).orElseThrow(() -> new IllegalArgumentException("알 수 없는 문서 종류: " + type));
@@ -54,7 +64,7 @@ public class DocumentService {
             throw new IllegalStateException("조건에 맞는 작업이 없습니다. 작업 묶기를 먼저 하거나, '확정한 작업만'·'주요 성과만' 조건을 풀어 보세요.");
         }
         String input = buildInput(ws, kind.external(), from, to);
-        String system = types.systemPrompt(kind, focus);
+        String system = types.systemPrompt(kind, focus, Document.LANGUAGES.get(code));
         LlmRouter.Result res = llm.complete(LlmTask.DOCUMENT, system, input);
 
         Document d = new Document();
@@ -67,6 +77,7 @@ public class DocumentService {
         d.title = clipTitle(titleOf(d.contentMd, kind.label() + " " + (from == null ? "전체" : from + " ~ " + to)));
         d.model = res.model();
         d.promptVersion = Prompts.DOCUMENT.label();
+        d.lang = code;
         docs.insert(d);
 
         Set<Long> ids = new HashSet<>();

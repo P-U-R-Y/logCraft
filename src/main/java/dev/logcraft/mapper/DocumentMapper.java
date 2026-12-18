@@ -9,8 +9,8 @@ import java.util.List;
 public interface DocumentMapper {
 
     @Insert("""
-            INSERT INTO document (type, type_label, target_role, period_from, period_to, title, content_md, model, prompt_version)
-            VALUES (#{type}, #{typeLabel}, #{targetRole}, #{periodFrom}, #{periodTo}, #{title}, #{contentMd}, #{model}, #{promptVersion})
+            INSERT INTO document (type, type_label, target_role, period_from, period_to, title, content_md, model, prompt_version, lang)
+            VALUES (#{type}, #{typeLabel}, #{targetRole}, #{periodFrom}, #{periodTo}, #{title}, #{contentMd}, #{model}, #{promptVersion}, #{lang})
             """)
     @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "id")
     void insert(Document d);

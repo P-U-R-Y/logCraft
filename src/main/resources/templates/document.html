@@ -13,6 +13,7 @@
     </div>
     <p class="lead">
         <span th:text="${d.typeLabel()}"></span> ·
+        <span th:text="${d.langLabel()}"></span> ·
         <span th:text="${roleLabel}"></span> ·
         <span th:text="${d.periodFrom != null} ? ${d.periodFrom} + ' ~ ' + ${d.periodTo} : '전체 기간'"></span> ·
         <span class="small" th:text="${d.model}"></span>

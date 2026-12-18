@@ -44,21 +44,24 @@ class PromptFingerprintTest {
 
     @Test
     void documentPromptFillsSpecAndRole() {
-        String s = Prompts.document("RESUME", "성능 개선 경험");
+        String s = Prompts.document("RESUME", "성능 개선 경험", "English");
         assertTrue(s.contains("이력서 bullet"));
         assertTrue(s.contains("강조할 관점: 성능 개선 경험"));
-        assertTrue(Prompts.document("EVAL", " ").contains("강조할 관점: 지정 없음"));
+        assertTrue(s.contains("작성 언어: English"));
+        assertTrue(Prompts.document("EVAL", " ", null).contains("강조할 관점: 지정 없음"));
+        assertTrue(Prompts.document("EVAL", " ", null).contains("작성 언어: 한국어"));
         assertFalse(s.contains("{{"));
         assertTrue(Prompts.COMMIT_ANALYSIS.text().contains("공통 규칙:"));
     }
 
     @Test
     void customDocumentUsesNameInstructionAndAudience() {
-        String s = Prompts.customDocument("주간 보고", "두 칸으로 짧게", false, "");
+        String s = Prompts.customDocument("주간 보고", "두 칸으로 짧게", false, "", "日本語");
         assertTrue(s.contains("문서 종류: 주간 보고"));
         assertTrue(s.contains("두 칸으로 짧게"));
         assertTrue(s.contains("조직 안에서 읽는다"));
-        assertTrue(Prompts.customDocument("회고", "x", true, "협업").contains("회사 밖의 독자"));
+        assertTrue(s.contains("작성 언어: 日本語"));
+        assertTrue(Prompts.customDocument("회고", "x", true, "협업", "한국어").contains("회사 밖의 독자"));
         assertFalse(s.contains("{{"));
     }
 

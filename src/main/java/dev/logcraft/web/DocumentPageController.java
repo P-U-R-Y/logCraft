@@ -45,6 +45,7 @@ public class DocumentPageController {
         m.addAttribute("docs", docs.findAll());
         m.addAttribute("types", types.list());
         m.addAttribute("focusPresets", cfg.focusPresets());
+        m.addAttribute("languages", Document.LANGUAGES);
         LocalDate today = LocalDate.now();
         m.addAttribute("defaultFrom", today.minusMonths(1).plusDays(1)); // 기본은 최근 한 달
         m.addAttribute("defaultTo", today);
@@ -58,11 +59,16 @@ public class DocumentPageController {
                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                            @RequestParam(defaultValue = "false") boolean confirmedOnly,
                            @RequestParam(defaultValue = "false") boolean highlightOnly,
+                           @RequestParam(defaultValue = "ko") String lang,
                            RedirectAttributes ra) {
+        if (!Document.LANGUAGES.containsKey(lang)) {
+            ra.addFlashAttribute("error", "지원하지 않는 언어입니다: " + lang);
+            return "redirect:/documents";
+        }
         String label = types.find(type).map(dev.logcraft.service.DocumentTypes.Kind::label).orElse(type);
         jobs.submit("문서 만들기: " + label, p -> {
             p.total(1);
-            Document d = documents.generate(type, focus, from, to, confirmedOnly, highlightOnly);
+            Document d = documents.generate(type, focus, from, to, confirmedOnly, highlightOnly, lang);
             p.resultUrl("/documents/" + d.id);
             p.step("완료");
             return "'" + d.title + "' 문서를 만들었습니다";

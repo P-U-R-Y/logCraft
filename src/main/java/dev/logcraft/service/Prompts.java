@@ -47,23 +47,24 @@ public final class Prompts {
 
     private Prompts() {}
 
-    public static String document(String type, String focus) {
+    public static String document(String type, String focus, String language) {
         String spec = DOC_TYPES.contains(type) ? raw("document-" + type.toLowerCase()) : "문서 종류: " + type + "\n";
-        return fill(spec, focus);
+        return fill(spec, focus, language);
     }
 
     /** 사용자가 정의한 문서 종류의 프롬프트 */
-    public static String customDocument(String name, String instruction, boolean external, String focus) {
+    public static String customDocument(String name, String instruction, boolean external, String focus, String language) {
         String spec = raw("document-custom")
                 .replace("{{name}}", name.trim())
                 .replace("{{audience}}", raw(external ? "document-audience-external" : "document-audience-internal").strip())
                 .replace("{{instruction}}", instruction.strip());
-        return fill(spec, focus);
+        return fill(spec, focus, language);
     }
 
-    private static String fill(String spec, String focus) {
+    private static String fill(String spec, String focus, String language) {
         return DOCUMENT.text().replace("{{spec}}", spec.endsWith("\n") ? spec : spec + "\n")
-                .replace("{{focus}}", focus == null || focus.isBlank() ? "지정 없음" : focus.trim());
+                .replace("{{focus}}", focus == null || focus.isBlank() ? "지정 없음" : focus.trim())
+                .replace("{{language}}", language == null || language.isBlank() ? "한국어" : language);
     }
 
     /** 버전 검사용: 이 프롬프트를 바꾸는 모든 글 (문서는 종류별 지시까지 포함) */
