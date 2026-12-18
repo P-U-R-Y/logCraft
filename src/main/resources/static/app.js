@@ -157,24 +157,79 @@ document.querySelectorAll('[data-check-all]').forEach((all) => {
     });
 });
 
-// 백그라운드 작업 진행 표시 (모든 화면 위쪽). 진행 중인 게 있으면 2초마다, 없으면 15초마다 묻는다
+
+// 화면 위쪽 진행 표시 + '지금 상태' 숫자 실시간 갱신 (모든 화면 공통)
+//  - 백그라운드 작업(/api/jobs)과 자동 분석 상태(/api/status)를 함께 묻는다
+//  - 무언가 진행 중이면 3초, 아니면 15초마다. 탭이 안 보일 때는 묻지 않고, 다시 보이면 바로 묻는다
+//  - data-live="키" 가 붙은 요소는 /api/status 의 그 값으로 바뀐다 (새로고침 없이)
 (function () {
     const box = document.getElementById('jobs');
     if (!box) return;
-    const seenDone = new Set(JSON.parse(sessionStorageGet('jobs-dismissed') || '[]'));
     function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
     function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* 무시 */ } }
+    const seenDone = new Set(JSON.parse(sessionStorageGet('jobs-dismissed') || '[]'));
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+    async function getJson(url) {
+        try {
+            const res = await fetch(url, {cache: 'no-store'});
+            return res.ok ? await res.json() : null;
+        } catch (e) {
+            return null; // 서버가 꺼졌으면 조용히
+        }
+    }
 
     const lastStatus = {};
+    let baselineDone = null; // 이 화면을 연 뒤 새로 분석된 커밋 수를 세기 위한 기준
+    let timer = null;
+
+    function applyStatus(st) {
+        document.querySelectorAll('[data-live]').forEach((el) => {
+            const k = el.getAttribute('data-live');
+            if (!(k in st)) return;
+            el.textContent = st[k];
+            if (el.hasAttribute('data-live-hide-empty')) el.hidden = !st[k];
+        });
+        document.querySelectorAll('[data-live-meter]').forEach((el) => {
+            const pct = st.autoLimit > 0 ? Math.min(100, Math.round(st.autoToday * 100 / st.autoLimit)) : 0;
+            el.style.width = pct + '%';
+            el.classList.toggle('full', st.autoLimit > 0 && st.autoToday >= st.autoLimit);
+        });
+        document.querySelectorAll('[data-live-pause]').forEach((f) => {
+            const input = f.querySelector('input[name=paused]');
+            const btn = f.querySelector('button');
+            if (input) input.value = String(!st.paused);
+            if (btn && !btn.disabled) {
+                btn.textContent = st.paused ? '자동 분석 다시 시작' : '자동 분석 일시정지';
+                btn.classList.toggle('primary', st.paused);
+            }
+        });
+        document.querySelectorAll('[data-live-analysis]').forEach((el) => {
+            el.textContent = st.analyzing ? '지금 분석하는 중…'
+                : (st.lastAnalyzedAt ? '마지막 분석 ' + st.lastAnalyzedAt : '아직 분석한 커밋이 없습니다');
+        });
+    }
+
+    function statusRows(st) {
+        const rows = [];
+        if (st.analyzing) {
+            rows.push('<div class="job run"><b>자동 분석</b> · 진행 중 <span class="muted">남은 커밋 ' + st.pending + '개</span></div>');
+        }
+        if (baselineDone === null) baselineDone = st.done;
+        const fresh = st.done - baselineDone;
+        if (fresh > 0 && location.pathname === '/timeline') {
+            rows.push('<div class="job ok"><b>새로 분석된 커밋 ' + fresh + '개</b>' +
+                ' <a style="margin-left:8px" href="' + esc(location.pathname + location.search) + '">새로 고침</a></div>');
+        }
+        return rows;
+    }
+
     async function poll() {
-        let jobs = [];
-        try {
-            const res = await fetch('/api/jobs');
-            if (res.ok) jobs = await res.json();
-        } catch (e) { /* 서버가 꺼졌으면 조용히 */ }
-        const shown = jobs.filter((j) => !seenDone.has(j.id));
-        box.innerHTML = shown.map((j) => {
+        clearTimeout(timer);
+        if (document.hidden) return; // 다시 보일 때 visibilitychange 가 부른다
+        const [jobs, st] = await Promise.all([getJson('/api/jobs'), getJson('/api/status')]);
+        const list = jobs || [];
+        const shown = list.filter((j) => !seenDone.has(j.id));
+        const jobRows = shown.map((j) => {
             const active = j.status === 'RUNNING' || j.status === 'QUEUED';
             const cls = j.status === 'FAILED' ? 'bad' : (active ? 'run' : 'ok');
             const bar = active && j.total > 0 ? '<div class="jobbar"><div style="width:' + j.percent + '%"></div></div>' : '';
@@ -184,7 +239,9 @@ document.querySelectorAll('[data-check-all]').forEach((all) => {
             return '<div class="job ' + cls + '"><b>' + esc(j.label) + '</b> · ' + state +
                 (j.total > 0 && active ? ' (' + j.done + '/' + j.total + ')' : '') +
                 ' <span class="muted">' + esc(j.message) + '</span>' + link + close + bar + '</div>';
-        }).join('');
+        });
+        if (st) applyStatus(st);
+        box.innerHTML = (st ? statusRows(st) : []).concat(jobRows).join('');
         box.querySelectorAll('[data-dismiss]').forEach((b) => b.addEventListener('click', () => {
             seenDone.add(Number(b.getAttribute('data-dismiss')));
             sessionStorageSet('jobs-dismissed', JSON.stringify([...seenDone]));
@@ -192,7 +249,7 @@ document.querySelectorAll('[data-check-all]').forEach((all) => {
         }));
         // 목록 화면에 있는데 작업이 막 끝났으면 새로고침해서 결과를 보여 준다 (입력 중인 화면은 제외)
         let justFinished = false;
-        jobs.forEach((j) => {
+        list.forEach((j) => {
             const prev = lastStatus[j.id];
             if ((prev === 'RUNNING' || prev === 'QUEUED') && j.status === 'DONE') justFinished = true;
             lastStatus[j.id] = j.status;
@@ -201,8 +258,9 @@ document.querySelectorAll('[data-check-all]').forEach((all) => {
             location.reload();
             return;
         }
-        const anyActive = jobs.some((j) => j.status === 'RUNNING' || j.status === 'QUEUED');
-        setTimeout(poll, anyActive ? 2000 : 15000);
+        const busy = list.some((j) => j.status === 'RUNNING' || j.status === 'QUEUED') || (st && st.analyzing);
+        timer = setTimeout(poll, busy ? 3000 : 15000);
     }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
     poll();
 })();

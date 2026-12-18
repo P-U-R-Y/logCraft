@@ -27,8 +27,11 @@ public class ApiController {
     private final AssistantService assistant;
     private final Markdown md;
     private final JobService jobService;
+    private final WorkItemMapper items;
+    private final UsageService usage;
+    private final AnalysisService analysis;
 
-    public ApiController(JobService jobService, RepoMapper repos, CommitMapper commits, NoteMapper notes, DocumentMapper docs,
+    public ApiController(WorkItemMapper items, UsageService usage, AnalysisService analysis, JobService jobService, RepoMapper repos, CommitMapper commits, NoteMapper notes, DocumentMapper docs,
                          ScanService scan, RepoService repoService, WorkItemService workItems,
                          DocumentService documents, AssistantService assistant, Markdown md) {
         this.repos = repos;
@@ -42,6 +45,37 @@ public class ApiController {
         this.assistant = assistant;
         this.md = md;
         this.jobService = jobService;
+        this.items = items;
+        this.usage = usage;
+        this.analysis = analysis;
+    }
+
+    /**
+     * 화면의 '지금 상태'·'오늘 자동 분석' 숫자를 새로고침 없이 맞추기 위한 요약.
+     * 자동 분석은 스케줄러·커밋 훅이 화면과 상관없이 돌리므로, 화면이 이 값을 주기적으로 묻는다.
+     */
+    @GetMapping("/status")
+    public Map<String, Object> status() {
+        Map<String, Long> counts = new java.util.HashMap<>();
+        for (Map<String, Object> row : commits.countByStatus()) {
+            counts.put(String.valueOf(row.get("status")), ((Number) row.get("cnt")).longValue());
+        }
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("done", counts.getOrDefault("DONE", 0L));
+        m.put("pending", counts.getOrDefault("PENDING", 0L));
+        m.put("failed", counts.getOrDefault("FAILED", 0L));
+        m.put("items", items.count(null, null));
+        m.put("openQuestions", notes.findOpen().size());
+        m.put("autoToday", usage.automaticCallsToday());
+        m.put("autoLimit", usage.settings().dailyAutoLimit());
+        String blocked = usage.automaticBlockedReason();
+        m.put("autoBlocked", blocked == null ? "" : blocked);
+        m.put("paused", usage.isManuallyPaused());
+        m.put("analyzing", analysis.isRunning());
+        java.time.OffsetDateTime last = commits.lastAnalyzedAt();
+        m.put("lastAnalyzedAt", last == null ? "" : last.atZoneSameInstant(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm")));
+        return m;
     }
 
     /** post-commit 훅 알림. 서버는 등록된 저장소만 처리한다. */

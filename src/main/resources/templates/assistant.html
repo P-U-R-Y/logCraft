@@ -64,18 +64,20 @@
             <div class="card">
                 <h2>지금 상태</h2>
                 <div class="stats">
-                    <div class="stat"><b th:text="${counts['DONE'] ?: 0}">0</b><span class="muted small">분석 완료 커밋</span></div>
-                    <div class="stat"><b th:text="${counts['PENDING'] ?: 0}">0</b><span class="muted small">분석 대기</span></div>
-                    <div class="stat"><b th:text="${itemCount}">0</b><span class="muted small">작업</span></div>
-                    <div class="stat"><b th:text="${counts['FAILED'] ?: 0}">0</b><span class="muted small">분석 실패</span></div>
+                    <div class="stat"><b data-live="done" th:text="${counts['DONE'] ?: 0}">0</b><span class="muted small">분석 완료 커밋</span></div>
+                    <div class="stat"><b data-live="pending" th:text="${counts['PENDING'] ?: 0}">0</b><span class="muted small">분석 대기</span></div>
+                    <div class="stat"><b data-live="items" th:text="${itemCount}">0</b><span class="muted small">작업</span></div>
+                    <div class="stat"><b data-live="failed" th:text="${counts['FAILED'] ?: 0}">0</b><span class="muted small">분석 실패</span></div>
                 </div>
                 <p class="muted small" style="margin-top:12px" th:text="'LLM — ' + ${engine}"></p>
                 <p class="small" style="margin:4px 0 0">
-                    오늘 자동 분석 <b th:text="${autoToday}">0</b><span th:if="${autoLimit > 0}" th:text="' / ' + ${autoLimit} + '회'"></span>
+                    오늘 자동 분석 <b data-live="autoToday" th:text="${autoToday}">0</b><span th:if="${autoLimit > 0}" th:text="' / ' + ${autoLimit} + '회'"></span>
                     · <a href="/usage">사용량 보기</a>
                 </p>
-                <p class="small" style="color:var(--warn);margin:4px 0 0" th:if="${autoBlocked}" th:text="${autoBlocked}"></p>
-                <form method="post" action="/usage/pause" style="margin-top:8px">
+                <p class="muted small" style="margin:4px 0 0" data-live-analysis title="새 커밋은 1분마다 확인해 분석합니다. 이 숫자들은 화면을 새로고침하지 않아도 바뀝니다"></p>
+                <p class="small" style="color:var(--warn);margin:4px 0 0" data-live="autoBlocked" data-live-hide-empty
+                   th:hidden="${autoBlocked == null}" th:text="${autoBlocked}"></p>
+                <form method="post" action="/usage/pause" style="margin-top:8px" data-live-pause>
                     <input type="hidden" name="paused" th:value="${!manualPaused}">
                     <input type="hidden" name="back" value="/">
                     <button type="submit" class="small" th:classappend="${manualPaused} ? 'primary'"

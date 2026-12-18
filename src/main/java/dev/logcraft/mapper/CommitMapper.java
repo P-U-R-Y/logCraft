@@ -195,6 +195,10 @@ public interface CommitMapper {
     @Select("SELECT summary_status AS status, count(*) AS cnt FROM commit_log GROUP BY summary_status")
     List<Map<String, Object>> countByStatus();
 
+    /** 가장 최근에 분석을 마친 시각 (없으면 null) */
+    @Select("SELECT MAX(analyzed_at) FROM commit_log")
+    java.time.OffsetDateTime lastAnalyzedAt();
+
     @Select("""
             <script>
             SELECT c.*, r.name AS repo_name FROM commit_log c JOIN repository r ON r.id = c.repository_id

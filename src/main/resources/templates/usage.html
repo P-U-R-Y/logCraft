@@ -40,9 +40,9 @@
     <div class="tiles">
         <div class="card tile">
             <span class="muted small">오늘 자동 분석</span>
-            <b><span th:text="${r.automaticToday()}">0</span><span class="muted small" th:if="${s.dailyAutoLimit() > 0}" th:text="' / ' + ${s.dailyAutoLimit()} + '회'"></span></b>
+            <b><span data-live="autoToday" th:text="${r.automaticToday()}">0</span><span class="muted small" th:if="${s.dailyAutoLimit() > 0}" th:text="' / ' + ${s.dailyAutoLimit()} + '회'"></span></b>
             <div class="meter" th:if="${s.dailyAutoLimit() > 0}">
-                <div th:style="'width:' + ${@views.pct(r.automaticToday(), s.dailyAutoLimit())} + '%'"
+                <div data-live-meter th:style="'width:' + ${@views.pct(r.automaticToday(), s.dailyAutoLimit())} + '%'"
                      th:classappend="${r.automaticToday() >= s.dailyAutoLimit()} ? 'full'"></div>
             </div>
             <span class="muted small" th:if="${s.dailyAutoLimit() == 0}">한도 없음</span>
@@ -59,7 +59,7 @@
         </div>
         <div class="card tile">
             <span class="muted small">분석 대기 커밋</span>
-            <b th:text="${pending} + '개'">0개</b>
+            <b><span data-live="pending" th:text="${pending}">0</span>개</b>
             <span class="muted small" th:if="${s.dailyAutoLimit() > 0 and pending > 0}"
                   th:text="'지금 한도로 약 ' + ${(pending + s.dailyAutoLimit() - 1) / s.dailyAutoLimit()} + '일'"></span>
             <a class="small" href="/repos" th:if="${pending > 0}">너무 많으면 저장소에서 줄이기 →</a>
