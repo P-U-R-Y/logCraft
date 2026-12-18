@@ -4,6 +4,7 @@ import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.llm.LlmRouter;
 import dev.logcraft.service.AiAssistService;
 import dev.logcraft.service.BackupService;
+import dev.logcraft.service.DataFolderService;
 import dev.logcraft.service.EnvironmentProbe;
 import dev.logcraft.service.Prompts;
 import dev.logcraft.service.SettingsService;
@@ -35,14 +36,16 @@ public class SettingsPageController {
     private final EnvironmentProbe probe;
     private final BackupService backup;
     private final RuntimeConfig cfg;
+    private final DataFolderService dataFolder;
 
     public SettingsPageController(SettingsService settings, AiAssistService assist, EnvironmentProbe probe,
-                                  BackupService backup, RuntimeConfig cfg) {
+                                  BackupService backup, RuntimeConfig cfg, DataFolderService dataFolder) {
         this.settings = settings;
         this.assist = assist;
         this.probe = probe;
         this.backup = backup;
         this.cfg = cfg;
+        this.dataFolder = dataFolder;
     }
 
     @GetMapping("/settings")
@@ -61,6 +64,11 @@ public class SettingsPageController {
         m.addAttribute("probe", probe.report(false));
         m.addAttribute("backups", backup.list());
         m.addAttribute("backupDir", backup.directory().toString());
+        m.addAttribute("dataHome", dataFolder.report().home().toString());
+        m.addAttribute("dataDbDir", dataFolder.dbDir());
+        m.addAttribute("dataAccess", dataFolder.accessText());
+        m.addAttribute("dataSync", dataFolder.report().sync());
+        m.addAttribute("dataAccessState", dataFolder.accessState());
         m.addAttribute("prompts", Prompts.ALL);
         m.addAttribute("page", "settings");
         return "settings";

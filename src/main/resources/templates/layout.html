@@ -48,6 +48,9 @@
         <b>커밋 분석이 멈춰 있습니다.</b> LLM을 부를 수 없어요: <span th:text="${engineError}"></span>
         <br><span class="small">설정을 고친 뒤 프로그램을 다시 실행하거나 <a href="/settings">설정 → LLM 연결 테스트</a>로 확인하세요. 대기 중인 커밋은 그대로 남아 있습니다.</span>
     </div>
+    <div class="flash error" th:if="${dataWarning}">
+        <b>원본 기록 보호</b> — <span th:text="${dataWarning}"></span>
+    </div>
     <div class="flash ok" th:if="${ok}" th:text="${ok}"></div>
     <div class="flash error" th:if="${error}" th:text="${error}"></div>
 </div>

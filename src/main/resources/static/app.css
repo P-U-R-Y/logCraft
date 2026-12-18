@@ -76,6 +76,8 @@ form.inline { display: inline; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-size: 12px; color: var(--quiet); font-weight: 600; }
+table.kv th { white-space: nowrap; width: 1%; }
+table.kv code { word-break: break-all; }
 
 .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--muted-soft); color: var(--quiet); white-space: nowrap; }
 .badge.상 { background: var(--ok-soft); color: var(--ok); }

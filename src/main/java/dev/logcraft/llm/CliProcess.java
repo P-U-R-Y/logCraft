@@ -104,6 +104,11 @@ public final class CliProcess {
         }
     }
 
+    /** Windows 기본 명령(icacls, whoami 등): 출력을 콘솔 인코딩으로 읽는다 */
+    public static Result runNative(List<String> cmd, long timeoutSeconds) throws IOException {
+        return run(cmd, null, null, timeoutSeconds, NATIVE);
+    }
+
     /** 짧게 끝나는 확인용 명령 (--version, --help). 실패하면 null */
     public static String quiet(List<String> cmd, Path workDir, long timeoutSeconds) {
         try {

@@ -1,6 +1,5 @@
 package dev.logcraft.config;
 
-import java.nio.file.attribute.PosixFilePermissions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,7 +33,7 @@ public final class AppHome {
     /** 정한 값을 시스템 속성으로 넘긴다. 이미 -Dlogcraft.home 으로 정했으면 그대로 쓴다 */
     public static Layout init() {
         Layout l = resolve(Path.of(System.getProperty("user.home")), System.getProperty("logcraft.home"));
-        restrictToOwner(l.home());
+        report = DataFolderGuard.protect(l.home());
         System.setProperty("logcraft.home", l.home().toString());
         System.setProperty("logcraft.db", l.dbBase().toString().replace('\\', '/'));
         System.setProperty("logcraft.db-user", l.user());
@@ -42,16 +41,13 @@ public final class AppHome {
         return l;
     }
 
-    /** macOS·Linux 에서는 데이터 폴더를 본인만 읽을 수 있게 (Windows 는 사용자 폴더 권한을 따른다) */
-    static void restrictToOwner(Path home) {
-        try {
-            Files.createDirectories(home);
-            if (Files.getFileStore(home).supportsFileAttributeView("posix")) {
-                Files.setPosixFilePermissions(home, PosixFilePermissions.fromString("rwx------"));
-            }
-        } catch (Exception e) {
-            log.debug("데이터 폴더 권한을 바꾸지 못했습니다: {}", e.toString());
-        }
+    private static volatile DataFolderGuard.Report report;
+
+    /** 이번 실행에서 데이터 폴더를 확인한 결과 (권한, 동기화 폴더). init 전에는 지금 확인한다 */
+    public static DataFolderGuard.Report report() {
+        DataFolderGuard.Report r = report;
+        if (r == null) report = r = DataFolderGuard.protect(home());
+        return r;
     }
 
     public static Path home() {

@@ -100,6 +100,18 @@ class WebFlowTest {
         }
 
         @Test
+        void dataFolderStatusOnSettings() throws Exception {
+            // 테스트 데이터 폴더(임시 폴더)는 동기화 폴더 밖이고 본인만 열 수 있다: 경고 없이 상태만
+            mvc.perform(get("/settings")).andExpect(status().isOk())
+                    .andExpect(model().attribute("dataHome", AppHome.home().toString()))
+                    .andExpect(model().attributeExists("dataAccess", "dataDbDir"))
+                    .andExpect(model().attribute("dataSync", nullValue()))
+                    .andExpect(model().attribute("dataWarning", nullValue()))
+                    .andExpect(content().string(containsString("데이터 폴더")))
+                    .andExpect(content().string(not(containsString("원본 기록 보호"))));
+        }
+
+        @Test
         void detailScreens() throws Exception {
             mvc.perform(get("/work-items/" + firstItem())).andExpect(status().isOk()).andExpect(view().name("work-item"))
                     .andExpect(model().attributeExists("w", "commits", "notes"));
