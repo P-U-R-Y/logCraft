@@ -20,12 +20,12 @@ import java.util.*;
 @Controller
 public class UsagePageController {
 
-    private final CommitMapper commits;
     private final UsageService usage;
+    private final StatusService status;
 
-    public UsagePageController(CommitMapper commits, UsageService usage) {
-        this.commits = commits;
+    public UsagePageController(UsageService usage, StatusService status) {
         this.usage = usage;
+        this.status = status;
     }
 
     @GetMapping("/usage")
@@ -36,9 +36,7 @@ public class UsagePageController {
         m.addAttribute("pg", new Page<>(usage.recent(size, Page.offset(pg, size)), pg, size, usage.countCalls()));
         m.addAttribute("pausedUntil", usage.pausedUntil());
         m.addAttribute("manualPaused", usage.isManuallyPaused());
-        m.addAttribute("pending", commits.countByStatus().stream()
-                .filter(x -> "PENDING".equals(String.valueOf(x.get("status"))))
-                .mapToLong(x -> ((Number) x.get("cnt")).longValue()).sum());
+        m.addAttribute("pending", status.commitCounts().getOrDefault("PENDING", 0L));
         m.addAttribute("taskLabels", TASK_LABELS);
         m.addAttribute("page", "usage");
         return "usage";

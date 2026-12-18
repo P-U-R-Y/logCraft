@@ -44,6 +44,36 @@ public class WorkItemService {
     }
 
     /** 아직 묶이지 않은 커밋으로 작업 후보를 만든다. 만든 작업 ID 목록을 돌려준다. */
+    // ------------------------------------------------------------ 조회 (화면용)
+    /** 작업 목록 한 쪽과 조건에 맞는 전체 개수 */
+    public record ListPage(List<WorkItem> items, long total) {}
+
+    public ListPage list(Long repoId, String status, int limit, int offset) {
+        return new ListPage(items.listPage(repoId, status, limit, offset), items.count(repoId, status));
+    }
+
+    public WorkItem require(long id) {
+        return dev.logcraft.support.NotFoundException.require(items.find(id), "작업 W" + id);
+    }
+
+    /** 없으면 null (진행 표시 이름처럼 없어도 되는 곳) */
+    public WorkItem find(long id) {
+        return items.find(id);
+    }
+
+    public List<dev.logcraft.domain.CommitLog> commitsOf(long id) {
+        return commits.findByWorkItem(id);
+    }
+
+    public List<WorkItemNote> notesOf(long id) {
+        return notes.findByWorkItem(id);
+    }
+
+    /** 아직 답하지 않은 보강 질문 */
+    public List<WorkItemNote> openQuestions() {
+        return notes.findOpen();
+    }
+
     public List<Long> suggest(long repoId, boolean summarize) {
         return suggest(repoId, summarize, null);
     }

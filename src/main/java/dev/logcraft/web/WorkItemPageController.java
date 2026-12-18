@@ -1,38 +1,29 @@
 package dev.logcraft.web;
 
-import dev.logcraft.config.AppProperties;
-import dev.logcraft.domain.*;
-import dev.logcraft.llm.ClaudeCliEngine;
-import dev.logcraft.llm.LlmRouter;
-import dev.logcraft.llm.LlmTask;
-import dev.logcraft.mapper.*;
-import dev.logcraft.service.*;
-import org.springframework.format.annotation.DateTimeFormat;
+import dev.logcraft.domain.Repo;
+import dev.logcraft.domain.WorkItem;
+import dev.logcraft.domain.WorkItemNote;
+import dev.logcraft.service.JobService;
+import dev.logcraft.service.RepoService;
+import dev.logcraft.service.WorkItemService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.time.LocalDate;
 import java.util.*;
 
-/** 작업 묶기·편집과 보강 질문 */
+/** 작업 화면: 묶음 제안, 일괄 처리·합치기, 작업 상세·고치기, 보강 질문 */
 @Controller
 public class WorkItemPageController {
 
-    private final RepoMapper repos;
-    private final CommitMapper commits;
-    private final WorkItemMapper items;
-    private final NoteMapper notes;
     private final WorkItemService workItems;
+    private final RepoService repos;
     private final JobService jobs;
 
-    public WorkItemPageController(RepoMapper repos, CommitMapper commits, WorkItemMapper items, NoteMapper notes, WorkItemService workItems, JobService jobs) {
-        this.repos = repos;
-        this.commits = commits;
-        this.items = items;
-        this.notes = notes;
+    public WorkItemPageController(WorkItemService workItems, RepoService repos, JobService jobs) {
         this.workItems = workItems;
+        this.repos = repos;
         this.jobs = jobs;
     }
 
@@ -40,12 +31,12 @@ public class WorkItemPageController {
     public String workItems(@RequestParam(required = false) Long repoId, @RequestParam(required = false) String status,
                             @RequestParam(required = false) Integer page, Model m) {
         int pg = Page.clamp(page), size = 20;
-        Page<WorkItem> result = new Page<>(items.listPage(repoId, status, size, Page.offset(pg, size)), pg, size,
-                items.count(repoId, status));
+        WorkItemService.ListPage found = workItems.list(repoId, status, size, Page.offset(pg, size));
+        Page<WorkItem> result = new Page<>(found.items(), pg, size, found.total());
         m.addAttribute("pg", result);
         m.addAttribute("items", result.items());
-        m.addAttribute("openQuestions", notes.findOpen().size());
-        m.addAttribute("repos", repos.findAll());
+        m.addAttribute("openQuestions", workItems.openQuestions().size());
+        m.addAttribute("repos", repos.list());
         m.addAttribute("repoId", repoId);
         m.addAttribute("status", Flash.nz(status));
         m.addAttribute("page", "work");
@@ -54,7 +45,7 @@ public class WorkItemPageController {
 
     @PostMapping("/work-items/suggest")
     public String suggest(@RequestParam long repoId, RedirectAttributes ra) {
-        Repo r = dev.logcraft.support.NotFoundException.require(repos.find(repoId), "저장소");
+        Repo r = repos.require(repoId);
         jobs.submit("작업 묶기: " + r.name, p -> {
             p.resultUrl("/work-items?repoId=" + repoId);
             List<Long> ids = workItems.suggest(repoId, true, p);
@@ -77,7 +68,7 @@ public class WorkItemPageController {
                 public void step(String m) { p.step(m); }
                 public void resultUrl(String u) { p.resultUrl(u); }
             };
-            for (Repo r : repos.findActive()) {
+            for (Repo r : repos.listActive()) {
                 total += workItems.suggest(r.id, true, acc).size();
                 base[0] += cur[0];
                 cur[0] = 0;
@@ -127,10 +118,10 @@ public class WorkItemPageController {
 
     @GetMapping("/work-items/{id}")
     public String workItem(@PathVariable long id, Model m) {
-        WorkItem w = dev.logcraft.support.NotFoundException.require(items.find(id), "작업 W" + id);
+        WorkItem w = workItems.require(id);
         m.addAttribute("w", w);
-        m.addAttribute("commits", commits.findByWorkItem(id));
-        m.addAttribute("notes", notes.findByWorkItem(id));
+        m.addAttribute("commits", workItems.commitsOf(id));
+        m.addAttribute("notes", workItems.notesOf(id));
         m.addAttribute("page", "work");
         return "work-item";
     }
@@ -155,7 +146,7 @@ public class WorkItemPageController {
 
     @PostMapping("/work-items/{id}/summarize")
     public String summarize(@PathVariable long id, RedirectAttributes ra) {
-        WorkItem w = items.find(id);
+        WorkItem w = workItems.find(id);
         jobs.submit("다시 요약: " + (w == null ? "W" + id : w.title), p -> {
             p.total(1);
             p.resultUrl("/work-items/" + id);
@@ -218,7 +209,7 @@ public class WorkItemPageController {
 
     @GetMapping("/questions")
     public String questions(Model m) {
-        List<WorkItemNote> open = notes.findOpen();
+        List<WorkItemNote> open = workItems.openQuestions();
         Map<Long, List<WorkItemNote>> byItem = new LinkedHashMap<>();
         for (WorkItemNote n : open) byItem.computeIfAbsent(n.workItemId, k -> new ArrayList<>()).add(n);
         m.addAttribute("byItem", byItem);

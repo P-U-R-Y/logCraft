@@ -92,6 +92,59 @@ public class DocumentService {
         return d;
     }
 
+    // ------------------------------------------------------------ 조회·저장
+    public List<Document> list() {
+        return docs.findAll();
+    }
+
+    public Document require(long id) {
+        return dev.logcraft.support.NotFoundException.require(docs.find(id), "문서");
+    }
+
+    /** 이 문서를 쓸 때 근거로 쓴 작업 (지워진 작업은 빠진다) */
+    public List<WorkItem> sources(long id) {
+        List<WorkItem> out = new java.util.ArrayList<>();
+        for (Long wid : docs.sourceIds(id)) {
+            WorkItem w = items.find(wid);
+            if (w != null) out.add(w);
+        }
+        return out;
+    }
+
+    /** 근거 작업 번호 (지워진 작업 번호도 그대로) */
+    public List<Long> sourceIds(long id) {
+        return docs.sourceIds(id);
+    }
+
+    /** 사용자가 고친 제목·본문 저장 */
+    public void save(long id, String title, String contentMd) {
+        Document d = require(id);
+        if (title == null || title.isBlank()) throw new IllegalArgumentException("제목을 적어 주세요");
+        if (title.length() > 300) throw new IllegalArgumentException("제목은 300자 안으로 적어 주세요");
+        if (contentMd != null && contentMd.length() > 200_000) throw new IllegalArgumentException("문서가 너무 깁니다 (20만 자 이하)");
+        d.title = title.strip();
+        d.contentMd = contentMd;
+        docs.update(d);
+    }
+
+    public void delete(long id) {
+        docs.delete(id);
+    }
+
+    /** 문서를 쓸 수 있는 언어인지 (화면이 백그라운드 작업을 맡기기 전에 바로 알려 주려고) */
+    public String requireLanguage(String lang) {
+        if (lang == null || !Document.LANGUAGES.containsKey(lang)) throw new IllegalArgumentException("지원하지 않는 언어입니다: " + lang);
+        return lang;
+    }
+
+    /** 이 문서를 그 언어로 옮길 수 있는지: 있는 문서이고, 지원하는 언어이며, 지금 언어와 달라야 한다 */
+    public void checkTranslatable(long id, String lang) {
+        Document src = require(id);
+        if (lang == null || !Document.LANGUAGES.containsKey(lang) || lang.equals(Document.normalizeLang(src.lang))) {
+            throw new IllegalArgumentException("옮길 언어를 다시 골라 주세요");
+        }
+    }
+
     /**
      * 이미 만든 문서를 다른 언어로 옮긴 새 문서를 만든다. 원본은 그대로 둔다.
      * 작업 기록에서 다시 쓰지 않고 지금 문서(직접 고친 내용 포함)를 옮기므로, 검토한 문장이 그대로 이어진다.

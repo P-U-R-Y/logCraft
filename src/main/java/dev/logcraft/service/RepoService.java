@@ -18,8 +18,11 @@ public class RepoService {
     private final RepoMapper repos;
     private final HookInstaller hooks;
     private final AppProperties app;
+    private final dev.logcraft.mapper.CommitMapper commits;
 
-    public RepoService(RepoMapper repos, HookInstaller hooks, AppProperties app, dev.logcraft.config.RuntimeConfig cfg) {
+    public RepoService(RepoMapper repos, HookInstaller hooks, AppProperties app, dev.logcraft.config.RuntimeConfig cfg,
+                       dev.logcraft.mapper.CommitMapper commits) {
+        this.commits = commits;
         this.cfg = cfg;
         this.repos = repos;
         this.hooks = hooks;
@@ -33,6 +36,43 @@ public class RepoService {
     private static final java.util.Set<String> WINDOWS_RESERVED = java.util.Set.of(
             "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
             "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9");
+
+    public java.util.List<Repo> list() {
+        return repos.findAll();
+    }
+
+    public java.util.List<Repo> listActive() {
+        return repos.findActive();
+    }
+
+    public Repo require(long id) {
+        return dev.logcraft.support.NotFoundException.require(repos.find(id), "저장소");
+    }
+
+    /** 저장소별로 '이 날짜 이전은 분석하지 않음'으로 건너뛴 커밋 수 */
+    public java.util.Map<Long, Integer> skippedCounts(java.util.List<Repo> list) {
+        java.util.Map<Long, Integer> out = new java.util.HashMap<>();
+        for (Repo r : list) out.put(r.id, commits.countSkippedByDate(r.id));
+        return out;
+    }
+
+    /** 활성·비활성을 바꾼다. @return 바꾼 뒤 활성이면 true */
+    public boolean toggleActive(long id) {
+        Repo r = require(id);
+        repos.setActive(id, !r.active);
+        return !r.active;
+    }
+
+    /** 저장소와 그 분석 기록을 지운다. 훅은 지울 수 있으면 지운다(폴더가 이미 없어도 기록은 지운다) */
+    public void delete(long id) {
+        require(id);
+        try {
+            uninstallHook(id);
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(RepoService.class).info("hook not removed for repo {}: {}", id, e.toString());
+        }
+        repos.delete(id);
+    }
 
     public Repo register(Repo r) throws IOException {
         if (r.localPath == null || r.localPath.isBlank()) throw new IllegalArgumentException("저장소 폴더 경로를 입력하세요");

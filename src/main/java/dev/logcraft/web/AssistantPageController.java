@@ -1,49 +1,38 @@
 package dev.logcraft.web;
 
-import dev.logcraft.config.AppProperties;
-import dev.logcraft.domain.*;
-import dev.logcraft.llm.ClaudeCliEngine;
-import dev.logcraft.llm.LlmRouter;
-import dev.logcraft.llm.LlmTask;
-import dev.logcraft.mapper.*;
-import dev.logcraft.service.*;
+import dev.logcraft.config.RuntimeConfig;
+import dev.logcraft.domain.AssistantMessage;
+import dev.logcraft.service.AssistantService;
+import dev.logcraft.service.SettingsService;
+import dev.logcraft.service.StatusService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
-import java.util.*;
+import java.util.List;
 
-/** AI 비서 화면 */
+/** 홈: AI 비서 대화와 '지금 상태' */
 @Controller
 public class AssistantPageController {
 
-    private final RepoMapper repos;
-    private final CommitMapper commits;
-    private final WorkItemMapper items;
-    private final NoteMapper notes;
-    private final SettingsMapper settings;
     private final AssistantService assistant;
-    private final LlmRouter llm;
+    private final StatusService status;
+    private final SettingsService settings;
     private final Markdown md;
-    private final UsageService usage;
-    private final dev.logcraft.config.RuntimeConfig cfg;
-    private final DocumentMapper docs;
+    private final RuntimeConfig cfg;
 
-    public AssistantPageController(DocumentMapper docs, dev.logcraft.config.RuntimeConfig cfg, RepoMapper repos, CommitMapper commits, WorkItemMapper items, NoteMapper notes, SettingsMapper settings, AssistantService assistant, LlmRouter llm, Markdown md, UsageService usage) {
-        this.repos = repos;
-        this.commits = commits;
-        this.items = items;
-        this.notes = notes;
-        this.settings = settings;
+    public AssistantPageController(AssistantService assistant, StatusService status, SettingsService settings,
+                                   Markdown md, RuntimeConfig cfg) {
         this.assistant = assistant;
-        this.llm = llm;
+        this.status = status;
+        this.settings = settings;
         this.md = md;
-        this.usage = usage;
         this.cfg = cfg;
-        this.docs = docs;
     }
 
     @GetMapping("/")
@@ -51,23 +40,20 @@ public class AssistantPageController {
         List<AssistantMessage> history = assistant.history();
         history.forEach(x -> x.html = md.html(x.content));
         m.addAttribute("history", history);
-        Map<String, Long> counts = new HashMap<>();
-        for (Map<String, Object> row : commits.countByStatus()) {
-            counts.put(String.valueOf(row.get("status")), ((Number) row.get("cnt")).longValue());
-        }
-        m.addAttribute("counts", counts);
-        m.addAttribute("repoCount", repos.findAll().size());
-        m.addAttribute("itemCount", items.count(null, null));
+        StatusService.Snapshot s = status.snapshot();
+        m.addAttribute("counts", s.commitCounts());
+        m.addAttribute("repoCount", s.repoCount());
+        m.addAttribute("itemCount", s.items());
+        m.addAttribute("openQuestions", s.openQuestions());
+        m.addAttribute("autoToday", s.autoToday());
+        m.addAttribute("autoLimit", s.autoLimit());
+        m.addAttribute("autoBlocked", s.autoBlocked());
+        m.addAttribute("manualPaused", s.paused());
+        m.addAttribute("llmOk", s.llmOk());
+        m.addAttribute("docCount", s.docCount());
         m.addAttribute("emails", settings.authorEmails());
-        m.addAttribute("engine", llm.describe());
-        m.addAttribute("openQuestions", notes.findOpen().size());
-        m.addAttribute("autoToday", usage.automaticCallsToday());
-        m.addAttribute("autoLimit", usage.settings().dailyAutoLimit());
-        m.addAttribute("autoBlocked", usage.automaticBlockedReason());
-        m.addAttribute("manualPaused", usage.isManuallyPaused());
+        m.addAttribute("engine", settings.engineDescription());
         m.addAttribute("quickPrompts", cfg.quickPrompts());
-        m.addAttribute("llmOk", usage.hasSuccessfulCall());
-        m.addAttribute("docCount", docs.count());
         m.addAttribute("page", "home");
         return "assistant";
     }

@@ -57,6 +57,20 @@ public class AnalysisService {
         this.props = app.analysis();
     }
 
+    /** 타임라인 검색 한 쪽과 전체 개수 */
+    public record SearchPage(java.util.List<dev.logcraft.domain.CommitLog> commits, long total) {}
+
+    public SearchPage search(Long repoId, java.time.LocalDate from, java.time.LocalDate to, String category,
+                             String resumeValue, String status, String q, int limit, int offset) {
+        return new SearchPage(commits.search(repoId, from, to, category, resumeValue, status, q, limit, offset),
+                commits.countSearch(repoId, from, to, category, resumeValue, status, q));
+    }
+
+    /** 예전 버전 프롬프트로 분석한 커밋을 다시 분석 대기로. 몇 개를 돌렸는지 */
+    public int resetOldPromptAnalyses() {
+        return commits.resetOldPrompt(Prompts.COMMIT_ANALYSIS.label());
+    }
+
     public boolean isRunning() {
         return running.get();
     }

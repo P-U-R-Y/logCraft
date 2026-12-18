@@ -1,12 +1,13 @@
 package dev.logcraft.web;
 
-import dev.logcraft.config.AppProperties;
-import dev.logcraft.domain.*;
-import dev.logcraft.llm.ClaudeCliEngine;
-import dev.logcraft.llm.LlmRouter;
-import dev.logcraft.llm.LlmTask;
-import dev.logcraft.mapper.*;
-import dev.logcraft.service.*;
+import dev.logcraft.config.RuntimeConfig;
+import dev.logcraft.domain.DocType;
+import dev.logcraft.domain.Document;
+import dev.logcraft.service.AiAssistService;
+import dev.logcraft.service.DocumentService;
+import dev.logcraft.service.DocumentTypes;
+import dev.logcraft.service.JobService;
+import dev.logcraft.support.UserMessages;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -14,27 +15,23 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
-import java.util.*;
 
-/** 문서 생성·편집 */
+/** 문서 화면: 만들기(백그라운드), 문서 종류, 보기·고치기, 다른 언어로 옮기기 */
 @Controller
 public class DocumentPageController {
 
-    private final dev.logcraft.service.AiAssistService assist;
-    private final dev.logcraft.service.DocumentTypes types;
-    private final WorkItemMapper items;
-    private final DocumentMapper docs;
     private final DocumentService documents;
+    private final DocumentTypes types;
+    private final AiAssistService assist;
     private final Markdown md;
     private final JobService jobs;
-    private final dev.logcraft.config.RuntimeConfig cfg;
+    private final RuntimeConfig cfg;
 
-    public DocumentPageController(dev.logcraft.service.AiAssistService assist, dev.logcraft.service.DocumentTypes types, WorkItemMapper items, DocumentMapper docs, DocumentService documents, Markdown md, JobService jobs, dev.logcraft.config.RuntimeConfig cfg) {
-        this.assist = assist;
-        this.types = types;
-        this.items = items;
-        this.docs = docs;
+    public DocumentPageController(DocumentService documents, DocumentTypes types, AiAssistService assist, Markdown md,
+                                  JobService jobs, RuntimeConfig cfg) {
         this.documents = documents;
+        this.types = types;
+        this.assist = assist;
         this.md = md;
         this.jobs = jobs;
         this.cfg = cfg;
@@ -42,7 +39,7 @@ public class DocumentPageController {
 
     @GetMapping("/documents")
     public String documents(Model m) {
-        m.addAttribute("docs", docs.findAll());
+        m.addAttribute("docs", documents.list());
         m.addAttribute("types", types.list());
         m.addAttribute("focusPresets", cfg.focusPresets());
         m.addAttribute("languages", Document.LANGUAGES);
@@ -62,11 +59,13 @@ public class DocumentPageController {
                            @RequestParam(defaultValue = "false") boolean highlightOnly,
                            @RequestParam(defaultValue = "ko") String lang,
                            RedirectAttributes ra) {
-        if (!Document.LANGUAGES.containsKey(lang)) {
-            ra.addFlashAttribute("error", "지원하지 않는 언어입니다: " + lang);
+        try {
+            documents.requireLanguage(lang);
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", UserMessages.of(e));
             return "redirect:/documents";
         }
-        String label = types.find(type).map(dev.logcraft.service.DocumentTypes.Kind::label).orElse(type);
+        String label = types.find(type).map(DocumentTypes.Kind::label).orElse(type);
         cfg.setDocLang(lang); // 다음에도 같은 언어를 기본으로
         jobs.submit("문서 만들기: " + label + ("ko".equals(lang) ? "" : " (" + Document.LANGUAGES.get(lang) + ")"), p -> {
             p.total(1);
@@ -105,17 +104,12 @@ public class DocumentPageController {
 
     @GetMapping("/documents/{id}")
     public String document(@PathVariable long id, Model m) {
-        Document d = dev.logcraft.support.NotFoundException.require(docs.find(id), "문서");
+        Document d = documents.require(id);
         m.addAttribute("d", d);
         m.addAttribute("html", md.html(d.contentMd));
         m.addAttribute("roleLabel", DocType.focusLabel(d.targetRole));
         m.addAttribute("languages", Document.LANGUAGES);
-        List<WorkItem> sources = new ArrayList<>();
-        for (Long wid : docs.sourceIds(id)) {
-            WorkItem w = items.find(wid);
-            if (w != null) sources.add(w);
-        }
-        m.addAttribute("sources", sources);
+        m.addAttribute("sources", documents.sources(id));
         m.addAttribute("page", "docs");
         return "document";
     }
@@ -124,13 +118,7 @@ public class DocumentPageController {
     public String saveDocument(@PathVariable long id, @RequestParam String title, @RequestParam String contentMd,
                                RedirectAttributes ra) {
         return Flash.act(ra, "/documents/" + id, () -> {
-            Document d = dev.logcraft.support.NotFoundException.require(docs.find(id), "문서");
-            if (title == null || title.isBlank()) throw new IllegalArgumentException("제목을 적어 주세요");
-            if (title.length() > 300) throw new IllegalArgumentException("제목은 300자 안으로 적어 주세요");
-            if (contentMd != null && contentMd.length() > 200_000) throw new IllegalArgumentException("문서가 너무 깁니다 (20만 자 이하)");
-            d.title = title.strip();
-            d.contentMd = contentMd;
-            docs.update(d);
+            documents.save(id, title, contentMd);
             return "저장했습니다";
         });
     }
@@ -138,9 +126,10 @@ public class DocumentPageController {
     /** 이 문서를 다른 언어로 옮긴 새 문서 만들기 (백그라운드, 끝나면 '결과 보기'로 새 문서) */
     @PostMapping("/documents/{id}/translate")
     public String translate(@PathVariable long id, @RequestParam String lang, RedirectAttributes ra) {
-        Document src = dev.logcraft.support.NotFoundException.require(docs.find(id), "문서");
-        if (!Document.LANGUAGES.containsKey(lang) || lang.equals(Document.normalizeLang(src.lang))) {
-            ra.addFlashAttribute("error", "옮길 언어를 다시 골라 주세요");
+        try {
+            documents.checkTranslatable(id, lang);
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", UserMessages.of(e));
             return "redirect:/documents/" + id;
         }
         jobs.submit("문서 번역: " + Document.LANGUAGES.get(lang), p -> {
@@ -157,7 +146,7 @@ public class DocumentPageController {
     @PostMapping("/documents/{id}/delete")
     public String deleteDocument(@PathVariable long id, RedirectAttributes ra) {
         return Flash.act(ra, "/documents", () -> {
-            docs.delete(id);
+            documents.delete(id);
             return "문서를 지웠습니다";
         });
     }

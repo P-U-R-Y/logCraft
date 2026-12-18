@@ -1,12 +1,12 @@
 package dev.logcraft.web;
 
-import dev.logcraft.config.AppProperties;
-import dev.logcraft.domain.*;
-import dev.logcraft.llm.ClaudeCliEngine;
-import dev.logcraft.llm.LlmRouter;
-import dev.logcraft.llm.LlmTask;
-import dev.logcraft.mapper.*;
-import dev.logcraft.service.*;
+import dev.logcraft.config.RuntimeConfig;
+import dev.logcraft.domain.Repo;
+import dev.logcraft.service.RepoService;
+import dev.logcraft.service.ScanService;
+import dev.logcraft.service.SettingsService;
+import dev.logcraft.service.SetupService;
+import dev.logcraft.support.UserMessages;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -14,37 +14,32 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
-import java.util.*;
+import java.util.List;
 
-/** 저장소 등록·스캔·훅 */
+/** 저장소 화면: 찾아서 등록, 고치기, 스캔·훅, 대기 커밋 건너뛰기 */
 @Controller
 public class RepoPageController {
 
-    private final RepoMapper repos;
-    private final CommitMapper commits;
-    private final SettingsMapper settings;
     private final RepoService repoService;
     private final ScanService scanService;
     private final SetupService setup;
-    private final dev.logcraft.config.RuntimeConfig cfg;
+    private final SettingsService settings;
+    private final RuntimeConfig cfg;
 
-    public RepoPageController(RepoMapper repos, CommitMapper commits, SettingsMapper settings, RepoService repoService, ScanService scanService, SetupService setup, dev.logcraft.config.RuntimeConfig cfg) {
-        this.repos = repos;
-        this.commits = commits;
-        this.settings = settings;
+    public RepoPageController(RepoService repoService, ScanService scanService, SetupService setup,
+                              SettingsService settings, RuntimeConfig cfg) {
         this.repoService = repoService;
         this.scanService = scanService;
         this.setup = setup;
+        this.settings = settings;
         this.cfg = cfg;
     }
 
     @GetMapping("/repos")
     public String repos(@RequestParam(required = false) String discover, Model m) {
-        List<Repo> all = repos.findAll();
+        List<Repo> all = repoService.list();
         m.addAttribute("repos", all);
-        Map<Long, Integer> skipped = new HashMap<>();
-        for (Repo r : all) skipped.put(r.id, commits.countSkippedByDate(r.id));
-        m.addAttribute("skipped", skipped);
+        m.addAttribute("skipped", repoService.skippedCounts(all));
         m.addAttribute("emails", settings.authorEmails());
         m.addAttribute("exportPath", cfg.exportPath());
         m.addAttribute("commonParents", setup.commonParents());
@@ -53,7 +48,7 @@ public class RepoPageController {
             try {
                 m.addAttribute("found", setup.discover(discover));
             } catch (Exception e) {
-                m.addAttribute("error", e.getMessage());
+                m.addAttribute("error", UserMessages.of(e));
             }
         }
         m.addAttribute("emailSuggestions", setup.suggestEmails());
@@ -138,21 +133,13 @@ public class RepoPageController {
 
     @PostMapping("/repos/{id}/toggle")
     public String toggle(@PathVariable long id, RedirectAttributes ra) {
-        return Flash.act(ra, "/repos", () -> {
-            Repo r = dev.logcraft.support.NotFoundException.require(repos.find(id), "저장소");
-            repos.setActive(id, !r.active);
-            return r.active ? "비활성화했습니다" : "활성화했습니다";
-        });
+        return Flash.act(ra, "/repos", () -> repoService.toggleActive(id) ? "활성화했습니다" : "비활성화했습니다");
     }
 
     @PostMapping("/repos/{id}/delete")
     public String deleteRepo(@PathVariable long id, RedirectAttributes ra) {
         return Flash.act(ra, "/repos", () -> {
-            try {
-                repoService.uninstallHook(id);
-            } catch (Exception ignore) {
-            }
-            repos.delete(id);
+            repoService.delete(id);
             return "저장소와 그 분석 기록을 지웠습니다";
         });
     }

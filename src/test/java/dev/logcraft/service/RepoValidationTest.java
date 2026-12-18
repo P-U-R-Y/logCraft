@@ -37,7 +37,7 @@ class RepoValidationTest {
             stored.add(r);
             return null;
         }).when(mapper).insert(any());
-        service = new RepoService(mapper, null, null, cfg);
+        service = new RepoService(mapper, null, null, cfg, mock(dev.logcraft.mapper.CommitMapper.class));
     }
 
     private static Path gitRepo(Path base, String name) throws Exception {

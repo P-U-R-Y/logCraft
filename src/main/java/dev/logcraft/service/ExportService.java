@@ -151,6 +151,21 @@ public class ExportService {
         }
     }
 
+    /**
+     * 미리보기 화면용 요약: 파일 목록과 상태별 개수.
+     * @param changes 실제로 커밋될 파일 수 (새 파일 + 바뀜 + 지움). 0 이면 내보내도 커밋하지 않는다
+     * @param compared 내보내기 저장소와 비교했는지 (저장소를 정하지 않았으면 false)
+     */
+    public record ExportPreview(List<PreviewFile> files, Map<String, Long> counts, long changes, boolean compared) {}
+
+    public ExportPreview previewSummary() throws IOException {
+        List<PreviewFile> files = previewChanges();
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (PreviewFile f : files) counts.merge(f.status().name(), 1L, Long::sum);
+        long changes = counts.getOrDefault("NEW", 0L) + counts.getOrDefault("CHANGED", 0L) + counts.getOrDefault("DELETE", 0L);
+        return new ExportPreview(files, counts, changes, !counts.containsKey("UNKNOWN"));
+    }
+
     /** 규칙 정제를 마친 글이 실제 파일에 쓰이는 모양 (LLM 다시 쓰기를 끈 경우) */
     String finalContent(String masked) {
         return HEADER + sanitizer.sanitize(masked).strip() + "\n";
