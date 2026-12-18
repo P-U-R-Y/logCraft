@@ -1,5 +1,6 @@
 package dev.logcraft.web;
 
+import dev.logcraft.domain.Status;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.domain.ExportLog;
 import dev.logcraft.service.ExportService;
@@ -37,7 +38,7 @@ public class ExportPageController {
             p.resultUrl("/settings");
             ExportLog l = export.export();
             p.step("완료");
-            if ("FAILED".equals(l.status)) throw new IllegalStateException("내보내기 실패: " + l.message);
+            if (Status.Export.FAILED.equals(l.status)) throw new IllegalStateException("내보내기 실패: " + l.message);
             return l.message;
         });
         ra.addFlashAttribute("ok", "백그라운드에서 내보내기를 시작했습니다");

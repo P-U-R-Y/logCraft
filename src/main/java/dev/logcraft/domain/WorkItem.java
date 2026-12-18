@@ -32,6 +32,6 @@ public class WorkItem {
     public Integer openQuestions;
 
     public boolean isConfirmed() {
-        return "CONFIRMED".equals(status);
+        return Status.Work.CONFIRMED.equals(status);
     }
 }

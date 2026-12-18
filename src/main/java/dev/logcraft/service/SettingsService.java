@@ -1,6 +1,7 @@
 package dev.logcraft.service;
 
 import dev.logcraft.config.RuntimeConfig;
+import dev.logcraft.config.RuntimeConfig.Keys;
 import dev.logcraft.domain.ExportLog;
 import dev.logcraft.domain.MaskRule;
 import dev.logcraft.domain.Repo;
@@ -31,11 +32,12 @@ import java.util.regex.PatternSyntaxException;
 public class SettingsService {
 
     /** 동작 설정 화면에서 받는 값 (이 밖의 이름은 무시한다) */
-    static final List<String> RUNTIME_FIELDS = List.of("commit-engine", "writer-engine", "claude-path", "claude-model",
-            "claude-commit-model", "anthropic-model", "anthropic-commit-model", "codex-path", "codex-model",
-            "ollama-base-url", "ollama-model", "batch-size", "export-path", "export-time", "roles", "quick-prompts");
+    static final List<String> RUNTIME_FIELDS = List.of(Keys.COMMIT_ENGINE, Keys.WRITER_ENGINE, Keys.CLAUDE_PATH,
+            Keys.CLAUDE_MODEL, Keys.CLAUDE_COMMIT_MODEL, Keys.ANTHROPIC_MODEL, Keys.ANTHROPIC_COMMIT_MODEL, Keys.CODEX_PATH,
+            Keys.CODEX_MODEL, Keys.OLLAMA_BASE_URL, Keys.OLLAMA_MODEL, Keys.BATCH_SIZE, Keys.EXPORT_PATH, Keys.EXPORT_TIME,
+            Keys.ROLES, Keys.QUICK_PROMPTS);
     /** 체크박스: 체크하지 않으면 값이 오지 않으므로 없으면 false 로 저장한다 */
-    static final List<String> RUNTIME_CHECKBOXES = List.of("export-enabled", "export-push", "export-llm-rewrite");
+    static final List<String> RUNTIME_CHECKBOXES = List.of(Keys.EXPORT_ENABLED, Keys.EXPORT_PUSH, Keys.EXPORT_LLM_REWRITE);
 
     private static final Pattern EMAIL = Pattern.compile("[^\\s@]{1,64}@[^\\s@]{1,190}\\.[^\\s@]{1,63}");
     private static final int MASK_MAX = 200;
@@ -141,18 +143,18 @@ public class SettingsService {
         }
         for (String k : RUNTIME_CHECKBOXES) v.put(k, String.valueOf(form.containsKey(k)));
 
-        for (String e : List.of("commit-engine", "writer-engine")) {
+        for (String e : List.of(Keys.COMMIT_ENGINE, Keys.WRITER_ENGINE)) {
             if (v.get(e) != null && !cfg.engines().contains(v.get(e))) {
                 throw new IllegalArgumentException("알 수 없는 엔진: " + v.get(e));
             }
         }
-        RuntimeConfig.validateClaudePath(v.get("claude-path"));
-        RuntimeConfig.validateToolPath(v.get("codex-path"), "codex");
-        String t = v.getOrDefault("export-time", "");
+        RuntimeConfig.validateClaudePath(v.get(Keys.CLAUDE_PATH));
+        RuntimeConfig.validateToolPath(v.get(Keys.CODEX_PATH), "codex");
+        String t = v.getOrDefault(Keys.EXPORT_TIME, "");
         if (!t.isBlank() && !t.matches("\\d{2}:\\d{2}")) throw new IllegalArgumentException("내보내기 시각은 23:00 처럼 적어 주세요");
-        String bs = v.getOrDefault("batch-size", "");
+        String bs = v.getOrDefault(Keys.BATCH_SIZE, "");
         if (!bs.isBlank() && !bs.matches("\\d{1,2}")) throw new IllegalArgumentException("한 번에 분석할 커밋 수는 1~50 사이 숫자로 적어 주세요");
-        validateExportPath(v.getOrDefault("export-path", ""));
+        validateExportPath(v.getOrDefault(Keys.EXPORT_PATH, ""));
         cfg.save(v);
     }
 

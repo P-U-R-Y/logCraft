@@ -1,5 +1,6 @@
 package dev.logcraft.service;
 
+import dev.logcraft.domain.Status;
 import dev.logcraft.config.AppProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -113,7 +114,7 @@ public class Jobs {
         if (lastExportDate == null) {
             // 다시 켰을 때 오늘 이미 내보냈으면 또 하지 않는다
             lastExportDate = settings.recentExports().stream()
-                    .filter(l -> !"FAILED".equals(l.status))
+                    .filter(l -> !Status.Export.FAILED.equals(l.status))
                     .map(l -> l.exportedAt.toLocalDate()).filter(today::equals).findFirst().orElse(null);
         }
         if (!cfg.exportEnabled() || today.equals(lastExportDate)) return;
@@ -123,7 +124,7 @@ public class Jobs {
         jobs.submit("자동 내보내기", p -> {
             p.resultUrl("/settings");
             dev.logcraft.domain.ExportLog l = export.export();
-            if ("FAILED".equals(l.status)) throw new IllegalStateException(l.message);
+            if (Status.Export.FAILED.equals(l.status)) throw new IllegalStateException(l.message);
             return l.message;
         });
     }

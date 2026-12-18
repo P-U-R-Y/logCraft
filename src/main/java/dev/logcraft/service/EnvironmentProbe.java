@@ -144,16 +144,16 @@ public class EnvironmentProbe {
             throw new IllegalStateException("쓸 수 있는 AI 도구를 찾지 못했습니다. 아래 안내대로 하나를 설치·로그인한 뒤 '다시 감지'를 누르세요");
         }
         Map<String, String> v = new LinkedHashMap<>();
-        v.put("writer-engine", r.recommended());
+        v.put(RuntimeConfig.Keys.WRITER_ENGINE, r.recommended());
         String commit = r.recommended();
         if (localOnlyForCode) {
             if (r.tool("ollama").map(Tool::available).orElse(false)) commit = "ollama";
             else throw new IllegalStateException("코드를 PC 밖으로 보내지 않으려면 Ollama 가 필요합니다. Ollama 를 실행한 뒤 다시 시도하세요");
         }
-        v.put("commit-engine", commit);
+        v.put(RuntimeConfig.Keys.COMMIT_ENGINE, commit);
         if ("ollama".equals(commit) || "ollama".equals(r.recommended())) {
             List<String> models = ollamaModels();
-            if (!models.isEmpty() && !models.contains(cfg.ollamaModel())) v.put("ollama-model", models.get(0));
+            if (!models.isEmpty() && !models.contains(cfg.ollamaModel())) v.put(RuntimeConfig.Keys.OLLAMA_MODEL, models.get(0));
         }
         cfg.save(v);
         String label = r.recommendedLabel();

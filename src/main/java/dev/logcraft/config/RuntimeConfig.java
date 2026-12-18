@@ -13,6 +13,38 @@ import java.util.*;
 @Component
 public class RuntimeConfig {
 
+    /** 화면에서 바꿀 수 있는 설정의 이름 (DB settings 표의 cfg.이름). 이 밖의 이름은 저장하지 않는다 */
+    public static final class Keys {
+        public static final String COMMIT_ENGINE = "commit-engine";
+        public static final String WRITER_ENGINE = "writer-engine";
+        public static final String CLAUDE_PATH = "claude-path";
+        public static final String CLAUDE_MODEL = "claude-model";
+        public static final String CLAUDE_COMMIT_MODEL = "claude-commit-model";
+        public static final String ANTHROPIC_MODEL = "anthropic-model";
+        public static final String ANTHROPIC_COMMIT_MODEL = "anthropic-commit-model";
+        public static final String CODEX_PATH = "codex-path";
+        public static final String CODEX_MODEL = "codex-model";
+        public static final String OLLAMA_BASE_URL = "ollama-base-url";
+        public static final String OLLAMA_MODEL = "ollama-model";
+        public static final String BATCH_SIZE = "batch-size";
+        public static final String EXPORT_PATH = "export-path";
+        public static final String EXPORT_TIME = "export-time";
+        public static final String EXPORT_ENABLED = "export-enabled";
+        public static final String EXPORT_PUSH = "export-push";
+        public static final String EXPORT_LLM_REWRITE = "export-llm-rewrite";
+        public static final String ROLES = "roles";
+        public static final String QUICK_PROMPTS = "quick-prompts";
+        public static final String THEME = "theme";
+        public static final String DOC_LANG = "doc-lang";
+
+        public static final java.util.Set<String> ALL = java.util.Set.of(
+                COMMIT_ENGINE, WRITER_ENGINE, CLAUDE_PATH, CLAUDE_MODEL, CLAUDE_COMMIT_MODEL, ANTHROPIC_MODEL, ANTHROPIC_COMMIT_MODEL, CODEX_PATH, CODEX_MODEL, OLLAMA_BASE_URL, OLLAMA_MODEL, BATCH_SIZE, EXPORT_PATH, EXPORT_TIME, EXPORT_ENABLED, EXPORT_PUSH, EXPORT_LLM_REWRITE, ROLES, QUICK_PROMPTS, THEME, DOC_LANG);
+
+        private Keys() {
+        }
+    }
+
+
     public static final List<String> ENGINES = List.of("claude-cli", "codex-cli", "anthropic", "ollama", "mock");
     /** AI 비서 화면의 빠른 질문 기본값 ('버튼 이름 | 질문' 한 줄에 하나) */
     public static final String DEFAULT_QUICK_PROMPTS = String.join("\n",
@@ -58,16 +90,16 @@ public class RuntimeConfig {
 
     // ------------------------------------------------------------ LLM
     public String commitEngine() {
-        return or(get("commit-engine"), app.llm().commitEngine());
+        return or(get(Keys.COMMIT_ENGINE), app.llm().commitEngine());
     }
 
     public String writerEngine() {
-        return or(get("writer-engine"), app.llm().writerEngine());
+        return or(get(Keys.WRITER_ENGINE), app.llm().writerEngine());
     }
 
     /** 화면에서 적은 claude 경로. 비어 있으면 null (자동으로 찾기 / yml 값) */
     public String claudePath() {
-        return get("claude-path");
+        return get(Keys.CLAUDE_PATH);
     }
 
     /**
@@ -107,47 +139,47 @@ public class RuntimeConfig {
     /** 화면에서 적은 codex 경로. 비어 있으면 null (자동으로 찾기 / yml 값) */
     public String codexPath() {
         String yml = app.llm().codexCli() == null ? null : app.llm().codexCli().path();
-        return or(get("codex-path"), yml == null || yml.isBlank() ? null : yml.trim());
+        return or(get(Keys.CODEX_PATH), yml == null || yml.isBlank() ? null : yml.trim());
     }
 
     public String codexModel() {
         String yml = app.llm().codexCli() == null ? null : app.llm().codexCli().model();
-        return or(get("codex-model"), yml);
+        return or(get(Keys.CODEX_MODEL), yml);
     }
 
     /** 사용자가 엔진을 직접 정한 적이 있는지 (없으면 처음 실행 때 자동 감지 결과를 적용) */
     public boolean engineChosen() {
-        return get("commit-engine") != null;
+        return get(Keys.COMMIT_ENGINE) != null;
     }
 
     public String claudeModel() {
-        return or(get("claude-model"), app.llm().claudeCli().model());
+        return or(get(Keys.CLAUDE_MODEL), app.llm().claudeCli().model());
     }
 
     public String claudeCommitModel() {
-        return or(get("claude-commit-model"), app.llm().claudeCli().commitModel());
+        return or(get(Keys.CLAUDE_COMMIT_MODEL), app.llm().claudeCli().commitModel());
     }
 
     public String anthropicModel() {
-        return or(get("anthropic-model"), app.llm().anthropic().model());
+        return or(get(Keys.ANTHROPIC_MODEL), app.llm().anthropic().model());
     }
 
     public String anthropicCommitModel() {
-        return or(get("anthropic-commit-model"), app.llm().anthropic().commitModel());
+        return or(get(Keys.ANTHROPIC_COMMIT_MODEL), app.llm().anthropic().commitModel());
     }
 
     public String ollamaBaseUrl() {
-        return or(get("ollama-base-url"), app.llm().ollama().baseUrl());
+        return or(get(Keys.OLLAMA_BASE_URL), app.llm().ollama().baseUrl());
     }
 
     public String ollamaModel() {
-        return or(get("ollama-model"), app.llm().ollama().model());
+        return or(get(Keys.OLLAMA_MODEL), app.llm().ollama().model());
     }
 
     // ------------------------------------------------------------ 분석
     public int batchSize() {
         try {
-            String v = get("batch-size");
+            String v = get(Keys.BATCH_SIZE);
             return v == null ? app.analysis().batchSize() : Math.max(1, Math.min(50, Integer.parseInt(v)));
         } catch (NumberFormatException e) {
             return app.analysis().batchSize();
@@ -158,7 +190,7 @@ public class RuntimeConfig {
     /** 자동 내보내기. 내보내기 저장소를 정하지 않았으면 켜 두어도 하지 않는다 */
     public boolean exportEnabled() {
         if (!exportConfigured()) return false;
-        String v = get("export-enabled");
+        String v = get(Keys.EXPORT_ENABLED);
         return v == null ? app.export().enabled() : Boolean.parseBoolean(v);
     }
 
@@ -169,16 +201,16 @@ public class RuntimeConfig {
 
     public String exportPath() {
         String yml = app.export().localPath();
-        return or(get("export-path"), yml == null || yml.isBlank() ? null : yml.trim());
+        return or(get(Keys.EXPORT_PATH), yml == null || yml.isBlank() ? null : yml.trim());
     }
 
     public boolean exportPush() {
-        String v = get("export-push");
+        String v = get(Keys.EXPORT_PUSH);
         return v == null ? app.export().push() : Boolean.parseBoolean(v);
     }
 
     public boolean exportLlmRewrite() {
-        String v = get("export-llm-rewrite");
+        String v = get(Keys.EXPORT_LLM_REWRITE);
         return v == null ? app.export().llmRewrite() : Boolean.parseBoolean(v);
     }
 
@@ -187,35 +219,35 @@ public class RuntimeConfig {
 
     /** 화면 테마: system(OS 설정을 따름, 기본) / light / dark */
     public String theme() {
-        String v = get("theme");
+        String v = get(Keys.THEME);
         return v != null && THEMES.contains(v) ? v : "system";
     }
 
     public void setTheme(String theme) {
         if (!THEMES.contains(theme)) throw new IllegalArgumentException("테마는 system, light, dark 중 하나입니다");
-        save(Map.of("theme", theme));
+        save(Map.of(Keys.THEME, theme));
     }
 
     /** 문서 만들기에서 마지막으로 고른 작성 언어 (다음에 기본으로 고른다) */
     public String docLang() {
-        String v = get("doc-lang");
+        String v = get(Keys.DOC_LANG);
         return v == null ? "ko" : v;
     }
 
     public void setDocLang(String lang) {
-        save(Map.of("doc-lang", lang));
+        save(Map.of(Keys.DOC_LANG, lang));
     }
 
     /** 하루 한 번 자동 내보내기 시각 (HH:mm) */
     public String exportTime() {
         String yml = app.export().time();
-        return or(get("export-time"), yml == null || yml.isBlank() ? "23:00" : yml.trim());
+        return or(get(Keys.EXPORT_TIME), yml == null || yml.isBlank() ? "23:00" : yml.trim());
     }
 
     // ------------------------------------------------------------ 문서
     /** 문서를 만들 때 고를 수 있는 '강조할 관점' 목록 (한 줄에 하나, 기본은 비어 있음. 문서 화면에서 직접 적어도 됨) */
     public List<String> focusPresets() {
-        String v = get("roles"); // 예전 이름의 키를 그대로 쓴다
+        String v = get(Keys.ROLES); // 예전 이름의 키를 그대로 쓴다
         List<String> out = new ArrayList<>();
         if (v != null) for (String line : v.split("\\R")) if (!line.isBlank()) out.add(line.trim());
         return out;
@@ -238,12 +270,15 @@ public class RuntimeConfig {
     }
 
     public String quickPromptsText() {
-        String v = get("quick-prompts");
+        String v = get(Keys.QUICK_PROMPTS);
         return v == null ? DEFAULT_QUICK_PROMPTS : v;
     }
 
     // ------------------------------------------------------------ 저장
     public void save(Map<String, String> values) {
+        for (String k : values.keySet()) {
+            if (!Keys.ALL.contains(k)) throw new IllegalArgumentException("알 수 없는 설정 이름: " + k);
+        }
         for (Map.Entry<String, String> e : values.entrySet()) {
             store.setSetting("cfg." + e.getKey(), e.getValue() == null ? "" : e.getValue().trim());
         }

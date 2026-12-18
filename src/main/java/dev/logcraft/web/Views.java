@@ -1,5 +1,6 @@
 package dev.logcraft.web;
 
+import dev.logcraft.domain.Status;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
@@ -76,13 +77,13 @@ public class Views {
     public String statusLabel(String s) {
         if (s == null) return "";
         return switch (s) {
-            case "PENDING" -> "분석 대기";
-            case "DONE" -> "분석 완료";
-            case "SKIPPED" -> "분석 제외";
-            case "FAILED" -> "실패";
+            case Status.Commit.PENDING -> "분석 대기";
+            case Status.Commit.DONE -> "분석 완료";
+            case Status.Commit.SKIPPED -> "분석 제외";
+            case Status.Commit.FAILED -> "실패";
             case "SUPERSEDED" -> "대체됨";
-            case "DRAFT" -> "초안";
-            case "CONFIRMED" -> "확정";
+            case Status.Work.DRAFT -> "초안";
+            case Status.Work.CONFIRMED -> "확정";
             default -> s;
         };
     }

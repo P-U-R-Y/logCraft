@@ -85,7 +85,7 @@ public class DemoSeeder implements ApplicationRunner {
         Path repoDir = createRepository(s, sampleRoot.resolve(root.path("repo").path("name").asString("")));
 
         settings.addAuthorEmail(root.path("author").path("email").asString(""));
-        cfg.save(Map.of("commit-engine", "demo", "writer-engine", "demo", "batch-size", "50"));
+        cfg.save(Map.of(RuntimeConfig.Keys.COMMIT_ENGINE, "demo", RuntimeConfig.Keys.WRITER_ENGINE, "demo", RuntimeConfig.Keys.BATCH_SIZE, "50"));
 
         Repo r = new Repo();
         r.localPath = repoDir.toString();

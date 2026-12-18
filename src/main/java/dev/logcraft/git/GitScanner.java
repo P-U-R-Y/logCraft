@@ -1,5 +1,6 @@
 package dev.logcraft.git;
 
+import dev.logcraft.domain.Status;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import dev.logcraft.config.AppProperties;
@@ -255,7 +256,7 @@ public class GitScanner {
         log.insertions = ins;
         log.deletions = del;
         // 바뀐 파일이 모두 제외 대상(lock 파일 등)이거나 아예 없으면 분석하지 않는다
-        log.summaryStatus = (files.isEmpty() || allExcluded) ? "SKIPPED" : "PENDING";
+        log.summaryStatus = (files.isEmpty() || allExcluded) ? Status.Commit.SKIPPED : Status.Commit.PENDING;
     }
 
     /** LLM에 넣을 diff 텍스트. 제외 파일은 이름만, 파일별·전체 길이를 자른다. */

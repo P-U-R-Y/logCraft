@@ -1,5 +1,6 @@
 package dev.logcraft.service;
 
+import dev.logcraft.domain.Status;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -238,8 +239,8 @@ public class WorkItemService {
     public int bulk(String action, List<Long> ids) {
         if (ids == null || ids.isEmpty()) throw new IllegalArgumentException("작업을 하나 이상 고르세요");
         return switch (action) {
-            case "confirm" -> items.setFlag("status", "CONFIRMED", ids);
-            case "draft" -> items.setFlag("status", "DRAFT", ids);
+            case "confirm" -> items.setFlag("status", Status.Work.CONFIRMED, ids);
+            case "draft" -> items.setFlag("status", Status.Work.DRAFT, ids);
             case "resume-on" -> items.setFlag("resume_candidate", true, ids);
             case "resume-off" -> items.setFlag("resume_candidate", false, ids);
             case "export-on" -> items.setFlag("exportable", true, ids);
@@ -249,7 +250,7 @@ public class WorkItemService {
     }
 
     public void setConfirmed(long id, boolean confirmed) {
-        items.setStatus(id, confirmed ? "CONFIRMED" : "DRAFT");
+        items.setStatus(id, confirmed ? Status.Work.CONFIRMED : Status.Work.DRAFT);
     }
 
     @Transactional

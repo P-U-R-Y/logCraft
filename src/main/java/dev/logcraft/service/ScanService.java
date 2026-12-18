@@ -1,5 +1,6 @@
 package dev.logcraft.service;
 
+import dev.logcraft.domain.Status;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.domain.CommitLog;
 import dev.logcraft.domain.Repo;
@@ -73,7 +74,7 @@ public class ScanService {
             int added = 0, skipped = 0;
             for (CommitLog c : r.newCommits()) {
                 added += commits.insertIgnore(c);
-                if ("SKIPPED".equals(c.summaryStatus)) skipped++;
+                if (Status.Commit.SKIPPED.equals(c.summaryStatus)) skipped++;
             }
             if (!r.superseded().isEmpty()) {
                 List<Long> touched = commits.workItemsOf(r.superseded());

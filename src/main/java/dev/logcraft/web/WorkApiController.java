@@ -1,5 +1,6 @@
 package dev.logcraft.web;
 
+import dev.logcraft.domain.Status;
 import dev.logcraft.domain.DocType;
 import dev.logcraft.domain.Document;
 import dev.logcraft.domain.WorkItem;
@@ -40,7 +41,7 @@ public class WorkApiController extends ApiSupport {
     public Map<String, Object> updateWorkItem(@PathVariable long id, @RequestBody WorkItem w) {
         w.id = id;
         workItems.updateEditable(w);
-        if (w.status != null) workItems.setConfirmed(id, "CONFIRMED".equals(w.status));
+        if (w.status != null) workItems.setConfirmed(id, Status.Work.CONFIRMED.equals(w.status));
         return Map.of("ok", true);
     }
 

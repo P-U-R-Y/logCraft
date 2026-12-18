@@ -211,7 +211,7 @@ public class ExportService {
     public ExportLog export() {
         if (!lock.tryLock()) {
             ExportLog busy = new ExportLog();
-            busy.status = "FAILED";
+            busy.status = Status.Export.FAILED;
             busy.message = "이미 내보내는 중입니다";
             return busy;
         }
@@ -283,10 +283,10 @@ public class ExportService {
                 if (tracking && ahead(root) > 0) {
                     // 지난번에 커밋만 되고 push 가 실패한 것이 남아 있으면 이번에 올린다
                     push(root);
-                    result.status = "PUSHED";
+                    result.status = Status.Export.PUSHED;
                     result.message = "바뀐 내용은 없고, 지난번에 올리지 못한 커밋을 push 했습니다";
                 } else {
-                    result.status = "NO_CHANGE";
+                    result.status = Status.Export.NO_CHANGE;
                     result.message = "바뀐 내용이 없습니다";
                 }
             } else {
@@ -297,16 +297,16 @@ public class ExportService {
                 result.gitCommitHash = git(root, "rev-parse", "HEAD").trim();
                 if (cfg.exportPush()) {
                     push(root);
-                    result.status = "PUSHED";
+                    result.status = Status.Export.PUSHED;
                     result.message = "커밋하고 push 했습니다 (" + changed.size() + "개 파일)";
                 } else {
-                    result.status = "COMMITTED";
+                    result.status = Status.Export.COMMITTED;
                     result.message = "커밋했습니다 (push 꺼짐)";
                 }
             }
         } catch (Exception e) {
             log.warn("export failed: {}", e.getMessage());
-            result.status = "FAILED";
+            result.status = Status.Export.FAILED;
             result.message = explainGitError(e.getMessage(), cfg.exportPath());
         } finally {
             ArrayNode files = om.createArrayNode();

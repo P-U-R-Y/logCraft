@@ -1,5 +1,6 @@
 package dev.logcraft.service;
 
+import dev.logcraft.domain.Status;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -47,7 +48,7 @@ public class JobService {
         public final long id;
         public final String label;
         public final OffsetDateTime startedAt = OffsetDateTime.now();
-        public volatile String status = "QUEUED"; // QUEUED / RUNNING / DONE / FAILED
+        public volatile String status = Status.Job.QUEUED; // QUEUED / RUNNING / DONE / FAILED
         public volatile int done;
         public volatile int total;
         public volatile String message = "대기 중";
@@ -76,7 +77,7 @@ public class JobService {
         }
 
         public boolean isActive() {
-            return "QUEUED".equals(status) || "RUNNING".equals(status);
+            return Status.Job.QUEUED.equals(status) || Status.Job.RUNNING.equals(status);
         }
 
         public int percent() {
@@ -91,15 +92,15 @@ public class JobService {
             while (jobs.size() > KEEP) jobs.removeLast();
         }
         executor.submit(() -> {
-            job.status = "RUNNING";
+            job.status = Status.Job.RUNNING;
             job.message = "시작";
             try {
                 String result = work.run(job);
                 job.message = result == null ? "완료" : result;
-                job.status = "DONE";
+                job.status = Status.Job.DONE;
             } catch (Exception e) {
                 job.message = dev.logcraft.support.UserMessages.of(e);
-                job.status = "FAILED";
+                job.status = Status.Job.FAILED;
                 log.warn("background job '{}' failed: {}", label, job.message);
             } finally {
                 job.finishedAt = OffsetDateTime.now();

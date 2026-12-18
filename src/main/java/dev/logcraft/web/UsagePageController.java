@@ -36,7 +36,7 @@ public class UsagePageController {
         m.addAttribute("pg", new Page<>(usage.recent(size, Page.offset(pg, size)), pg, size, usage.countCalls()));
         m.addAttribute("pausedUntil", usage.pausedUntil());
         m.addAttribute("manualPaused", usage.isManuallyPaused());
-        m.addAttribute("pending", status.commitCounts().getOrDefault("PENDING", 0L));
+        m.addAttribute("pending", status.commitCounts().getOrDefault(Status.Commit.PENDING, 0L));
         m.addAttribute("taskLabels", TASK_LABELS);
         m.addAttribute("page", "usage");
         return "usage";

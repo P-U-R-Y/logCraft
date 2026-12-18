@@ -1,5 +1,6 @@
 package dev.logcraft.web;
 
+import dev.logcraft.domain.Status;
 import dev.logcraft.service.JobService;
 import dev.logcraft.service.StatusService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,9 +33,9 @@ public class StatusApiController extends ApiSupport {
     public Map<String, Object> status() {
         StatusService.Snapshot s = status.snapshot();
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("done", s.count("DONE"));
-        m.put("pending", s.count("PENDING"));
-        m.put("failed", s.count("FAILED"));
+        m.put("done", s.count(Status.Commit.DONE));
+        m.put("pending", s.count(Status.Commit.PENDING));
+        m.put("failed", s.count(Status.Commit.FAILED));
         m.put("items", s.items());
         m.put("openQuestions", s.openQuestions());
         m.put("autoToday", s.autoToday());
