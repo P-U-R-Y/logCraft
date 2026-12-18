@@ -193,6 +193,6 @@ pip install playwright pillow && python -m playwright install chromium
 python scripts/capture_screenshots.py
 ```
 
-Java 17 · Spring Boot 3.5 · MyBatis · H2 · Flyway · JGit · Thymeleaf
+Java 17 · Spring Boot 4.1 · MyBatis · H2 · Flyway · JGit · Thymeleaf
 
 구조와 설계 결정: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · 프롬프트 관리: [docs/PROMPTS.md](docs/PROMPTS.md) · 변경 이력: [CHANGELOG.md](CHANGELOG.md)

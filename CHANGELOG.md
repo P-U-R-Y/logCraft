@@ -3,6 +3,26 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.7.0] - 2026-12-18 — Spring Boot 4.1
+
+화면과 기능은 그대로이고, 오픈소스 지원이 끝난 Spring Boot 3.5 를 지원 중인 4.1 로 올렸다.
+
+### 바뀐 점
+- Spring Boot 3.5.16 → 4.1.4 (Spring Framework 7, Tomcat 11, Jakarta EE 11), Java 17 그대로
+- MyBatis 스타터 3.0.5 → 4.1.0, Flyway 12 (Boot 4 의 별도 스타터 `spring-boot-starter-flyway`)
+- Jackson 2 → 3 (`tools.jackson`). JSON API 응답 형식은 그대로 (속성 순서만 알파벳순)
+- H2 는 2.3.232 로 고정 — 쓰던 DB 파일을 그대로 열고, 예전 버전으로 되돌려도 열림 (1.6.2 가 만든 DB 로 확인)
+
+### 고침 (업그레이드하며 확인한 것)
+- 이름이 바뀐 설정: `server.error.*` → `spring.web.error.*`, `server.servlet.encoding.*` → `spring.servlet.encoding.*`.
+  옛 이름은 조용히 무시되어 오류 화면 설정(스택 숨김 등)이 빠질 뻔했다
+- Jackson 3 는 객체·배열 값을 글자로 읽으면 예외를 던지고(2 는 빈 글자), JSON 뒤의 글자도 실패로 본다.
+  LLM 출력을 예전처럼 너그럽게 읽도록 맞춤 (`asString("")`, `fail-on-trailing-tokens: false`)
+- Jackson 3 의 파싱 오류는 unchecked 라, IOException 만 잡던 CLI 출력 해석부를 JacksonException 으로
+
+### 직접 바꾼 설정 파일이 있다면
+- `config/application.yml` 에 `server.error.*` 나 `server.servlet.encoding.*` 를 적었다면 위 새 이름으로 바꾸세요 (`server.port` 는 그대로)
+
 ## [1.6.2] - 2026-12-18
 
 ### 고침
