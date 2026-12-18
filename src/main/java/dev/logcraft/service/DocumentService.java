@@ -92,6 +92,34 @@ public class DocumentService {
         return d;
     }
 
+    /**
+     * 이미 만든 문서를 다른 언어로 옮긴 새 문서를 만든다. 원본은 그대로 둔다.
+     * 작업 기록에서 다시 쓰지 않고 지금 문서(직접 고친 내용 포함)를 옮기므로, 검토한 문장이 그대로 이어진다.
+     */
+    public Document translate(long id, String lang) {
+        Document src = dev.logcraft.support.NotFoundException.require(docs.find(id), "문서");
+        if (!Document.LANGUAGES.containsKey(lang)) throw new IllegalArgumentException("지원하지 않는 언어입니다: " + lang);
+        if (lang.equals(Document.normalizeLang(src.lang))) throw new IllegalArgumentException("이미 " + src.langLabel() + " 문서입니다");
+        if (src.contentMd == null || src.contentMd.isBlank()) throw new IllegalStateException("내용이 비어 있어 옮길 수 없습니다");
+        String system = Prompts.TRANSLATE_DOCUMENT.text().replace("{{language}}", Document.LANGUAGES.get(lang));
+        LlmRouter.Result res = llm.complete(LlmTask.DOCUMENT, system, src.contentMd);
+
+        Document d = new Document();
+        d.type = src.type;
+        d.typeLabel = src.typeLabel;
+        d.targetRole = src.targetRole;
+        d.periodFrom = src.periodFrom;
+        d.periodTo = src.periodTo;
+        d.contentMd = res.text().strip();
+        d.title = clipTitle(titleOf(d.contentMd, src.title + " (" + Document.LANGUAGES.get(lang) + ")"));
+        d.model = res.model();
+        d.promptVersion = Prompts.TRANSLATE_DOCUMENT.label();
+        d.lang = lang;
+        docs.insert(d);
+        for (Long wid : docs.sourceIds(id)) docs.insertSource(d.id, wid);
+        return d;
+    }
+
     String buildInput(List<WorkItem> ws, boolean external, LocalDate from, LocalDate to) {
         Map<Long, Repo> repoCache = new HashMap<>();
         StringBuilder sb = new StringBuilder();

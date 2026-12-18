@@ -124,6 +124,10 @@ public class DemoEngine implements LlmEngine {
 
     /** 입력에 있는 작업 요약만으로 문서를 만든다 (근거 표시 포함) */
     private String document(String system, String user) {
+        if (system.contains("(문서 번역)")) {
+            return "> 데모 모드는 LLM 을 부르지 않아 원문을 그대로 보여 줍니다. 실제로는 " + line(system, "옮길 언어: ")
+                    + " 로 옮깁니다.\n\n" + user.strip();
+        }
         String kind = line(system, "문서 종류: ");
         String period = line(user, "대상 기간: ");
         List<Work> works = works(user);

@@ -53,6 +53,7 @@ public class MockEngine implements LlmEngine {
                      "questions":["개선 전후 수치가 있나요?"]}
                     """;
             case DOCUMENT -> {
+                if (system.contains("(문서 번역)")) yield "(mock 번역)\n\n" + user.strip();
                 StringBuilder sb = new StringBuilder("## (mock) 문서\n\n");
                 Matcher m = WORK_ID.matcher(user);
                 Set<String> ids = new LinkedHashSet<>();

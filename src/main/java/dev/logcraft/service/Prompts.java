@@ -41,9 +41,10 @@ public final class Prompts {
     public static final Prompt SANITIZE = load("sanitize");
     public static final Prompt SUGGEST_DOC_TEMPLATE = load("suggest-doc-template");
     public static final Prompt SUGGEST_MASKS = load("suggest-masks");
+    public static final Prompt TRANSLATE_DOCUMENT = load("translate-document");
 
     public static final List<Prompt> ALL = List.of(COMMIT_ANALYSIS, WORK_GROUPING, WORK_SUMMARY, DOCUMENT, ASSISTANT, SANITIZE,
-            SUGGEST_DOC_TEMPLATE, SUGGEST_MASKS);
+            SUGGEST_DOC_TEMPLATE, SUGGEST_MASKS, TRANSLATE_DOCUMENT);
 
     private Prompts() {}
 

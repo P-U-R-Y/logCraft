@@ -23,7 +23,7 @@
                     <datalist id="focus-presets"><option th:each="r : ${focusPresets}" th:value="${r}"></option></datalist></div>
                 <div><label>작성 언어</label>
                     <select name="lang" title="작업 기록은 한국어 그대로 두고, 문서만 고른 언어로 씁니다">
-                        <option th:each="l : ${languages}" th:value="${l.key}" th:text="${l.value}"></option>
+                        <option th:each="l : ${languages}" th:value="${l.key}" th:text="${l.value}" th:selected="${l.key == defaultLang}"></option>
                     </select></div>
                 <div><label>기간 시작 (비우면 전체)</label><input type="date" name="from" th:value="${defaultFrom}"></div>
                 <div><label>기간 끝</label><input type="date" name="to" th:value="${defaultTo}"></div>

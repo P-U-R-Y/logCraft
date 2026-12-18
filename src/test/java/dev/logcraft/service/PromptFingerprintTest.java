@@ -65,6 +65,15 @@ class PromptFingerprintTest {
         assertFalse(s.contains("{{"));
     }
 
+    @Test
+    void translatePromptKeepsStructureAndEvidence() {
+        String s = Prompts.TRANSLATE_DOCUMENT.text().replace("{{language}}", "English");
+        assertTrue(s.contains("옮길 언어: English"));
+        assertTrue(s.contains("W번호를 그대로"));
+        assertTrue(s.contains("공통 규칙:"));
+        assertFalse(s.contains("{{"));
+    }
+
     static String sha256(String s) throws Exception {
         byte[] h = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(h).substring(0, 16);

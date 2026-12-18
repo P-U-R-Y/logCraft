@@ -196,6 +196,16 @@ public class RuntimeConfig {
         save(Map.of("theme", theme));
     }
 
+    /** 문서 만들기에서 마지막으로 고른 작성 언어 (다음에 기본으로 고른다) */
+    public String docLang() {
+        String v = get("doc-lang");
+        return v == null ? "ko" : v;
+    }
+
+    public void setDocLang(String lang) {
+        save(Map.of("doc-lang", lang));
+    }
+
     /** 하루 한 번 자동 내보내기 시각 (HH:mm) */
     public String exportTime() {
         String yml = app.export().time();

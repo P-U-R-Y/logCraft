@@ -5,13 +5,21 @@
 <header th:replace="~{layout :: nav}"></header>
 <main>
     <div th:replace="~{layout :: flash}"></div>
-    <a href="/documents" class="small">← 문서 목록</a>
+    <a href="/documents" class="small no-print">← 문서 목록</a>
     <div class="row">
         <h1 th:text="${d.title}"></h1>
         <span class="spacer"></span>
-        <button type="button" data-copy="content">Markdown 복사</button>
+        <form method="post" th:action="@{/documents/{id}/translate(id=${d.id})}" class="inline no-print" data-busy="옮기는 중…"
+              title="지금 문서(직접 고친 내용 포함)를 그 언어로 옮긴 새 문서를 만듭니다. 원본은 그대로 둡니다">
+            <label class="sr-only" for="tr-lang">옮길 언어</label>
+            <select id="tr-lang" name="lang" style="width:auto">
+                <option th:each="l : ${languages}" th:if="${l.key != (d.lang ?: 'ko')}" th:value="${l.key}" th:text="${l.value}"></option>
+            </select>
+            <button type="submit">로 옮기기</button>
+        </form>
+        <button type="button" data-copy="content" class="no-print">Markdown 복사</button>
     </div>
-    <p class="lead">
+    <p class="lead no-print">
         <span th:text="${d.typeLabel()}"></span> ·
         <span th:text="${d.langLabel()}"></span> ·
         <span th:text="${roleLabel}"></span> ·
@@ -21,8 +29,8 @@
 
     <div class="grid">
         <section>
-            <div class="card doc" th:utext="${html}"></div>
-            <div class="card">
+            <div class="card doc" th:lang="${d.lang ?: 'ko'}" th:utext="${html}"></div>
+            <div class="card no-print">
                 <details>
                     <summary>직접 고치기</summary>
                     <form method="post" th:action="@{/documents/{id}(id=${d.id})}" style="margin-top:10px">
@@ -34,7 +42,7 @@
                 </details>
             </div>
         </section>
-        <aside>
+        <aside class="no-print">
             <div class="card">
                 <h2>근거 작업</h2>
                 <p class="muted small">문장 끝의 (근거: W번호)가 아래 작업입니다. 각 문장을 직접 설명할 수 있는지 확인하세요.</p>

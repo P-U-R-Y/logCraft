@@ -46,6 +46,7 @@ public class DocumentPageController {
         m.addAttribute("types", types.list());
         m.addAttribute("focusPresets", cfg.focusPresets());
         m.addAttribute("languages", Document.LANGUAGES);
+        m.addAttribute("defaultLang", Document.normalizeLang(cfg.docLang()));
         LocalDate today = LocalDate.now();
         m.addAttribute("defaultFrom", today.minusMonths(1).plusDays(1)); // 기본은 최근 한 달
         m.addAttribute("defaultTo", today);
@@ -66,7 +67,8 @@ public class DocumentPageController {
             return "redirect:/documents";
         }
         String label = types.find(type).map(dev.logcraft.service.DocumentTypes.Kind::label).orElse(type);
-        jobs.submit("문서 만들기: " + label, p -> {
+        cfg.setDocLang(lang); // 다음에도 같은 언어를 기본으로
+        jobs.submit("문서 만들기: " + label + ("ko".equals(lang) ? "" : " (" + Document.LANGUAGES.get(lang) + ")"), p -> {
             p.total(1);
             Document d = documents.generate(type, focus, from, to, confirmedOnly, highlightOnly, lang);
             p.resultUrl("/documents/" + d.id);
@@ -107,6 +109,7 @@ public class DocumentPageController {
         m.addAttribute("d", d);
         m.addAttribute("html", md.html(d.contentMd));
         m.addAttribute("roleLabel", DocType.focusLabel(d.targetRole));
+        m.addAttribute("languages", Document.LANGUAGES);
         List<WorkItem> sources = new ArrayList<>();
         for (Long wid : docs.sourceIds(id)) {
             WorkItem w = items.find(wid);
@@ -130,6 +133,25 @@ public class DocumentPageController {
             docs.update(d);
             return "저장했습니다";
         });
+    }
+
+    /** 이 문서를 다른 언어로 옮긴 새 문서 만들기 (백그라운드, 끝나면 '결과 보기'로 새 문서) */
+    @PostMapping("/documents/{id}/translate")
+    public String translate(@PathVariable long id, @RequestParam String lang, RedirectAttributes ra) {
+        Document src = dev.logcraft.support.NotFoundException.require(docs.find(id), "문서");
+        if (!Document.LANGUAGES.containsKey(lang) || lang.equals(Document.normalizeLang(src.lang))) {
+            ra.addFlashAttribute("error", "옮길 언어를 다시 골라 주세요");
+            return "redirect:/documents/" + id;
+        }
+        jobs.submit("문서 번역: " + Document.LANGUAGES.get(lang), p -> {
+            p.total(1);
+            Document d = documents.translate(id, lang);
+            p.resultUrl("/documents/" + d.id);
+            p.step("완료");
+            return "'" + d.title + "' 문서를 만들었습니다";
+        });
+        ra.addFlashAttribute("ok", Document.LANGUAGES.get(lang) + " 문서를 만들고 있어요. 원본은 그대로 두고 새 문서로 생깁니다");
+        return "redirect:/documents/" + id;
     }
 
     @PostMapping("/documents/{id}/delete")
