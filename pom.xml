@@ -7,13 +7,13 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.16</version>
+        <version>4.1.4</version>
         <relativePath/>
     </parent>
 
     <groupId>dev.logcraft</groupId>
     <artifactId>logcraft</artifactId>
-    <version>1.6.2</version>
+    <version>1.7.0</version>
     <name>logCraft</name>
     <description>커밋을 모아 인사평가·이력서 재료로 정리하는 개인용 AI 비서</description>
 
@@ -21,12 +21,15 @@
         <java.version>17</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <jgit.version>7.8.1.202611041320-r</jgit.version>
+        <!-- H2 는 Boot 3.5 때와 같은 2.3.232 로 고정: 이미 쓰고 있는 DB 파일을 그대로 열고, 예전 버전으로 되돌려도 열리게.
+             Flyway 가 검증한 최신 H2 도 2.3.232 다 (2.4 는 '검증되지 않은 버전' 경고) -->
+        <h2.version>2.3.232</h2.version>
     </properties>
 
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -35,16 +38,17 @@
         <dependency>
             <groupId>org.mybatis.spring.boot</groupId>
             <artifactId>mybatis-spring-boot-starter</artifactId>
-            <version>3.0.5</version>
+            <version>4.1.0</version>
         </dependency>
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- Boot 4 부터 Flyway 자동 설정은 별도 스타터 (flyway-core 만으로는 마이그레이션이 돌지 않는다) -->
         <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-core</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>
         <dependency>
             <groupId>org.eclipse.jgit</groupId>

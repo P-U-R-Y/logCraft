@@ -1,7 +1,7 @@
 package dev.logcraft;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import dev.logcraft.llm.JsonExtractor;
 import org.junit.jupiter.api.Test;
 

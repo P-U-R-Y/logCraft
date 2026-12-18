@@ -1,8 +1,8 @@
 package dev.logcraft.llm;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.config.RuntimeConfig;
 import org.springframework.stereotype.Component;
@@ -65,7 +65,7 @@ public class OllamaEngine implements LlmEngine {
             LlmUsageCapture.set(new LlmUsageCapture.Usage(cfg.ollamaModel(),
                     root.path("prompt_eval_count").asLong(0), root.path("eval_count").asLong(0), 0, 0,
                     null, root.path("total_duration").asLong(0) / 1_000_000));
-            return root.path("message").path("content").asText();
+            return root.path("message").path("content").asString("");
         } catch (LlmException e) {
             throw e;
         } catch (InterruptedException e) {

@@ -1,8 +1,8 @@
 package dev.logcraft.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import dev.logcraft.domain.CommitLog;
 import dev.logcraft.domain.WorkItem;
 import dev.logcraft.domain.WorkItemNote;
@@ -93,7 +93,7 @@ public class WorkItemService {
         for (JsonNode g : j.path("groups")) {
             List<String> hashes = new ArrayList<>();
             for (JsonNode h : g.path("hashes")) {
-                String hash = h.asText();
+                String hash = h.asString("");
                 if (byHash.containsKey(hash) && used.add(hash)) hashes.add(hash);
             }
             if (hashes.isEmpty()) continue;
@@ -165,7 +165,7 @@ public class WorkItemService {
             if (!n.isAnswered()) open++;
         }
         for (JsonNode q : j.path("questions")) {
-            String text = q.asText("").trim();
+            String text = q.asString("").trim();
             if (text.isEmpty() || existing.contains(norm(text)) || open >= 3) continue;
             WorkItemNote n = new WorkItemNote();
             n.workItemId = id;
@@ -264,7 +264,7 @@ public class WorkItemService {
     private String array(JsonNode n) {
         ArrayNode a = om.createArrayNode();
         if (n != null && n.isArray()) n.forEach(x -> {
-            if (!x.asText("").isBlank()) a.add(x.asText().trim());
+            if (!x.asString("").isBlank()) a.add(x.asString("").trim());
         });
         return a.toString();
     }
@@ -273,7 +273,7 @@ public class WorkItemService {
         try {
             Set<String> dirs = new LinkedHashSet<>();
             for (JsonNode f : om.readTree(filesJson == null ? "[]" : filesJson)) {
-                String p = f.path("path").asText();
+                String p = f.path("path").asString("");
                 int idx = p.lastIndexOf('/');
                 dirs.add(idx > 0 ? p.substring(0, idx) : p);
                 if (dirs.size() >= 3) break;

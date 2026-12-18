@@ -1,8 +1,8 @@
 package dev.logcraft.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.domain.CommitLog;
 import dev.logcraft.domain.Repo;
@@ -155,7 +155,7 @@ public class AnalysisService {
         sb.append("## 변경 파일 (+추가/-삭제 줄)\n");
         JsonNode files = om.readTree(c.files == null ? "[]" : c.files);
         for (JsonNode f : files) {
-            sb.append("- ").append(f.path("path").asText())
+            sb.append("- ").append(f.path("path").asString(""))
                     .append(" (+").append(f.path("insertions").asInt()).append("/-").append(f.path("deletions").asInt()).append(")");
             if (f.path("excluded").asBoolean(false)) sb.append(" [분석 제외]");
             sb.append('\n');
@@ -168,7 +168,7 @@ public class AnalysisService {
         if (n == null || !n.isArray()) return "[]";
         ArrayNode out = om.createArrayNode();
         n.forEach(x -> {
-            String s = x.asText("").trim();
+            String s = x.asString("").trim();
             if (!s.isEmpty()) out.add(s);
         });
         return out.toString();

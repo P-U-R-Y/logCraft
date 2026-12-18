@@ -78,7 +78,7 @@
                 <pre th:text="${c.message}"></pre>
                 <ul class="small">
                     <li th:each="fl : ${@views.files(c.files)}">
-                        <code th:text="${fl.path('path').asText()}"></code>
+                        <code th:text="${fl.path('path').asString('')}"></code>
                         <span class="muted" th:text="'+' + ${fl.path('insertions').asInt()} + ' -' + ${fl.path('deletions').asInt()}"></span>
                         <span class="muted" th:if="${fl.path('excluded').asBoolean()}">(분석 제외)</span>
                     </li>

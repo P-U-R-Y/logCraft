@@ -1,7 +1,7 @@
 package dev.logcraft.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.domain.*;
 import dev.logcraft.git.PathNormalizer;
@@ -475,7 +475,7 @@ public class ExportService {
     private String tech(String json) {
         try {
             List<String> l = new ArrayList<>();
-            om.readTree(json == null ? "[]" : json).forEach(n -> l.add(n.asText()));
+            om.readTree(json == null ? "[]" : json).forEach(n -> l.add(n.asString("")));
             return l.isEmpty() ? "-" : String.join(", ", l);
         } catch (Exception e) {
             return "-";

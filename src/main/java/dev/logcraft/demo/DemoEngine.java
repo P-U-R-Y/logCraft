@@ -1,9 +1,9 @@
 package dev.logcraft.demo;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import dev.logcraft.llm.LlmEngine;
 import dev.logcraft.llm.LlmTask;
 import dev.logcraft.llm.LlmUsageCapture;
@@ -91,9 +91,9 @@ public class DemoEngine implements LlmEngine {
         while (m.find()) {
             String hash = m.group(1), subject = m.group(2).trim();
             String title = scenario().commitBySubject(subject)
-                    .map(c -> c.path("work").asText(null))
+                    .map(c -> c.path("work").asString(null))
                     .flatMap(scope -> scope == null ? Optional.empty() : scenario().workByScope(scope))
-                    .map(w -> w.path("title").asText())
+                    .map(w -> w.path("title").asString(""))
                     .orElse(subject);
             groups.computeIfAbsent(title, k -> new ArrayList<>()).add(hash);
         }

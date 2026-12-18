@@ -1,7 +1,7 @@
 package dev.logcraft.llm;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.config.RuntimeConfig;
 import org.slf4j.Logger;
@@ -125,14 +125,14 @@ public class CodexCliEngine implements LlmEngine {
             if (!line.startsWith("{")) continue;
             try {
                 JsonNode n = om.readTree(line);
-                if ("turn.completed".equals(n.path("type").asText())) {
+                if ("turn.completed".equals(n.path("type").asString(""))) {
                     JsonNode u = n.path("usage");
                     in += u.path("input_tokens").asLong(0);
                     out += u.path("output_tokens").asLong(0);
                     cached += u.path("cached_input_tokens").asLong(0);
                     any = true;
                 }
-            } catch (IOException ignore) {
+            } catch (tools.jackson.core.JacksonException ignore) {
                 // JSON 이 아닌 줄
             }
         }
@@ -145,12 +145,12 @@ public class CodexCliEngine implements LlmEngine {
             if (!line.startsWith("{")) continue;
             try {
                 JsonNode n = om.readTree(line);
-                String type = n.path("type").asText();
+                String type = n.path("type").asString("");
                 if (type.contains("error") || type.contains("failed")) {
-                    String m = n.path("message").asText(n.path("error").path("message").asText(""));
+                    String m = n.path("message").asString(n.path("error").path("message").asString(""));
                     if (!m.isBlank()) sb.append(m).append(' ');
                 }
-            } catch (IOException ignore) {
+            } catch (tools.jackson.core.JacksonException ignore) {
             }
         }
         if (sb.isEmpty()) sb.append(r.stderr().isBlank() ? "(exit " + r.exit() + ")" : r.stderr());

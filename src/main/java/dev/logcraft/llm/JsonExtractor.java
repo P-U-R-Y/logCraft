@@ -1,7 +1,7 @@
 package dev.logcraft.llm;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** 모델 답에서 JSON 부분만 꺼낸다 (```json 펜스나 앞뒤 설명이 붙어도 동작). */
 public final class JsonExtractor {
@@ -35,7 +35,7 @@ public final class JsonExtractor {
     public static String textOrNull(JsonNode node, String field) {
         JsonNode v = node.get(field);
         if (v == null || v.isNull()) return null;
-        String s = v.isTextual() ? v.asText() : v.toString();
+        String s = v.isString() ? v.asString("") : v.toString();
         s = s.trim();
         return s.isEmpty() || s.equalsIgnoreCase("null") ? null : s;
     }

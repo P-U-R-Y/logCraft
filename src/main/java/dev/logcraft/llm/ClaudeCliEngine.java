@@ -1,7 +1,7 @@
 package dev.logcraft.llm;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.config.RuntimeConfig;
 import org.slf4j.Logger;
@@ -93,12 +93,12 @@ public class ClaudeCliEngine implements LlmEngine {
             JsonNode node = null;
             try {
                 node = om.readTree(stdout.substring(brace));
-            } catch (IOException ignore) {
+            } catch (tools.jackson.core.JacksonException ignore) {
                 // JSON이 아니면 아래로
             }
             if (node != null) {
                 captureUsage(node);
-                String result = node.path("result").asText(null);
+                String result = node.path("result").asString(null);
                 if (node.path("is_error").asBoolean(false) || exit != 0) {
                     String msg = "claude 오류: " + (result != null ? result : stdout);
                     if (node.path("api_error_status").asInt(0) == 429 || looksLikeLimit(msg)) {
@@ -124,7 +124,7 @@ public class ClaudeCliEngine implements LlmEngine {
     private void captureUsage(JsonNode node) {
         JsonNode u = node.path("usage");
         String model = null;
-        var names = node.path("modelUsage").fieldNames();
+        var names = node.path("modelUsage").propertyNames().iterator();
         if (names.hasNext()) model = names.next();
         Double cost = node.has("total_cost_usd") ? node.path("total_cost_usd").asDouble() : null;
         Long duration = node.has("duration_ms") ? node.path("duration_ms").asLong() : null;

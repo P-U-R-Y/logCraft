@@ -1,7 +1,7 @@
 package dev.logcraft.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import dev.logcraft.domain.*;
 import dev.logcraft.llm.LlmRouter;
 import dev.logcraft.llm.LlmTask;
@@ -158,7 +158,7 @@ public class DocumentService {
     String techList(String json) {
         try {
             List<String> l = new ArrayList<>();
-            for (JsonNode n : om.readTree(json == null ? "[]" : json)) l.add(n.asText());
+            for (JsonNode n : om.readTree(json == null ? "[]" : json)) l.add(n.asString(""));
             return l.isEmpty() ? "-" : String.join(", ", l);
         } catch (Exception e) {
             return "-";

@@ -1,7 +1,7 @@
 package dev.logcraft.demo;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -49,17 +49,17 @@ public final class DemoScenario {
     }
 
     public Optional<JsonNode> workByScope(String scope) {
-        for (JsonNode w : works()) if (w.path("scope").asText().equals(scope)) return Optional.of(w);
+        for (JsonNode w : works()) if (w.path("scope").asString("").equals(scope)) return Optional.of(w);
         return Optional.empty();
     }
 
     public Optional<JsonNode> workByTitle(String title) {
-        for (JsonNode w : works()) if (w.path("title").asText().equals(title.trim())) return Optional.of(w);
+        for (JsonNode w : works()) if (w.path("title").asString("").equals(title.trim())) return Optional.of(w);
         return Optional.empty();
     }
 
     public static String subjectOf(JsonNode commit) {
-        String m = commit.path("message").asText();
+        String m = commit.path("message").asString("");
         int nl = m.indexOf('\n');
         return (nl < 0 ? m : m.substring(0, nl)).trim();
     }

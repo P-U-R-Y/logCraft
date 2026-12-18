@@ -1,7 +1,7 @@
 package dev.logcraft.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.llm.ClaudeCliEngine;
@@ -128,7 +128,7 @@ public class EnvironmentProbe {
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() != 200) return List.of();
             List<String> out = new ArrayList<>();
-            for (JsonNode m : om.readTree(res.body()).path("models")) out.add(m.path("name").asText());
+            for (JsonNode m : om.readTree(res.body()).path("models")) out.add(m.path("name").asString(""));
             return out;
         } catch (Exception e) {
             return List.of();

@@ -1,17 +1,6 @@
 server:
   address: 127.0.0.1        # 내 PC에서만 열림. 바꾸지 마세요.
   port: 18080        # 회사 개발 서버(8080 등)와 겹치지 않게 18080 사용
-  servlet:
-    encoding:
-      charset: UTF-8
-      force: true
-  # 오류 화면: 사용자가 고칠 수 있는 안내만 보여 주고 내부 정보(스택, 예외 이름)는 숨긴다
-  error:
-    include-message: always
-    include-stacktrace: never
-    include-exception: false
-    whitelabel:
-      enabled: false
 
 spring:
   application:
@@ -33,7 +22,19 @@ spring:
     enabled: true
   thymeleaf:
     cache: false
+  servlet:
+    encoding:            # Boot 4: server.servlet.encoding → spring.servlet.encoding
+      charset: UTF-8
+      force: true
   web:
+    # 오류 화면: 사용자가 고칠 수 있는 안내만 보여 주고 내부 정보(스택, 예외 이름)는 숨긴다
+    # (Boot 4 에서 server.error.* → spring.web.error.* 로 이름이 바뀜. 옛 이름은 조용히 무시된다)
+    error:
+      include-message: always
+      include-stacktrace: never
+      include-exception: false
+      whitelabel:
+        enabled: false
     resources:
       # 화면 파일(app.css·app.js) 주소에 내용 해시를 붙인다 (/app-3f2a….css).
       # 업데이트하면 주소가 바뀌어 브라우저가 예전 파일을 쓰지 않고, 바뀌지 않은 파일은 오래 캐시한다
@@ -45,6 +46,10 @@ spring:
       cache:
         cachecontrol:
           max-age: 365d
+  jackson:
+    deserialization:
+      # Jackson 3 는 JSON 뒤에 글자가 더 있으면 실패한다(2 는 무시). LLM·CLI 출력은 뒤에 안내문이 붙을 수 있어 예전처럼 무시
+      fail-on-trailing-tokens: false
   task:
     scheduling:
       pool:

@@ -1,7 +1,7 @@
 package dev.logcraft.demo;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import dev.logcraft.config.AppHome;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.domain.DocType;
@@ -82,15 +82,15 @@ public class DemoSeeder implements ApplicationRunner {
     public void seed(Path sampleRoot) throws Exception {
         DemoScenario s = DemoScenario.load(om);
         JsonNode root = s.root();
-        Path repoDir = createRepository(s, sampleRoot.resolve(root.path("repo").path("name").asText()));
+        Path repoDir = createRepository(s, sampleRoot.resolve(root.path("repo").path("name").asString("")));
 
-        settings.addAuthorEmail(root.path("author").path("email").asText());
+        settings.addAuthorEmail(root.path("author").path("email").asString(""));
         cfg.save(Map.of("commit-engine", "demo", "writer-engine", "demo", "batch-size", "50"));
 
         Repo r = new Repo();
         r.localPath = repoDir.toString();
-        r.projectName = root.path("repo").path("projectName").asText();
-        r.myRole = root.path("repo").path("myRole").asText();
+        r.projectName = root.path("repo").path("projectName").asString("");
+        r.myRole = root.path("repo").path("myRole").asString("");
         repoService.register(r);
 
         scan.scan(r.id);
@@ -104,9 +104,9 @@ public class DemoSeeder implements ApplicationRunner {
         documents.generate(DocType.REPORT, "", today.minusDays(90), today, false, false);
         documents.generate(DocType.PORTFOLIO, "성능 개선", null, null, true, false);
         JsonNode t = root.path("template");
-        long templateId = types.save(t.path("name").asText(), t.path("instruction").asText(), t.path("external").asBoolean()).id;
+        long templateId = types.save(t.path("name").asString(""), t.path("instruction").asString(""), t.path("external").asBoolean()).id;
         documents.generate("T" + templateId, "", today.minusDays(30), today, false, false);
-        assistant.ask(root.path("assistantQuestion").asText(), null, null);
+        assistant.ask(root.path("assistantQuestion").asString(""), null, null);
         log.info("데모 데이터를 만들었습니다: 커밋 {}개, 작업 {}개", root.path("commits").size(), items.count(null, null));
     }
 
@@ -118,18 +118,18 @@ public class DemoSeeder implements ApplicationRunner {
         int i = 0;
         try (Git git = Git.init().setDirectory(dir.toFile()).setInitialBranch("main").call()) {
             for (JsonNode c : s.commits()) {
-                Iterator<Map.Entry<String, JsonNode>> files = c.path("files").fields();
+                Iterator<Map.Entry<String, JsonNode>> files = c.path("files").properties().iterator();
                 while (files.hasNext()) {
                     Map.Entry<String, JsonNode> f = files.next();
                     Path p = dir.resolve(f.getKey());
                     Files.createDirectories(p.getParent());
-                    Files.writeString(p, f.getValue().asText(), StandardCharsets.UTF_8);
+                    Files.writeString(p, f.getValue().asString(""), StandardCharsets.UTF_8);
                 }
                 git.add().addFilepattern(".").call();
                 ZonedDateTime when = base.minusDays(c.path("daysAgo").asLong()).plusMinutes(37L * i++);
-                PersonIdent who = new PersonIdent(author.path("name").asText(), author.path("email").asText(),
+                PersonIdent who = new PersonIdent(author.path("name").asString(""), author.path("email").asString(""),
                         when.toInstant(), when.getZone());
-                git.commit().setMessage(c.path("message").asText()).setAuthor(who).setCommitter(who).setSign(false).call();
+                git.commit().setMessage(c.path("message").asString("")).setAuthor(who).setCommitter(who).setSign(false).call();
             }
         }
         return dir;
@@ -142,7 +142,7 @@ public class DemoSeeder implements ApplicationRunner {
             if (work.isEmpty()) continue;
             JsonNode answers = work.get().path("answers");
             for (WorkItemNote n : notes.findByWorkItem(w.id)) {
-                if (answers.has(n.question)) workItems.answer(n.id, answers.path(n.question).asText());
+                if (answers.has(n.question)) workItems.answer(n.id, answers.path(n.question).asString(""));
             }
             if (work.get().path("confirm").asBoolean()) workItems.setConfirmed(w.id, true);
         }

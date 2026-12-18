@@ -1,8 +1,8 @@
 package dev.logcraft.llm;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.config.RuntimeConfig;
 import org.springframework.stereotype.Component;
@@ -77,13 +77,13 @@ public class AnthropicApiEngine implements LlmEngine {
             }
             JsonNode root = om.readTree(res.body());
             JsonNode u = root.path("usage");
-            LlmUsageCapture.set(new LlmUsageCapture.Usage(root.path("model").asText(modelFor(task)),
+            LlmUsageCapture.set(new LlmUsageCapture.Usage(root.path("model").asString(modelFor(task)),
                     u.path("input_tokens").asLong(0), u.path("output_tokens").asLong(0),
                     u.path("cache_creation_input_tokens").asLong(0), u.path("cache_read_input_tokens").asLong(0),
                     null, null));
             StringBuilder sb = new StringBuilder();
             for (JsonNode c : root.path("content")) {
-                if ("text".equals(c.path("type").asText())) sb.append(c.path("text").asText());
+                if ("text".equals(c.path("type").asString(""))) sb.append(c.path("text").asString(""));
             }
             return sb.toString();
         } catch (LlmException e) {

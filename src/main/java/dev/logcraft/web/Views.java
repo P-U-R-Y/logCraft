@@ -1,7 +1,7 @@
 package dev.logcraft.web;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
 
 import java.time.OffsetDateTime;
@@ -25,7 +25,7 @@ public class Views {
         List<String> out = new ArrayList<>();
         if (json == null || json.isBlank()) return out;
         try {
-            for (JsonNode n : om.readTree(json)) out.add(n.isTextual() ? n.asText() : n.toString());
+            for (JsonNode n : om.readTree(json)) out.add(n.isString() ? n.asString("") : n.toString());
         } catch (Exception ignore) {
         }
         return out;
