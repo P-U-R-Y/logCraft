@@ -113,10 +113,7 @@ public class RepoPageController {
     @PostMapping("/repos/{id}/update")
     public String updateRepo(@PathVariable long id, @ModelAttribute RepoForm f, RedirectAttributes ra) {
         return Flash.act(ra, "/repos", () -> {
-            Repo r = f.toRepo();
-            r.id = id;
-            r.active = repos.find(id).active;
-            repoService.update(r);
+            repoService.update(id, f.toRepo());
             return "저장했습니다";
         });
     }

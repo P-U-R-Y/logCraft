@@ -78,13 +78,13 @@
             <div class="form-grid">
                 <div class="wide">
                     <label>로컬 경로 (필수) — 예: C:/workspace/shop-api</label>
-                    <input type="text" name="localPath" required>
+                    <input type="text" name="localPath" required maxlength="1000">
                 </div>
-                <div><label>표시 이름 (비우면 폴더 이름)</label><input type="text" name="name"></div>
-                <div><label>프로젝트명 (사내 이름)</label><input type="text" name="projectName"></div>
-                <div><label>고객사명 (내보낼 때 '고객사'로 바뀜)</label><input type="text" name="clientName"></div>
-                <div><label>외부용 이름 (비우면 폴더 이름) — 예: shop-api</label><input type="text" name="exportName"></div>
-                <div><label>내 역할</label><input type="text" name="myRole" placeholder="예: 백엔드 개발, 주문 모듈 담당"></div>
+                <div><label>표시 이름 (비우면 폴더 이름)</label><input type="text" name="name" maxlength="200"></div>
+                <div><label>프로젝트명 (사내 이름)</label><input type="text" name="projectName" maxlength="200"></div>
+                <div><label>고객사명 (내보낼 때 '고객사'로 바뀜)</label><input type="text" name="clientName" maxlength="200"></div>
+                <div><label>외부용 이름 (비우면 폴더 이름) — 예: shop-api</label><input type="text" name="exportName" maxlength="100"></div>
+                <div><label>내 역할</label><input type="text" name="myRole" maxlength="500" placeholder="예: 백엔드 개발, 주문 모듈 담당"></div>
                 <div><label>이 날짜 이후 커밋만 백필 (비우면 전체)</label><input type="date" name="backfillFrom"></div>
                 <div><label>참여 시작</label><input type="date" name="periodStart"></div>
                 <div><label>참여 종료</label><input type="date" name="periodEnd"></div>
@@ -125,11 +125,11 @@
                         <summary>수정 · 삭제</summary>
                         <form method="post" th:action="@{/repos/{id}/update(id=${r.id})}" style="margin-top:8px">
                             <div class="form-grid">
-                                <div><label>표시 이름</label><input type="text" name="name" th:value="${r.name}"></div>
-                                <div><label>프로젝트명</label><input type="text" name="projectName" th:value="${r.projectName}"></div>
-                                <div><label>고객사명</label><input type="text" name="clientName" th:value="${r.clientName}"></div>
-                                <div><label>외부용 이름</label><input type="text" name="exportName" th:value="${r.exportName}" required></div>
-                                <div><label>내 역할</label><input type="text" name="myRole" th:value="${r.myRole}"></div>
+                                <div><label>표시 이름</label><input type="text" name="name" th:value="${r.name}" maxlength="200"></div>
+                                <div><label>프로젝트명</label><input type="text" name="projectName" th:value="${r.projectName}" maxlength="200"></div>
+                                <div><label>고객사명</label><input type="text" name="clientName" th:value="${r.clientName}" maxlength="200"></div>
+                                <div><label>외부용 이름</label><input type="text" name="exportName" th:value="${r.exportName}" required maxlength="100"></div>
+                                <div><label>내 역할</label><input type="text" name="myRole" th:value="${r.myRole}" maxlength="500"></div>
                                 <div><label>백필 시작일</label><input type="date" name="backfillFrom" th:value="${r.backfillFrom}"></div>
                                 <div><label>참여 시작</label><input type="date" name="periodStart" th:value="${r.periodStart}"></div>
                                 <div><label>참여 종료</label><input type="date" name="periodEnd" th:value="${r.periodEnd}"></div>

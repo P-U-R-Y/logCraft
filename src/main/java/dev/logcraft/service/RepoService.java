@@ -26,24 +26,99 @@ public class RepoService {
         this.app = app;
     }
 
+    // DB 열 길이(V1)와 맞춘다. 넘으면 DB 오류 대신 무엇을 고치면 되는지 알려 준다
+    static final int NAME_MAX = 200, PATH_MAX = 1000, ROLE_MAX = 500, EXPORT_NAME_MAX = 100;
+
+    /** Windows 에서 파일 이름으로 쓸 수 없는 이름 (내보내기 파일 projects/{외부용 이름}.md) */
+    private static final java.util.Set<String> WINDOWS_RESERVED = java.util.Set.of(
+            "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+            "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9");
+
     public Repo register(Repo r) throws IOException {
-        if (r.localPath == null || r.localPath.isBlank()) throw new IllegalArgumentException("경로를 입력하세요");
-        String workTree = GitScanner.workTreeOf(r.localPath.trim());
+        if (r.localPath == null || r.localPath.isBlank()) throw new IllegalArgumentException("저장소 폴더 경로를 입력하세요");
+        String path = r.localPath.trim();
+        if (path.length() > PATH_MAX) throw new IllegalArgumentException("경로가 너무 깁니다 (" + PATH_MAX + "자 이하)");
+        java.nio.file.Path dir = dev.logcraft.llm.CliProcess.toPath(path);
+        if (dir == null || !java.nio.file.Files.isDirectory(dir)) {
+            throw new IllegalArgumentException("폴더가 없습니다: " + path + " (탐색기 주소 표시줄의 경로를 그대로 붙여 넣어 보세요)");
+        }
+        String workTree;
+        try {
+            workTree = GitScanner.workTreeOf(path);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("git 저장소가 아닙니다: " + path + " (git clone 이나 git init 을 한 폴더를 고르세요)");
+        }
         String norm = PathNormalizer.normalize(workTree);
         if (norm.equals(PathNormalizer.normalize(cfg.exportPath()))) {
             throw new IllegalArgumentException("내보내기 저장소는 분석 대상으로 등록할 수 없습니다. 등록하면 내보내기 커밋이 다시 분석돼 무한 반복됩니다.");
         }
+        for (Repo existing : repos.findAll()) {
+            if (norm.equals(PathNormalizer.normalize(existing.localPath))) {
+                throw new IllegalArgumentException("이미 등록한 저장소입니다: " + existing.name
+                        + (path.equals(workTree) ? "" : " (고른 폴더는 이 저장소 안의 하위 폴더입니다)"));
+            }
+        }
         r.localPath = workTree.replace('\\', '/');
-        if (r.name == null || r.name.isBlank()) r.name = new java.io.File(workTree).getName();
-        if (r.exportName == null || r.exportName.isBlank()) r.exportName = new java.io.File(workTree).getName();
-        r.exportName = slug(r.exportName);
+        String folder = new java.io.File(workTree).getName();
+        normalize(r, folder);
         repos.insert(r);
         return r;
     }
 
-    public void update(Repo r) {
-        r.exportName = slug(r.exportName);
-        repos.update(r);
+    /** 화면에서 고친 값으로 바꾼다. 경로·활성 여부·스캔 기록은 그대로 둔다 */
+    public void update(long id, Repo changes) {
+        Repo current = dev.logcraft.support.NotFoundException.require(repos.find(id), "저장소");
+        changes.id = id;
+        changes.active = current.active;
+        if (changes.name == null || changes.name.isBlank()) changes.name = current.name;
+        normalize(changes, current.exportName);
+        repos.update(changes);
+    }
+
+    /**
+     * 저장 전 공통 정리·검증: 앞뒤 공백, 길이, 기간 순서, 외부용 이름.
+     * @param fallbackExportName 외부용 이름을 비웠거나 정리하고 나니 남는 글자가 없을 때 쓸 이름
+     */
+    void normalize(Repo r, String fallbackExportName) {
+        r.name = trimOrNull(r.name);
+        if (r.name == null) r.name = fallbackExportName;
+        r.projectName = trimOrNull(r.projectName);
+        r.clientName = trimOrNull(r.clientName);
+        r.myRole = trimOrNull(r.myRole);
+        max("표시 이름", r.name, NAME_MAX);
+        max("프로젝트명", r.projectName, NAME_MAX);
+        max("고객사명", r.clientName, NAME_MAX);
+        max("내 역할", r.myRole, ROLE_MAX);
+        if (r.periodStart != null && r.periodEnd != null && r.periodStart.isAfter(r.periodEnd)) {
+            throw new IllegalArgumentException("참여 시작(" + r.periodStart + ")이 참여 종료(" + r.periodEnd + ")보다 늦습니다");
+        }
+        if (r.backfillFrom != null && r.backfillFrom.isAfter(java.time.LocalDate.now())) {
+            throw new IllegalArgumentException("백필 시작일은 오늘이나 그 이전이어야 합니다");
+        }
+        r.exportName = exportName(r.exportName, fallbackExportName, r.name);
+    }
+
+    /** 외부용 이름: 파일 이름으로 안전하게. 정리하고 남는 게 없으면 다음 후보, 그래도 없으면 project */
+    static String exportName(String... candidates) {
+        for (String c : candidates) {
+            String s = slug(c);
+            if (s == null || s.isEmpty() || s.matches("[._-]+")) continue;
+            if (s.length() > EXPORT_NAME_MAX) s = s.substring(0, EXPORT_NAME_MAX).replaceAll("[._-]+$", "");
+            String base = s.contains(".") ? s.substring(0, s.indexOf('.')) : s;
+            if (WINDOWS_RESERVED.contains(base)) s = s + "-project";
+            return s;
+        }
+        return "project";
+    }
+
+    private static String trimOrNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    private static void max(String label, String value, int max) {
+        if (value != null && value.length() > max) {
+            throw new IllegalArgumentException(label + "은(는) " + max + "자 이하로 적어 주세요 (지금 " + value.length() + "자)");
+        }
     }
 
     public String installHook(long id) throws IOException {
