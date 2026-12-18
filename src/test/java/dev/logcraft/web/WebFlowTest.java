@@ -1,0 +1,367 @@
+package dev.logcraft.web;
+
+import dev.logcraft.config.RuntimeConfig;
+import dev.logcraft.mapper.DocumentMapper;
+import dev.logcraft.mapper.NoteMapper;
+import dev.logcraft.mapper.SettingsMapper;
+import dev.logcraft.mapper.UsageMapper;
+import dev.logcraft.mapper.WorkItemMapper;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.*;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/**
+ * 화면 요청을 끝까지 따라가는 안전망. 구조를 정리해도(컨트롤러 → 서비스) 사용자가 보는 동작이
+ * 그대로인지를 이 테스트로 확인한다. 데모 데이터(가상의 shop-api 저장소)로 돈다.
+ */
+@SpringBootTest(properties = {"app.demo=true", "app.open-browser=false", "app.scan.scan-on-startup=false", "logcraft.test=web"})
+@AutoConfigureMockMvc
+@TestMethodOrder(MethodOrderer.MethodName.class)
+class WebFlowTest {
+
+    static {
+        try {
+            Path home = Files.createTempDirectory("logcraft-web");
+            System.setProperty("logcraft.home", home.toString());
+            System.clearProperty("logcraft.db");
+            dev.logcraft.config.AppHome.init();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired RuntimeConfig cfg;
+    @Autowired SettingsMapper settings;
+    @Autowired UsageMapper usageStore;
+    @Autowired WorkItemMapper items;
+    @Autowired NoteMapper notes;
+    @Autowired DocumentMapper docs;
+    @Value("${server.port}") int port;
+
+    /** 브라우저처럼 Host 를 붙인다 (LocalOnlyFilter 는 Host 가 이 PC 주소인 요청만 받는다) */
+    private MockHttpServletRequestBuilder get(String url) {
+        return MockMvcRequestBuilders.get(url).header("Host", "127.0.0.1:" + port);
+    }
+
+    private MockHttpServletRequestBuilder post(String url) {
+        return MockMvcRequestBuilders.post(url).header("Host", "127.0.0.1:" + port);
+    }
+
+    /** 이 서버 화면에서 보낸 POST (Origin 검사 통과) */
+    private MockHttpServletRequestBuilder form(String url, String... kv) {
+        MockHttpServletRequestBuilder b = post(url).header("Origin", "http://127.0.0.1:" + port);
+        for (int i = 0; i + 1 < kv.length; i += 2) b.param(kv[i], kv[i + 1]);
+        return b;
+    }
+
+    private ResultActions okFlash(MockHttpServletRequestBuilder req, String redirect, String text) throws Exception {
+        return mvc.perform(req).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl(redirect))
+                .andExpect(flash().attribute("ok", containsString(text)));
+    }
+
+    private ResultActions errorFlash(MockHttpServletRequestBuilder req, String redirect, String text) throws Exception {
+        return mvc.perform(req).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl(redirect))
+                .andExpect(flash().attribute("error", containsString(text)));
+    }
+
+    private long firstItem() {
+        return items.listPage(null, null, 1, 0).get(0).id;
+    }
+
+    // ------------------------------------------------------------------ 화면
+    @Nested
+    class Pages {
+        @Test
+        void everyScreenOpensWithItsView() throws Exception {
+            String[][] pages = {{"/", "assistant"}, {"/timeline", "timeline"}, {"/work-items", "work-items"},
+                    {"/questions", "questions"}, {"/documents", "documents"}, {"/usage", "usage"},
+                    {"/repos", "repos"}, {"/settings", "settings"}, {"/export/preview", "export-preview"}};
+            for (String[] p : pages) {
+                mvc.perform(get(p[0])).andExpect(status().isOk()).andExpect(view().name(p[1]));
+            }
+        }
+
+        @Test
+        void detailScreens() throws Exception {
+            mvc.perform(get("/work-items/" + firstItem())).andExpect(status().isOk()).andExpect(view().name("work-item"))
+                    .andExpect(model().attributeExists("w", "commits", "notes"));
+            long doc = docs.findAll().get(0).id;
+            mvc.perform(get("/documents/" + doc)).andExpect(status().isOk()).andExpect(view().name("document"))
+                    .andExpect(model().attributeExists("d", "html", "sources", "languages"));
+        }
+
+        @Test
+        void homeShowsStatusNumbers() throws Exception {
+            mvc.perform(get("/")).andExpect(model().attribute("counts", hasEntry("DONE", 14L)))
+                    .andExpect(model().attribute("itemCount", 4L))
+                    .andExpect(model().attributeExists("autoToday", "autoLimit", "quickPrompts", "history"));
+        }
+
+        @Test
+        void settingsScreenModel() throws Exception {
+            mvc.perform(get("/settings")).andExpect(model().attributeExists("emails", "rules", "exports", "engine",
+                    "engines", "engineLabels", "probe", "backups", "oldPrompt", "prompts"));
+        }
+
+        @Test
+        void listFiltersAndPaging() throws Exception {
+            mvc.perform(get("/timeline").param("page", "1").param("q", "주문")).andExpect(status().isOk())
+                    .andExpect(model().attributeExists("pg", "commits", "repos", "f"));
+            mvc.perform(get("/work-items").param("status", "CONFIRMED")).andExpect(status().isOk());
+        }
+    }
+
+    // ------------------------------------------------------------------ 오류 화면
+    @Nested
+    class Errors {
+        @Test
+        void missingThingsAre404() throws Exception {
+            mvc.perform(get("/work-items/9999")).andExpect(status().isNotFound()).andExpect(view().name("error"))
+                    .andExpect(model().attribute("message", containsString("찾을 수 없습니다")));
+            mvc.perform(get("/documents/9999")).andExpect(status().isNotFound()).andExpect(view().name("error"));
+        }
+
+        @Test
+        void malformedValuesAre400() throws Exception {
+            mvc.perform(get("/work-items/abc")).andExpect(status().isBadRequest()).andExpect(view().name("error"));
+            mvc.perform(get("/timeline").param("page", "abc")).andExpect(status().isBadRequest());
+            mvc.perform(get("/timeline").param("from", "2026-13-45")).andExpect(status().isBadRequest());
+        }
+
+        @Test
+        void apiErrorsAreJson() throws Exception {
+            mvc.perform(get("/api/documents/9999")).andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error", containsString("찾을 수 없습니다")));
+        }
+
+        @Test
+        void backupNamesCannotEscapeTheFolder() throws Exception {
+            mvc.perform(get("/backups/..%2F..%2Fsecret.zip")).andExpect(status().isNotFound());
+        }
+    }
+
+    // ------------------------------------------------------------------ 보안
+    @Nested
+    class Security {
+        @Test
+        void requestsFromOtherSitesAreRefused() throws Exception {
+            mvc.perform(post("/settings/theme").param("theme", "dark").header("Origin", "http://evil.example"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/settings/theme").param("theme", "dark").header("Origin", "null"))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        void onlyLocalHostNames() throws Exception {
+            mvc.perform(MockMvcRequestBuilders.get("/").header("Host", "evil.example")).andExpect(status().isForbidden());
+            mvc.perform(MockMvcRequestBuilders.get("/")).andExpect(status().isForbidden()); // Host 없음
+        }
+
+        @Test
+        void securityHeaders() throws Exception {
+            mvc.perform(get("/")).andExpect(header().string("Content-Security-Policy", containsString("script-src 'self'")))
+                    .andExpect(header().string("X-Frame-Options", "DENY"))
+                    .andExpect(header().string("Referrer-Policy", "same-origin"));
+        }
+    }
+
+    // ------------------------------------------------------------------ 설정
+    @Nested
+    class Settings {
+        @Test
+        void authorEmails() throws Exception {
+            errorFlash(form("/settings/emails", "email", "not-an-email"), "/settings", "이메일 형식이 아닙니다");
+            okFlash(form("/settings/emails", "email", "New.Dev@Example.com"), "/settings", "추가했습니다");
+            assertTrue(settings.authorEmails().contains("new.dev@example.com"), "소문자로 저장");
+            okFlash(form("/settings/emails", "email", "new.dev@example.com"), "/settings", "이미 등록한 이메일");
+            okFlash(form("/settings/emails/delete", "email", "new.dev@example.com", "back", "/repos#emails"), "/repos#emails", "지웠습니다");
+            // 다른 사이트로 돌려보내는 back 은 무시하고 설정 화면으로
+            okFlash(form("/settings/emails", "email", "a@b.cd", "back", "https://evil.example/"), "/settings", "추가했습니다");
+        }
+
+        @Test
+        void maskRules() throws Exception {
+            errorFlash(form("/settings/masks", "pattern", "(ab", "replacement", "x", "isRegex", "true"), "/settings#masks", "정규식");
+            errorFlash(form("/settings/masks", "pattern", " ", "replacement", "x"), "/settings#masks", "찾을 말");
+            okFlash(form("/settings/masks", "pattern", "  아크미  ", "replacement", "고객사"), "/settings#masks", "추가했습니다");
+            assertTrue(settings.maskRules().stream().anyMatch(r -> r.pattern.equals("아크미")), "앞뒤 공백 정리");
+            errorFlash(form("/settings/masks/bulk"), "/settings#masks", "하나 이상");
+            okFlash(form("/settings/masks/bulk", "pick_0", "on", "term_0", "베타", "replacement_0", "사내 시스템"),
+                    "/settings#masks", "1개를 추가");
+            long id = settings.maskRules().stream().filter(r -> r.pattern.equals("베타")).findFirst().orElseThrow().id;
+            okFlash(form("/settings/masks/" + id + "/delete"), "/settings", "지웠습니다");
+        }
+
+        @Test
+        void runtimeSettingsAreValidated() throws Exception {
+            errorFlash(form("/settings/runtime", "export-time", "25시"), "/settings", "23:00");
+            errorFlash(form("/settings/runtime", "commit-engine", "gpt-x"), "/settings", "알 수 없는 엔진");
+            errorFlash(form("/settings/runtime", "batch-size", "abc"), "/settings", "1~50");
+            errorFlash(form("/settings/runtime", "export-path", "/no/such/dir"), "/settings", "내보내기 폴더가 없습니다");
+            okFlash(form("/settings/runtime", "export-time", "22:30", "batch-size", "7", "export-enabled", "on"),
+                    "/settings", "설정을 저장했습니다");
+            assertEquals("22:30", cfg.exportTime());
+            assertEquals("true", usageStore.getSetting("cfg.export-enabled"), "체크한 칸은 true 로 저장");
+            assertEquals("false", usageStore.getSetting("cfg.export-push"), "체크하지 않은 칸은 false");
+            assertFalse(cfg.exportEnabled(), "내보내기 저장소를 정하지 않았으면 켜도 동작하지 않음");
+        }
+
+        @Test
+        void theme() throws Exception {
+            mvc.perform(form("/settings/theme", "theme", "dark").header("X-Requested-With", "fetch")).andExpect(status().isNoContent());
+            assertEquals("dark", cfg.theme());
+            mvc.perform(form("/settings/theme", "theme", "light").header("Referer", "http://127.0.0.1:" + port + "/timeline?page=2"))
+                    .andExpect(redirectedUrl("/timeline?page=2"));
+            mvc.perform(form("/settings/theme", "theme", "system").header("Referer", "http://evil.example//x"))
+                    .andExpect(redirectedUrl("/"));
+            mvc.perform(form("/settings/theme", "theme", "pink").header("X-Requested-With", "fetch")).andExpect(status().isBadRequest());
+            mvc.perform(get("/")).andExpect(model().attribute("theme", "system"));
+        }
+
+        @Test
+        void aiConnection() throws Exception {
+            okFlash(form("/settings/ai/detect"), "/settings#ai", "");
+            okFlash(form("/settings/llm-test"), "/settings", "LLM 응답");
+        }
+
+        @Test
+        void backups() throws Exception {
+            okFlash(form("/backups"), "/settings", "백업을 만들었습니다");
+        }
+
+        @Test
+        void exportPreviewWithoutTargetSaysItCannotCompare() throws Exception {
+            mvc.perform(get("/export/preview")).andExpect(model().attribute("compared", false))
+                    .andExpect(content().string(containsString("비교하지 못했습니다")));
+        }
+    }
+
+    // ------------------------------------------------------------------ 작업·질문
+    @Nested
+    class WorkItems {
+        @Test
+        void bulkActions() throws Exception {
+            long id = firstItem();
+            okFlash(form("/work-items/bulk", "action", "confirm", "ids", String.valueOf(id)), "/work-items", "작업 1개를 바꿨습니다");
+            assertTrue(items.find(id).isConfirmed());
+            okFlash(form("/work-items/bulk", "action", "draft", "ids", String.valueOf(id)), "/work-items", "작업 1개를 바꿨습니다");
+            assertFalse(items.find(id).isConfirmed());
+            errorFlash(form("/work-items/bulk", "action", "confirm"), "/work-items", "");
+        }
+
+        @Test
+        void mergeNeedsTwo() throws Exception {
+            errorFlash(form("/work-items/merge", "ids", String.valueOf(firstItem())), "/work-items", "");
+        }
+
+        @Test
+        void editValidation() throws Exception {
+            long id = firstItem();
+            errorFlash(form("/work-items/" + id, "title", " "), "/work-items/" + id, "제목");
+            errorFlash(form("/work-items/" + id + "/memo", "memo", " "), "/work-items/" + id, "");
+        }
+
+        @Test
+        void answerQuestion() throws Exception {
+            var open = notes.findOpen().get(0);
+            long noteId = open.id;
+            okFlash(form("/notes/" + noteId + "/answer", "answer", "3분", "workItemId", String.valueOf(open.workItemId)),
+                    "/work-items/" + open.workItemId, "답을 저장했습니다");
+            assertEquals("3분", notes.findByWorkItem(open.workItemId).stream()
+                    .filter(n -> n.id == noteId).findFirst().orElseThrow().answer);
+        }
+
+        @Test
+        void summarizeRunsInBackground() throws Exception {
+            okFlash(form("/work-items/" + firstItem() + "/summarize"), "/work-items/" + firstItem(), "");
+        }
+    }
+
+    // ------------------------------------------------------------------ 문서
+    @Nested
+    class Documents {
+        @Test
+        void generateTranslateEditDelete() throws Exception {
+            errorFlash(form("/documents", "type", "REPORT", "lang", "xx"), "/documents", "지원하지 않는 언어");
+            mvc.perform(form("/documents", "type", "REPORT", "lang", "en")).andExpect(status().is3xxRedirection())
+                    .andExpect(flash().attributeExists("ok"));
+            assertEquals("en", cfg.docLang(), "마지막 언어 기억");
+
+            long doc = docs.findAll().get(0).id;
+            errorFlash(form("/documents/" + doc + "/translate", "lang", "ko".equals(docs.find(doc).lang) ? "ko" : docs.find(doc).lang),
+                    "/documents/" + doc, "옮길 언어");
+            errorFlash(form("/documents/" + doc, "title", " ", "contentMd", "x"), "/documents/" + doc, "");
+            okFlash(form("/documents/" + doc, "title", "고친 제목", "contentMd", "# 고친 제목\n\n본문"), "/documents/" + doc, "");
+            assertEquals("고친 제목", docs.find(doc).title);
+        }
+
+        @Test
+        void templates() throws Exception {
+            errorFlash(form("/documents/templates", "name", " ", "instruction", "x"), "/documents", "");
+        }
+    }
+
+    // ------------------------------------------------------------------ 저장소
+    @Nested
+    class Repos {
+        @Test
+        void registrationAndEditing() throws Exception {
+            errorFlash(form("/repos", "localPath", "/no/such/folder"), "/repos", "폴더가 없습니다");
+            errorFlash(form("/repos/1/update", "name", "a".repeat(300), "exportName", "x"), "/repos", "200자");
+            errorFlash(form("/repos/999/update", "name", "a", "exportName", "x"), "/repos", "찾을 수 없습니다");
+            okFlash(form("/repos/1/toggle"), "/repos", "");
+            okFlash(form("/repos/1/toggle"), "/repos", "");
+        }
+    }
+
+    // ------------------------------------------------------------------ 사용량·분석·API
+    @Nested
+    class UsageAndApi {
+        @Test
+        void pauseAndResume() throws Exception {
+            mvc.perform(form("/usage/pause", "paused", "true")).andExpect(status().is3xxRedirection());
+            mvc.perform(get("/api/status")).andExpect(jsonPath("$.paused").value(true));
+            mvc.perform(form("/usage/pause", "paused", "false")).andExpect(status().is3xxRedirection());
+            mvc.perform(get("/api/status")).andExpect(jsonPath("$.paused").value(false));
+        }
+
+        @Test
+        void statusApi() throws Exception {
+            mvc.perform(get("/api/status")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.done").value(14)).andExpect(jsonPath("$.items").value(4))
+                    .andExpect(jsonPath("$.autoLimit").isNumber()).andExpect(jsonPath("$.analyzing").isBoolean());
+        }
+
+        @Test
+        void jsonApis() throws Exception {
+            mvc.perform(get("/api/repos")).andExpect(jsonPath("$[0].exportName").value("shop-api"));
+            mvc.perform(get("/api/jobs")).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+            long doc = docs.findAll().get(docs.findAll().size() - 1).id;
+            mvc.perform(get("/api/documents/" + doc)).andExpect(jsonPath("$.document.id").value(doc))
+                    .andExpect(jsonPath("$.sources").isArray());
+        }
+
+        @Test
+        void analysisActions() throws Exception {
+            mvc.perform(form("/analysis/retry-failed")).andExpect(status().is3xxRedirection());
+            okFlash(form("/analysis/reanalyze-old"), "/settings", "다시 분석 대기");
+        }
+    }
+}
