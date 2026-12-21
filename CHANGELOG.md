@@ -3,6 +3,21 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.10.0] - 2026-12-21 — 릴리스
+
+### 새 기능
+- 받아서 바로 쓰는 zip: GitHub Releases 에 `logcraft-<버전>.zip` (logcraft.jar, run.bat, run.sh, 설정, 문서) 과 `SHA256SUMS.txt`.
+  실행 스크립트는 소스 없이 logcraft.jar 만 있으면 빌드하지 않고 바로 실행 (Java 17 실행 환경만 있으면 됨)
+- 릴리스 자동화: `v<버전>` 태그를 올리면 그 커밋으로 전체 테스트 → zip·체크섬 → CHANGELOG 의 그 항목으로 릴리스 노트.
+  태그와 pom 버전이 다르거나, CHANGELOG 항목이 없거나, main 에 없는 커밋이면 멈춤. `scripts/release.py`
+
+### 바뀐 점
+- CI 가 릴리스와 같은 zip 으로 점검: Ubuntu 는 zip 의 run.sh 로 브라우저 점검 36항목, Windows 는 zip 의 run.bat 으로 데모가 켜지고 데이터가 준비되는지
+- CI 가 pom 버전에 맞는 CHANGELOG 항목이 있는지 확인
+
+### 고침
+- run.sh 에 `--app.open-browser` 를 직접 주면 두 번 전달되어 시작하지 못하던 문제
+
 ## [1.9.3] - 2026-12-21 — 내보내기 테스트
 
 - 내보내기 전체 흐름 테스트 20개 (실제 git: 원격 역할 bare 저장소 + 이 PC·다른 PC clone).

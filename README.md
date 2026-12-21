@@ -26,6 +26,10 @@
 
 준비물은 **Java 17 이상**, **Git**, 그리고 LLM 하나(로그인된 [Claude Code](https://docs.claude.com/en/docs/claude-code/overview)·[Codex CLI](https://github.com/openai/codex), Anthropic API 키, 로컬 Ollama 중 하나)입니다.
 
+**받아서 바로 쓰기 (빌드 없음):** [Releases](https://github.com/P-U-R-Y/logCraft/releases/latest)에서 `logcraft-<버전>.zip` 을 받아 풀고, Windows는 `.\run.bat`, macOS·Linux는 `./run.sh` 로 실행합니다. JDK가 아닌 Java 17 실행 환경(JRE)만 있어도 됩니다. 받은 파일은 함께 올린 `SHA256SUMS.txt` 와 비교할 수 있습니다 (`Get-FileHash logcraft-<버전>.zip` / `sha256sum -c SHA256SUMS.txt`).
+
+**소스에서 실행:**
+
 ```bash
 git clone https://github.com/P-U-R-Y/logCraft.git
 cd logCraft
@@ -35,6 +39,7 @@ Windows는 `.\run.bat`, macOS·Linux는 `./run.sh` 로 실행합니다. 처음 �
 
 - Windows의 `run.bat` 은 기본 Java가 8이어도 PC에 있는 17 이상을 찾아 씁니다. 기본 Java 설정은 바꾸지 않습니다.
 - `git pull` 로 새 버전을 받으면 다음 실행 때 스크립트가 알아채고 다시 빌드합니다.
+- 어느 방법이든 데이터는 사용자 폴더의 `.logcraft` 에 있어서, 새 버전으로 바꿔도 이어서 씁니다.
 
 ## 데모로 둘러보기
 
@@ -221,7 +226,8 @@ python scripts/capture_screenshots.py
 
 - 컨트롤러는 요청과 화면만 맡고 규칙·DB 접근은 서비스가 맡는 등, 계층 규칙과 주요 설계 결정은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 있습니다.
 - 프롬프트는 버전을 붙여 관리하고, 커밋 분석 프롬프트가 바뀌면 예전 분석만 골라 다시 돌릴 수 있습니다 → [docs/PROMPTS.md](docs/PROMPTS.md)
-- push·PR마다 Windows·Ubuntu에서 빌드와 테스트를 돌립니다. 변경 이력은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
+- push·PR마다 Windows·Ubuntu에서 빌드와 테스트를 돌리고, 릴리스와 같은 zip 을 만들어 Ubuntu 는 `run.sh` 로 브라우저 점검을, Windows 는 `run.bat` 으로 실제로 켜지는지 확인합니다. 변경 이력은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
+- **릴리스:** `pom.xml` 의 버전과 CHANGELOG 항목을 올려 main 에 합친 뒤 `v<버전>` 태그를 push 하면, Actions 가 그 커밋으로 전체 테스트를 다시 돌리고 zip·`SHA256SUMS.txt`·릴리스 노트(CHANGELOG 의 그 항목)를 올립니다. 태그와 pom 버전이 다르거나 CHANGELOG 항목이 없거나 main 에 없는 커밋이면 멈춥니다 (`python scripts/release.py check v<버전>` 으로 미리 확인).
 
 Java 17 · Spring Boot 4.2 · MyBatis · H2 · Flyway · JGit · Thymeleaf · commonmark
 
