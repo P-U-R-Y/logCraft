@@ -333,7 +333,9 @@ public class ExportService {
             if (r.myRole != null && !r.myRole.isBlank()) sb.append("역할: ").append(r.myRole).append("\n\n");
             for (WorkItem w : e.getValue()) {
                 sb.append("## ").append(w.title).append("\n\n");
-                if (w.startedAt != null) sb.append("- 기간: ").append(ym(w.startedAt.toLocalDate())).append(" ~ ").append(ym(w.endedAt.toLocalDate())).append('\n');
+                // 기간은 커밋의 처음·마지막 시각이라 함께 채워지지만, 한쪽만 비어도 내보내기 전체가 멈추지 않게 비워 둔다
+                if (w.startedAt != null) sb.append("- 기간: ").append(ym(w.startedAt.toLocalDate())).append(" ~ ")
+                        .append(w.endedAt == null ? "" : ym(w.endedAt.toLocalDate())).append('\n');
                 if (w.problem != null) sb.append("- 문제: ").append(w.problem).append('\n');
                 if (w.solution != null) sb.append("- 해결: ").append(w.solution).append('\n');
                 if (w.result != null) sb.append("- 결과: ").append(w.result).append('\n');
@@ -488,6 +490,11 @@ public class ExportService {
         if (isBehind(msg)) {
             return "원격 저장소에 이 PC에 없는 커밋이 있어 push 가 거절됐습니다. " + where
                     + " 에서 git pull --rebase 후 다시 내보내세요. (원문: " + clip(msg) + ")";
+        }
+        if (msg.contains("has no upstream branch") || msg.contains("No configured push destination")) {
+            return "내보내기 저장소의 브랜치가 원격 저장소를 따라가지 않아 어디로 올릴지 모릅니다. PowerShell 에서 " + where
+                    + " 로 가서 git push -u origin main 을 한 번 실행한 뒤 다시 내보내세요 (원격이 없으면 git remote add origin <주소> 먼저). (원문: "
+                    + clip(msg) + ")";
         }
         if (msg.contains("Host key verification failed")) {
             return "처음 접속하는 서버라 SSH 가 호스트 키 확인을 기다립니다. PowerShell 에서 " + where
