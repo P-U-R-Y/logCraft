@@ -15,16 +15,19 @@ public class UsagePageController {
 
     private final UsageService usage;
     private final StatusService status;
+    private final ActivityService activity;
 
-    public UsagePageController(UsageService usage, StatusService status) {
+    public UsagePageController(UsageService usage, StatusService status, ActivityService activity) {
         this.usage = usage;
         this.status = status;
+        this.activity = activity;
     }
 
     @GetMapping("/usage")
     public String usagePage(@RequestParam(required = false) Integer page, Model m) {
         UsageService.Report r = usage.report();
         m.addAttribute("r", r);
+        m.addAttribute("act", activity.summary());
         int pg = Page.clamp(page), size = 15;
         m.addAttribute("pg", new Page<>(usage.recent(size, Page.offset(pg, size)), pg, size, usage.countCalls()));
         m.addAttribute("pausedUntil", usage.pausedUntil());

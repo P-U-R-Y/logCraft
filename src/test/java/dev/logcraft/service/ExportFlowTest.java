@@ -65,6 +65,7 @@ class ExportFlowTest {
 
     RuntimeConfig cfg;
     LlmRouter llm;
+    final SecurityAudit audit = new SecurityAudit(mock(dev.logcraft.mapper.SecurityEventMapper.class));
     ExportService export;
 
     static String git(Path dir, String... args) throws Exception {
@@ -136,7 +137,7 @@ class ExportFlowTest {
         llm = mock(LlmRouter.class);
 
         export = new ExportService(types, items, notes, repos, docs, settings, new Sanitizer(repos, settings), llm,
-                JsonMapper.builder().build(), new AppProperties(null, null, null, null, null, null), cfg);
+                JsonMapper.builder().build(), new AppProperties(null, null, null, null, null, null), cfg, audit);
     }
 
     @AfterEach
@@ -359,6 +360,7 @@ class ExportFlowTest {
             ExportLog r = export.export();
             assertThat(r.status).isEqualTo(Status.Export.FAILED);
             assertThat(r.message).contains("정제 규칙을 적용하지 못해 내보내기를 멈췄습니다");
+            assertThat(audit.sinceStart(SecurityAudit.Kind.EXPORT_STOPPED)).isEqualTo(1);
             assertThat(mine.resolve("projects")).doesNotExist();
             assertThat(remoteCommits()).isEqualTo(1);
         }

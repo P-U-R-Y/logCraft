@@ -59,7 +59,7 @@ public class Sanitizer {
                     t = t.replaceAll(m.pattern, m.replacement == null ? "" : m.replacement);
                 } catch (RuntimeException e) {
                     // 규칙 하나를 건너뛰고 계속하면 지우려던 말이 그대로 밖으로 나간다: 내보내기를 멈춘다
-                    throw new IllegalStateException("정제 규칙을 적용하지 못해 내보내기를 멈췄습니다: '" + m.pattern + "' → '"
+                    throw new MaskRuleException(m.id, "정제 규칙을 적용하지 못해 내보내기를 멈췄습니다: '" + m.pattern + "' → '"
                             + m.replacement + "' (" + reason(e) + "). 설정 → 내보내기 정제 규칙에서 고치거나 지우세요");
                 }
             } else {
@@ -101,6 +101,16 @@ public class Sanitizer {
     private static String reason(RuntimeException e) {
         String m = e.getMessage();
         return m == null || m.isBlank() ? e.getClass().getSimpleName() : m.lines().findFirst().orElse(m);
+    }
+
+    /** 정제 규칙 적용 실패. 메시지에는 규칙 내용이 있어 화면에만 보여 주고, 보안 기록에는 규칙 번호만 남긴다 */
+    public static class MaskRuleException extends IllegalStateException {
+        public final Long ruleId;
+
+        MaskRuleException(Long ruleId, String message) {
+            super(message);
+            this.ruleId = ruleId;
+        }
     }
 
     static String replaceIgnoreCase(String text, String word, String replacement) {

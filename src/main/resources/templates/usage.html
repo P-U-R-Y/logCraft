@@ -8,7 +8,7 @@
     <div class="row">
         <div>
             <h1>사용량</h1>
-            <p class="lead">이 프로그램이 Claude를 얼마나 썼는지 보여 주고, 자동 분석이 업무용 사용량을 다 쓰지 않게 하루 한도를 지킵니다.</p>
+            <p class="lead">이 프로그램으로 정리한 양과 LLM 을 얼마나 썼는지 보여 주고, 자동 분석이 업무용 사용량을 다 쓰지 않게 하루 한도를 지킵니다.</p>
         </div>
         <span class="spacer"></span>
         <div class="pause-box">
@@ -64,6 +64,35 @@
                   th:text="'지금 한도로 약 ' + ${(pending + s.dailyAutoLimit() - 1) / s.dailyAutoLimit()} + '일'"></span>
             <a class="small" href="/repos" th:if="${pending > 0}">너무 많으면 저장소에서 줄이기 →</a>
         </div>
+    </div>
+
+    <div class="card" id="activity" th:with="a=${act.recent()}, t=${act.all()}">
+        <h2>활용 요약</h2>
+        <p class="muted small">
+            이 PC 의 기록을 센 값입니다 (따로 모으거나 밖으로 보내지 않습니다). 커밋은 커밋한 시각, 작업·문서는 만든 시각, 질문은 답한 시각으로 기간을 나눕니다.
+            <span th:if="${t.collectingSince}" th:text="'커밋을 모으기 시작한 날: ' + ${@views.fmt(t.collectingSince, 'yyyy-MM-dd')}"></span>
+        </p>
+        <table class="small">
+            <tr><th></th><th th:text="'최근 ' + ${act.recentDays()} + '일'"></th><th>전체</th></tr>
+            <tr><td>커밋 기간</td>
+                <td th:text="${a.firstCommit} ? ${@views.fmt(a.firstCommit, 'yyyy-MM-dd')} + ' ~ ' + ${@views.fmt(a.lastCommit, 'yyyy-MM-dd')} : '-'"></td>
+                <td th:text="${t.firstCommit} ? ${@views.fmt(t.firstCommit, 'yyyy-MM-dd')} + ' ~ ' + ${@views.fmt(t.lastCommit, 'yyyy-MM-dd')} : '-'"></td></tr>
+            <tr><td>저장소</td><td th:text="${a.repos}"></td><td th:text="${t.repos}"></td></tr>
+            <tr><td>모은 커밋 (분석 완료)</td><td th:text="${@views.num(a.commits)} + ' (' + ${@views.num(a.analyzed)} + ')'"></td>
+                <td th:text="${@views.num(t.commits)} + ' (' + ${@views.num(t.analyzed)} + ')'"></td></tr>
+            <tr><td>작업 (확정)</td><td th:text="${a.workItems} + ' (' + ${a.confirmed} + ')'"></td><td th:text="${t.workItems} + ' (' + ${t.confirmed} + ')'"></td></tr>
+            <tr><td>답한 보강 질문</td><td th:text="${a.answered}"></td><td th:text="${t.answered}"></td></tr>
+            <tr><td>만든 문서</td><td th:text="${a.documents}"></td><td th:text="${t.documents}"></td></tr>
+            <tr><td>내보내기</td><td th:text="${a.exports}"></td><td th:text="${t.exports}"></td></tr>
+            <tr><td>LLM 호출 · 토큰 · 추정 비용</td>
+                <td th:text="${@views.num(a.llmCalls)} + '회 · ' + ${@views.num(a.tokens)} + ' · ' + ${@views.usd(a.costUsd)}"></td>
+                <td th:text="${@views.num(t.llmCalls)} + '회 · ' + ${@views.num(t.tokens)} + ' · ' + ${@views.usd(t.costUsd)}"></td></tr>
+        </table>
+        <div class="row" th:if="${!#strings.isEmpty(act.line())}" style="margin-top:8px">
+            <span class="small" id="activity-line" th:text="${act.line()}"></span>
+            <button type="button" class="small" data-copy="activity-line">한 줄 복사</button>
+        </div>
+        <p class="muted small">줄어든 시간처럼 기록에 없는 값은 세지 않습니다. 필요하면 직접 재서 함께 적으세요.</p>
     </div>
 
     <div class="card">

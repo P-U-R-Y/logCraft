@@ -34,7 +34,7 @@ public final class AppHome {
     public static Layout init() {
         Layout l = resolve(Path.of(System.getProperty("user.home")), System.getProperty("logcraft.home"));
         report = DataFolderGuard.protect(l.home());
-        H2VersionGuard.beforeOpen(l.home(), l.dbBase()); // 버전이 바뀌었으면 열기 전에 원본 복사
+        h2 = H2VersionGuard.beforeOpen(l.home(), l.dbBase()); // 버전이 바뀌었으면 열기 전에 원본 복사
         System.setProperty("logcraft.home", l.home().toString());
         System.setProperty("logcraft.db", l.dbBase().toString().replace('\\', '/'));
         System.setProperty("logcraft.db-user", l.user());
@@ -43,6 +43,12 @@ public final class AppHome {
     }
 
     private static volatile DataFolderGuard.Report report;
+    private static volatile H2VersionGuard.Result h2;
+
+    /** 이번 실행에서 DB 를 열기 전에 확인한 H2 버전 (init 전이면 null) */
+    public static H2VersionGuard.Result h2Result() {
+        return h2;
+    }
 
     /** 이번 실행에서 데이터 폴더를 확인한 결과 (권한, 동기화 폴더). init 전에는 지금 확인한다 */
     public static DataFolderGuard.Report report() {

@@ -51,6 +51,7 @@ public class ExportService {
     private final ObjectMapper om;
     private final AppProperties.Export props;
     private final RuntimeConfig cfg;
+    private final SecurityAudit audit;
     private final ReentrantLock lock = new ReentrantLock();
     private final DocumentTypes types;
     private final Path cacheFile = AppHome.home().resolve("export-cache.properties");
@@ -59,8 +60,9 @@ public class ExportService {
 
     public ExportService(DocumentTypes types, WorkItemMapper items, NoteMapper notes, RepoMapper repos, DocumentMapper docs,
                          SettingsMapper settings, Sanitizer sanitizer, LlmRouter llm, ObjectMapper om, AppProperties app,
-                         RuntimeConfig cfg) {
+                         RuntimeConfig cfg, SecurityAudit audit) {
         this.cfg = cfg;
+        this.audit = audit;
         this.types = types;
         this.items = items;
         this.notes = notes;
@@ -308,6 +310,9 @@ public class ExportService {
             }
         } catch (Exception e) {
             log.warn("export failed: {}", e.getMessage());
+            if (e instanceof Sanitizer.MaskRuleException m && audit != null) {
+                audit.record(SecurityAudit.Kind.EXPORT_STOPPED, "정제 규칙 #" + m.ruleId + " 적용 실패");
+            }
             result.status = Status.Export.FAILED;
             // 우리가 정한 안내(정제 규칙 실패, 내보내기 위치 없음)는 그대로, git 오류만 풀어서 설명한다
             result.message = e instanceof IllegalStateException ? e.getMessage() : explainGitError(e.getMessage(), cfg.exportPath());

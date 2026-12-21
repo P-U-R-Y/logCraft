@@ -151,6 +151,22 @@
                 </details>
             </div>
 
+            <div class="card" id="security">
+                <h2>보안 기록 <span class="muted small">최근 30일</span></h2>
+                <p class="muted small">이 프로그램이 막거나 가린 일입니다. 하루·종류별로 모아 180일 보관하고, 데이터 폴더의 로그에도 남깁니다.</p>
+                <p class="small" th:if="${#lists.isEmpty(security)}"><span class="badge good">조용함</span> 기록된 일이 없습니다.</p>
+                <table class="small" th:unless="${#lists.isEmpty(security)}">
+                    <tr><th>무엇</th><th class="nowrap">건수</th><th>마지막</th></tr>
+                    <tr th:each="e : ${security}">
+                        <td><span class="badge" th:classappend="${e.kind().attention} ? 'bad' : ''" th:text="${e.kind().label}"></span>
+                            <div class="muted" th:text="${e.kind().help}"></div></td>
+                        <td th:text="${@views.num(e.count())}"></td>
+                        <td class="wrap-any"><span class="nowrap" th:text="${@views.fmt(e.lastAt(), 'MM-dd HH:mm')}"></span>
+                            <div class="muted" th:text="${e.lastDetail()}"></div></td>
+                    </tr>
+                </table>
+            </div>
+
             <div class="card">
                 <h2>프롬프트 버전</h2>
                 <table class="small">

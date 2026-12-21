@@ -4,6 +4,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import dev.logcraft.service.SecurityAudit;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -31,19 +33,32 @@ public class LocalOnlyFilter extends OncePerRequestFilter {
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
 
     private final int port;
+    private final SecurityAudit audit;
 
-    public LocalOnlyFilter(@Value("${server.port}") int port) {
+    @Autowired
+    public LocalOnlyFilter(@Value("${server.port}") int port, SecurityAudit audit) {
         this.port = port;
+        this.audit = audit;
+    }
+
+    /** 테스트용: 기록 없이 */
+    LocalOnlyFilter(int port) {
+        this(port, null);
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         if (!isLocalHost(req.getHeader("Host"))) {
+            record(SecurityAudit.Kind.HOST_REJECTED, req, "Host=" + req.getHeader("Host"));
             res.sendError(HttpServletResponse.SC_FORBIDDEN, "이 프로그램은 http://127.0.0.1:" + port + " 로만 열 수 있습니다");
             return;
         }
         if (!SAFE_METHODS.contains(req.getMethod().toUpperCase(Locale.ROOT)) && !sameOrigin(req)) {
+            String from = req.getHeader("Origin") != null ? "Origin=" + req.getHeader("Origin")
+                    : req.getHeader("Referer") != null ? "Referer=" + req.getHeader("Referer")
+                    : "Sec-Fetch-Site=" + req.getHeader("Sec-Fetch-Site");
+            record(SecurityAudit.Kind.CROSS_SITE_REJECTED, req, from);
             res.sendError(HttpServletResponse.SC_FORBIDDEN, "다른 웹사이트에서 보낸 요청은 받지 않습니다");
             return;
         }
@@ -80,11 +95,23 @@ public class LocalOnlyFilter extends OncePerRequestFilter {
         return LOCAL_HOSTS.contains(name) && (p == null || p.equals(String.valueOf(port)));
     }
 
-    /** Origin(없으면 Referer)이 이 서버 주소인지. 둘 다 없으면 브라우저 요청이 아니므로 허용 */
+    /** 무엇을 막았는지: 방법·경로(쿼리 제외)와 출처. 값은 SecurityAudit 이 정리한다 */
+    private void record(SecurityAudit.Kind kind, HttpServletRequest req, String from) {
+        if (audit != null) audit.record(kind, req.getMethod() + " " + req.getRequestURI() + " (" + from + ")");
+    }
+
+    /**
+     * Origin(없으면 Referer)이 이 서버 주소인지. 둘 다 없으면 보통 브라우저 요청이 아니므로(훅의 curl 등) 허용한다.
+     * 다만 개인정보 보호 확장 등이 Origin·Referer 를 지운 브라우저 요청은, 브라우저가 붙이는 Sec-Fetch-Site 로 가린다:
+     * 같은 출처(same-origin)나 사용자가 직접 연 것(none)이 아니면 막는다.
+     */
     boolean sameOrigin(HttpServletRequest req) {
         String origin = req.getHeader("Origin");
         if (origin == null || origin.isBlank()) origin = req.getHeader("Referer");
-        if (origin == null || origin.isBlank()) return true;
+        if (origin == null || origin.isBlank()) {
+            String site = req.getHeader("Sec-Fetch-Site");
+            return site == null || site.isBlank() || site.equalsIgnoreCase("same-origin") || site.equalsIgnoreCase("none");
+        }
         if ("null".equals(origin)) return false; // 샌드박스 iframe, 파일에서 연 페이지 등
         try {
             URI u = URI.create(origin.trim());

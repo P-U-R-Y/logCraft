@@ -238,6 +238,17 @@ def run_checks(base: str, export_dir: Path, remote: Path | None):
         ok("다른 사이트 요청 차단", r.status == 403, r.status)
         r = pg.request.get(base + "/", headers={"Host": "evil.example"})
         ok("Host 검사", r.status in (400, 403, 421), r.status)
+
+        def _audit():
+            pg.goto(base + "/settings#security")
+            body = pg.locator("#security").inner_text()
+            ok("보안 기록에 남음", "다른 사이트의 변경 요청 차단" in body and "다른 주소로 온 요청 차단" in body, body[:200])
+        step("보안 기록에 남음", _audit)
+
+        def _activity():
+            pg.goto(base + "/usage")
+            ok("활용 요약", "저장소 1개의 커밋 14건" in pg.locator("#activity").inner_text())
+        step("활용 요약", _activity)
         browser.close()
 
     ok("콘솔 오류 없음", not errs, errs[:2])

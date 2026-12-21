@@ -79,7 +79,7 @@ class SanitizerRuleTest {
 
     @Test
     void 화면에서_잘못된_규칙을_저장하지_않는다() {
-        SettingsService svc = new SettingsService(mock(SettingsMapper.class), null, null, null, null, null, null);
+        SettingsService svc = new SettingsService(mock(SettingsMapper.class), null, null, null, null, null, null, null);
         assertThatThrownBy(() -> svc.addMaskRule("ACME", "$회사", true))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("바꿀 말");
     }

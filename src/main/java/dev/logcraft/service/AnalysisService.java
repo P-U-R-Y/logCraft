@@ -40,6 +40,7 @@ public class AnalysisService {
     private final AppProperties.Analysis props;
     private final UsageService usage;
     private final RuntimeConfig cfg;
+    private final SecurityAudit audit;
     private final AtomicBoolean running = new AtomicBoolean(false);
     /** LLM을 부를 수 없을 때의 마지막 오류 (화면 상단에 표시). 분석이 한 번 성공하면 지워진다. */
     private volatile String lastEngineError;
@@ -49,7 +50,8 @@ public class AnalysisService {
     }
 
     public AnalysisService(CommitMapper commits, RepoMapper repos, GitScanner git, LlmRouter llm, ObjectMapper om,
-                           AppProperties app, UsageService usage, RuntimeConfig cfg) {
+                           AppProperties app, UsageService usage, RuntimeConfig cfg, SecurityAudit audit) {
+        this.audit = audit;
         this.usage = usage;
         this.cfg = cfg;
         this.commits = commits;
@@ -168,7 +170,8 @@ public class AnalysisService {
         sb.append("\n브랜치: ").append(c.branch == null ? "(알 수 없음)" : c.branch);
         sb.append("\n커밋: ").append(c.shortHash()).append(" (").append(c.committedAt.toLocalDate()).append(")\n\n");
         // 커밋 메시지와 diff 는 외부 LLM 으로 나가므로 비밀값을 먼저 가린다
-        sb.append("## 커밋 메시지\n").append(SecretRedactor.redact(c.message)).append("\n\n");
+        String message = SecretRedactor.redact(c.message);
+        sb.append("## 커밋 메시지\n").append(message).append("\n\n");
         sb.append("## 변경 파일 (+추가/-삭제 줄)\n");
         JsonNode files = om.readTree(c.files == null ? "[]" : c.files);
         for (JsonNode f : files) {
@@ -177,7 +180,12 @@ public class AnalysisService {
             if (f.path("excluded").asBoolean(false)) sb.append(" [분석 제외]");
             sb.append('\n');
         }
-        sb.append("\n## diff\n").append(SecretRedactor.redact(diff));
+        String safeDiff = SecretRedactor.redact(diff);
+        sb.append("\n## diff\n").append(safeDiff);
+        // 이번에 가린 개수만 남긴다 (값은 남기지 않는다). 원문에 원래 있던 표시는 빼고 센다
+        int hidden = SecretRedactor.count(message) - SecretRedactor.count(c.message)
+                + SecretRedactor.count(safeDiff) - SecretRedactor.count(diff);
+        if (hidden > 0) audit.record(SecurityAudit.Kind.SECRET_REDACTED, hidden, repo.name + " 커밋 " + c.shortHash() + " (" + hidden + "개)");
         return sb.toString();
     }
 

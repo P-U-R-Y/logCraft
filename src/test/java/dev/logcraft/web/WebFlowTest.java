@@ -5,6 +5,7 @@ import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.mapper.DocumentMapper;
 import dev.logcraft.mapper.NoteMapper;
 import dev.logcraft.domain.MaskRule;
+import dev.logcraft.service.SecurityAudit;
 import dev.logcraft.mapper.SettingsMapper;
 import dev.logcraft.mapper.UsageMapper;
 import dev.logcraft.mapper.WorkItemMapper;
@@ -55,6 +56,7 @@ class WebFlowTest {
     @Autowired WorkItemMapper items;
     @Autowired NoteMapper notes;
     @Autowired DocumentMapper docs;
+    @Autowired SecurityAudit audit;
     @Value("${server.port}") int port;
 
     /** 브라우저처럼 Host 를 붙인다 (LocalOnlyFilter 는 Host 가 이 PC 주소인 요청만 받는다) */
@@ -98,6 +100,15 @@ class WebFlowTest {
             for (String[] p : pages) {
                 mvc.perform(get(p[0])).andExpect(status().isOk()).andExpect(view().name(p[1]));
             }
+        }
+
+        @Test
+        void activitySummaryCountsWhatIsRecorded() throws Exception {
+            // 데모 데이터: 저장소 1개, 커밋 14개, 작업 4개
+            mvc.perform(get("/usage")).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("활용 요약")))
+                    .andExpect(content().string(containsString("저장소 1개의 커밋 14건")))
+                    .andExpect(model().attributeExists("act"));
         }
 
         @Test
@@ -186,6 +197,22 @@ class WebFlowTest {
         void onlyLocalHostNames() throws Exception {
             mvc.perform(MockMvcRequestBuilders.get("/").header("Host", "evil.example")).andExpect(status().isForbidden());
             mvc.perform(MockMvcRequestBuilders.get("/")).andExpect(status().isForbidden()); // Host 없음
+        }
+
+        @Test
+        void refusedRequestsAreRecordedAndShown() throws Exception {
+            long before = audit.sinceStart(SecurityAudit.Kind.CROSS_SITE_REJECTED);
+            mvc.perform(post("/settings/theme").param("theme", "dark").header("Origin", "http://evil.example\r\nforged"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/settings/theme").param("theme", "dark").header("Sec-Fetch-Site", "cross-site"))
+                    .andExpect(status().isForbidden());
+            assertEquals(before + 2, audit.sinceStart(SecurityAudit.Kind.CROSS_SITE_REJECTED));
+            mvc.perform(MockMvcRequestBuilders.get("/").header("Host", "rebind.example:18080")).andExpect(status().isForbidden());
+            mvc.perform(get("/settings")).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("다른 사이트의 변경 요청 차단")))
+                    .andExpect(content().string(containsString("다른 주소로 온 요청 차단")))
+                    .andExpect(content().string(containsString("POST /settings/theme (Sec-Fetch-Site=cross-site)")))
+                    .andExpect(content().string(not(containsString("evil.example\r\n"))));
         }
 
         @Test

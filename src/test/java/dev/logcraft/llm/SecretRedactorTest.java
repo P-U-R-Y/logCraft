@@ -29,4 +29,12 @@ class SecretRedactorTest {
         String code = "password: ${DB_PASSWORD}\nboolean tokenExpired = isExpired(t);\nint timeout = 30;";
         assertEquals(code, SecretRedactor.redact(code), "설정 참조와 평범한 코드는 그대로");
     }
+
+    @Test
+    void countsOnlyTheMasksAddedThisTime() {
+        String before = "token = \"ghp_abcdefghijklmnopqrstuvwxyz0123456789\"\npassword: s3cretValue1\n이미 " + SecretRedactor.MASK;
+        String after = SecretRedactor.redact(before);
+        org.junit.jupiter.api.Assertions.assertEquals(2, SecretRedactor.count(after) - SecretRedactor.count(before));
+        org.junit.jupiter.api.Assertions.assertEquals(0, SecretRedactor.count(null));
+    }
 }

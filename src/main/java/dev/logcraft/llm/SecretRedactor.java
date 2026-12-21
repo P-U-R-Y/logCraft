@@ -36,6 +36,14 @@ public final class SecretRedactor {
 
     private SecretRedactor() {}
 
+    /** 가린 자리 수 (redact 결과에서 세면 이번에 가린 개수를 알 수 있다) */
+    public static int count(String text) {
+        if (text == null || text.isEmpty()) return 0;
+        int n = 0;
+        for (int i = text.indexOf(MASK); i >= 0; i = text.indexOf(MASK, i + MASK.length())) n++;
+        return n;
+    }
+
     public static String redact(String text) {
         if (text == null || text.isEmpty()) return text;
         String t = text;

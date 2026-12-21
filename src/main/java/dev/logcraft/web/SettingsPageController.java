@@ -59,6 +59,7 @@ public class SettingsPageController {
         m.addAttribute("claudeCommand", v.claudeCommand());
         m.addAttribute("claudeIsolated", v.claudeIsolated());
         m.addAttribute("oldPrompt", v.oldPromptCount());
+        m.addAttribute("security", v.security());
         m.addAttribute("cfg", cfg);
         m.addAttribute("engines", cfg.engines());
         m.addAttribute("engineLabels", ENGINE_LABELS);

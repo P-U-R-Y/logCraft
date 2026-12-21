@@ -32,6 +32,23 @@ class LocalOnlyFilterTest {
         assertEquals(200, status("POST", "127.0.0.1:18080", null)); // curl 훅
     }
 
+    private int statusWithFetchSite(String site) throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/settings/runtime");
+        req.addHeader("Host", "127.0.0.1:18080");
+        req.addHeader("Sec-Fetch-Site", site);   // Origin·Referer 는 지워진 브라우저 요청
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        filter.doFilter(req, res, new MockFilterChain());
+        return res.getStatus();
+    }
+
+    @Test
+    void originStrippedBrowserRequestsAreJudgedBySecFetchSite() throws Exception {
+        assertEquals(403, statusWithFetchSite("cross-site"));
+        assertEquals(403, statusWithFetchSite("same-site"));   // 같은 PC 의 다른 포트·다른 이름
+        assertEquals(200, statusWithFetchSite("same-origin"));
+        assertEquals(200, statusWithFetchSite("none"));        // 주소창에 직접
+    }
+
     @Test
     void blocksOtherWebsites() throws Exception {
         assertEquals(403, status("POST", "127.0.0.1:18080", "https://evil.example"));

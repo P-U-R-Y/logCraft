@@ -48,9 +48,10 @@ public class SettingsService {
     private final RuntimeConfig cfg;
     private final LlmRouter llm;
     private final ClaudeCliEngine claude;
+    private final SecurityAudit audit;
 
     public SettingsService(SettingsMapper settings, RepoMapper repos, CommitMapper commits, ScanService scan,
-                           RuntimeConfig cfg, LlmRouter llm, ClaudeCliEngine claude) {
+                           RuntimeConfig cfg, LlmRouter llm, ClaudeCliEngine claude, SecurityAudit audit) {
         this.settings = settings;
         this.repos = repos;
         this.commits = commits;
@@ -58,13 +59,16 @@ public class SettingsService {
         this.cfg = cfg;
         this.llm = llm;
         this.claude = claude;
+        this.audit = audit;
     }
 
     /** 설정 화면에 보이는 저장된 값들 */
     /** @param ruleProblems 동작하지 않는 정제 규칙(id → 이유). 예전 버전에서 검사 없이 저장된 규칙도 여기서 드러난다 */
+    /** @param security 최근 30일 보안 기록 (종류별 합계) */
     public record View(List<String> emails, List<MaskRule> rules, Map<Long, String> ruleProblems,
                        List<ExportLog> recentExports, String engine,
-                       String claudeCommand, boolean claudeIsolated, long oldPromptCount) {}
+                       String claudeCommand, boolean claudeIsolated, long oldPromptCount,
+                       List<SecurityAudit.Summary> security) {}
 
     public View view() {
         List<MaskRule> rules = settings.maskRules();
@@ -74,7 +78,8 @@ public class SettingsService {
             if (p != null) problems.put(r.id, p);
         }
         return new View(settings.authorEmails(), rules, problems, settings.recentExports(), llm.describe(),
-                claude.describeCommand(), claude.isolated(), commits.countOldPrompt(Prompts.COMMIT_ANALYSIS.label()));
+                claude.describeCommand(), claude.isolated(), commits.countOldPrompt(Prompts.COMMIT_ANALYSIS.label()),
+                audit == null ? List.of() : audit.recent(30));
     }
 
     /** 지금 쓰는 LLM 엔진 설명 (홈 화면 한 줄) */
