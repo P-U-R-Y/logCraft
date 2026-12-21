@@ -25,6 +25,9 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -87,6 +90,17 @@ def run_checks(base: str, export_dir: Path, remote: Path | None):
         fails += 0 if cond else 1
         results.append(("OK   " if cond else "FAIL ") + name + (" — " + str(info) if info and not cond else ""))
 
+    def step(name, fn):
+        """한 단계가 예외로 멈춰도 나머지를 계속 확인한다. 실패하면 그때 화면 주소와 본문 앞부분을 남긴다"""
+        try:
+            fn()
+        except Exception as e:
+            try:
+                where = pg.url + " | " + re.sub(r"\s+", " ", pg.locator("main").inner_text())[:300]
+            except Exception:
+                where = ""
+            ok(name, False, f"{type(e).__name__}: {str(e).splitlines()[0][:150]} @ {where}")
+
     with sync_playwright() as p:
         browser = p.chromium.launch()
         pg = browser.new_page(locale="ko-KR")
@@ -96,8 +110,16 @@ def run_checks(base: str, export_dir: Path, remote: Path | None):
         pg.on("response", lambda r: bad.append((r.status, r.url)) if r.status >= 500 else None)
         pg.on("dialog", lambda d: d.accept())
 
+        pg.set_default_timeout(10_000)
+
         def jobs_idle():
             return all(j["status"] in ("DONE", "FAILED") for j in pg.request.get(base + "/api/jobs").json())
+
+        # 데모 데이터는 웹 서버가 뜬 뒤에 채워진다: 다 채워질 때까지 기다린다 (느린 CI 에서 빈 화면을 보지 않게)
+        def demo_ready():
+            st = pg.request.get(base + "/api/status").json()
+            return st["items"] >= 4 and st["pending"] == 0 and not st["analyzing"] and jobs_idle()
+        ok("데모 데이터 준비", wait_until(demo_ready, 120), pg.request.get(base + "/api/status").text()[:200])
 
         for path in ["/", "/timeline", "/work-items", "/questions", "/documents", "/usage", "/repos", "/settings",
                      "/documents/1", "/work-items/1", "/export/preview"]:
@@ -111,80 +133,99 @@ def run_checks(base: str, export_dir: Path, remote: Path | None):
         if m:
             ok("화면 파일 캐시", "max-age" in pg.request.get(base + m.group(0)).headers.get("cache-control", ""))
 
-        pg.click(".theme-switch button[value=dark]")
-        pg.reload()
-        ok("테마 저장·유지", wait_until(lambda: pg.evaluate("document.documentElement.dataset.theme") == "dark", 5))
+        def _s0():
+            pg.click(".theme-switch button[value=dark]")
+            pg.reload()
+            ok("테마 저장·유지", wait_until(lambda: pg.evaluate("document.documentElement.dataset.theme") == "dark", 5))
+        step("테마 저장·유지", _s0)
 
-        pg.goto(base + "/")
-        pg.fill("#question", "이번 달 성과 정리해줘")
-        pg.keyboard.press("Control+Enter")
-        ok("AI 비서 답변", wait_until(lambda: pg.locator(".msg.assistant").count() > 0, 20))
+        def _s1():
+            pg.goto(base + "/")
+            pg.fill("#question", "이번 달 성과 정리해줘")
+            pg.keyboard.press("Control+Enter")
+            ok("AI 비서 답변", wait_until(lambda: pg.locator(".msg.assistant").count() > 0, 20))
+        step("AI 비서 답변", _s1)
 
-        pg.goto(base + "/work-items")
-        pg.locator("input[name=ids]").first.check()
-        with pg.expect_navigation():
-            pg.click("button[value=confirm]")
-        ok("작업 일괄 확정", any("바꿨습니다" in t for t in pg.locator(".flash").all_inner_texts()))
-        pg.locator("input[name=ids]").first.check()
-        with pg.expect_navigation():
-            pg.click("button[value=summarize]")
-        ok("다시 요약", wait_until(jobs_idle, 30) and "완료" in (pg.goto(base + "/work-items") and pg.locator("#jobs").inner_text()))
+        def _s2():
+            pg.goto(base + "/work-items")
+            pg.locator("input[name=ids]").first.check()
+            with pg.expect_navigation():
+                pg.click("button[value=confirm]")
+            ok("작업 일괄 확정", any("바꿨습니다" in t for t in pg.locator(".flash").all_inner_texts()))
+            pg.locator("input[name=ids]").first.check()
+            with pg.expect_navigation():
+                pg.click("button[value=summarize]")
+            ok("다시 요약", wait_until(jobs_idle, 30) and "완료" in (pg.goto(base + "/work-items") and pg.locator("#jobs").inner_text()))
+        step("작업 일괄 확정·다시 요약", _s2)
 
-        pg.goto(base + "/questions")
-        ta = pg.locator("form textarea").first
-        ta.fill("CI 실행 3분")
-        with pg.expect_navigation():
-            ta.press("Control+Enter")
-        ok("질문 답하기", len(pg.locator(".flash").all_inner_texts()) > 0)
+        def _s3():
+            pg.goto(base + "/questions")
+            ta = pg.locator("form textarea").first
+            ta.fill("CI 실행 3분")
+            with pg.expect_navigation():
+                ta.press("Control+Enter")
+            ok("질문 답하기", len(pg.locator(".flash").all_inner_texts()) > 0)
+        step("질문 답하기", _s3)
 
-        pg.goto(base + "/documents")
-        pg.select_option("select[name=lang]", "en")
-        with pg.expect_navigation():
-            pg.click("form[action='/documents'] button.primary")
-        ok("문서 만들기(English)", wait_until(jobs_idle, 30) and "English" in (pg.goto(base + "/documents") and pg.content()))
+        def _s4():
+            pg.goto(base + "/documents")
+            pg.select_option("select[name=lang]", "en")
+            with pg.expect_navigation():
+                pg.click("form[action='/documents'] button.primary")
+            ok("문서 만들기(English)", wait_until(jobs_idle, 30) and "English" in (pg.goto(base + "/documents") and pg.content()))
+        step("문서 만들기(English)", _s4)
 
-        pg.goto(base + "/documents/1")
-        pg.select_option("#tr-lang", "ja")
-        with pg.expect_navigation():
-            pg.click("form[action$='/translate'] button")
-        ok("문서 옮기기", wait_until(lambda: jobs_idle() and (pg.reload() or True)
-                                     and pg.locator(".job a:has-text('결과 보기')").count() > 0, 30))
+        def _s5():
+            pg.goto(base + "/documents/1")
+            pg.select_option("#tr-lang", "ja")
+            with pg.expect_navigation():
+                pg.click("form[action$='/translate'] button")
+            ok("문서 옮기기", wait_until(lambda: jobs_idle() and (pg.reload() or True)
+                                         and pg.locator(".job a:has-text('결과 보기')").count() > 0, 30))
+        step("문서 옮기기", _s5)
 
-        pg.goto(base + "/work-items")
-        pg.check("[data-check-all]")
-        with pg.expect_navigation():
-            pg.click("button[value=export-on]")
-        pg.goto(base + "/settings#runtime")
-        pg.fill("input[name=export-path]", str(export_dir))
-        if not pg.is_checked("input[name=export-push]"):
-            pg.check("input[name=export-push]")
-        with pg.expect_navigation():
-            pg.click("#runtime button.primary")
-        ok("설정 저장", "저장" in pg.locator(".flash").all_inner_texts()[-1], pg.locator(".flash").all_inner_texts())
+        def _s6():
+            pg.goto(base + "/work-items")
+            pg.check("[data-check-all]")
+            with pg.expect_navigation():
+                pg.click("button[value=export-on]")
+            pg.goto(base + "/settings#runtime")
+            pg.fill("input[name=export-path]", str(export_dir))
+            if not pg.is_checked("input[name=export-push]"):
+                pg.check("input[name=export-push]")
+            with pg.expect_navigation():
+                pg.click("#runtime button.primary")
+            ok("설정 저장", "저장" in pg.locator(".flash").all_inner_texts()[-1], pg.locator(".flash").all_inner_texts())
 
-        with pg.expect_navigation():
-            pg.click("button:has-text('지금 내보내기')")
+            with pg.expect_navigation():
+                pg.click("button:has-text('지금 내보내기')")
 
-        def pushed():
-            pg.goto(base + "/settings")
-            return pg.locator(".badge", has_text="PUSHED").count() > 0
-        ok("내보내기 + push", wait_until(pushed, 60))
-        if remote is not None:
-            files = git("--git-dir", str(remote), "ls-tree", "-r", "--name-only", "main")
-            ok("원격 저장소에 정제본 도착", "projects/" in files and git("--git-dir", str(remote), "rev-list", "--count", "main").strip() != "1", files[:200])
+            def pushed():
+                pg.goto(base + "/settings")
+                return pg.locator(".badge", has_text="PUSHED").count() > 0
+            ok("내보내기 + push", wait_until(pushed, 60))
+            if remote is not None:
+                files = git("--git-dir", str(remote), "ls-tree", "-r", "--name-only", "main")
+                ok("원격 저장소에 정제본 도착", "projects/" in files and git("--git-dir", str(remote), "rev-list", "--count", "main").strip() != "1", files[:200])
+        step("설정 저장·내보내기", _s6)
 
-        with pg.expect_navigation():
-            pg.click("form[action='/settings/ai/detect'] button")
-        ok("AI 도구 다시 찾기", pg.locator(".flash").count() > 0)
+        def _s7():
+            with pg.expect_navigation():
+                pg.click("form[action='/settings/ai/detect'] button")
+            ok("AI 도구 다시 찾기", pg.locator(".flash").count() > 0)
+        step("AI 도구 다시 찾기", _s7)
 
-        pg.goto(base + "/repos")
-        pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
-        f = pg.locator("form[action='/repos'][method=post]")
-        f.locator("input[name=localPath]").fill(str(export_dir.parent / "nope-x"))
-        f.locator("input[name=installHook]").uncheck()
-        with pg.expect_navigation():
-            f.locator("button.primary").click()
-        ok("저장소 입력 검증", "폴더가 없습니다" in pg.locator(".flash").all_inner_texts()[-1])
+        def _s8():
+            pg.goto(base + "/repos")
+            pg.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
+            f = pg.locator("form[action='/repos'][method=post]")
+            f.locator("input[name=localPath]").fill(str(export_dir.parent / "nope-x"))
+            f.locator("input[name=installHook]").uncheck()
+            with pg.expect_navigation():
+                f.locator("button.primary").click()
+            ok("저장소 입력 검증", "폴더가 없습니다" in pg.locator(".flash").all_inner_texts()[-1])
+        step("저장소 입력 검증", _s8)
+
 
         for u, code in [("/work-items/9999", 404), ("/work-items/abc", 400), ("/timeline?page=abc", 400), ("/nope", 404)]:
             r = pg.goto(base + u)

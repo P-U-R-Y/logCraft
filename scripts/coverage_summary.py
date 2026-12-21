@@ -4,6 +4,9 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")   # Windows 러너의 기본 출력 인코딩은 cp1252
+
 path = Path(sys.argv[1] if len(sys.argv) > 1 else "target/site/jacoco/jacoco.csv")
 rows = list(csv.DictReader(path.open(encoding="utf-8")))
 pk = defaultdict(lambda: [0, 0, 0, 0])

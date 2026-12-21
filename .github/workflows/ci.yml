@@ -103,6 +103,10 @@ jobs:
       - name: e2e
         run: python scripts/e2e.py
 
+      - name: app log (tail)
+        if: failure()
+        run: tail -n 120 target/e2e-app.log || true
+
       - name: app log
         if: failure()
         uses: actions/upload-artifact@v7
