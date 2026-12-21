@@ -1,0 +1,90 @@
+# 릴리스: v1.2.3 형식의 태그를 올리면, 그 커밋으로 전체 테스트를 다시 돌리고
+# 바로 실행할 수 있는 zip(logcraft.jar + 실행 스크립트 + 설정)과 SHA256SUMS.txt 를 GitHub Releases 에 올린다.
+# 릴리스 노트는 CHANGELOG.md 의 그 버전 항목이다. 태그와 pom.xml 버전이 다르거나 CHANGELOG 에 항목이 없으면 멈춘다.
+# 손으로 돌리면(workflow_dispatch) 릴리스는 만들지 않고 검사·빌드·패키지까지만 한다.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # 테스트가 임시 저장소를 만들고 커밋한다
+      - name: git identity for tests
+        run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.invalid"
+          git config --global init.defaultBranch main
+
+      - name: version and release notes
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            python scripts/release.py check "$GITHUB_REF_NAME"
+          else
+            python scripts/release.py check
+          fi
+
+      # main 에 합쳐지지 않은 커밋에 붙인 태그는 릴리스하지 않는다
+      - name: tag is on main
+        if: github.ref_type == 'tag'
+        run: |
+          git fetch -q origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::태그가 main 에 없는 커밋을 가리킵니다"; exit 1; }
+
+      - name: build and test
+        run: ./mvnw -B -ntp verify
+
+      - name: package
+        run: |
+          python scripts/release.py package dist
+          python scripts/release.py notes > dist/NOTES.md
+          cat dist/SHA256SUMS.txt
+
+      - name: publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # 같은 태그로 다시 돌린 경우: 파일과 노트만 바꾼다
+            gh release upload "$TAG" dist/*.zip dist/SHA256SUMS.txt --clobber
+            gh release edit "$TAG" --notes-file dist/NOTES.md
+          else
+            gh release create "$TAG" dist/*.zip dist/SHA256SUMS.txt \
+              --title "logCraft ${TAG#v}" --notes-file dist/NOTES.md --verify-tag
+          fi
+
+      - name: dry-run artifact
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-dry-run
+          path: dist/
+          retention-days: 3

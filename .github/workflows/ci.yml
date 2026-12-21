@@ -92,8 +92,13 @@ jobs:
           git config --global user.email "ci@example.invalid"
           git config --global init.defaultBranch main
 
+      # 릴리스와 같은 zip 을 만들어, 사용자가 받는 그대로(run.sh) 띄워 점검한다
       - name: package
-        run: ./mvnw -B -ntp package -DskipTests
+        run: |
+          ./mvnw -B -ntp package -DskipTests
+          python scripts/release.py check
+          python scripts/release.py package target/dist
+          cd target/dist && unzip -q logcraft-*.zip
 
       - name: browser
         run: |
@@ -101,7 +106,7 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: e2e
-        run: python scripts/e2e.py
+        run: python scripts/e2e.py --launcher target/dist/logcraft-*/run.sh
 
       - name: app log (tail)
         if: failure()
@@ -114,3 +119,51 @@ jobs:
           name: e2e-app-log
           path: target/e2e-app.log
           retention-days: 7
+
+  # 릴리스 zip 을 Windows 에서 run.bat 으로 켜 본다: Java 찾기, 빌드 없이 jar 실행, 데모 화면까지
+  package-windows:
+    name: package (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: package
+        shell: bash
+        run: |
+          ./mvnw -B -ntp package -DskipTests
+          python scripts/release.py package target/dist
+          cd target/dist && unzip -q logcraft-*.zip
+
+      - name: run.bat smoke
+        shell: pwsh
+        run: |
+          $dir = (Get-ChildItem target/dist -Directory | Select-Object -First 1).FullName
+          if (Test-Path "$dir/pom.xml") { throw "zip 에 소스가 들어 있습니다" }
+          $home_ = Join-Path $env:RUNNER_TEMP "lc-demo"
+          $p = Start-Process cmd.exe -ArgumentList '/c', 'run.bat', '--demo', '--server.port=18182', '--app.open-browser=false', "--logcraft.home=$home_" `
+               -WorkingDirectory $dir -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/run.out" -RedirectStandardError "$env:RUNNER_TEMP/run.err"
+          $ok = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep -Seconds 2
+            try {
+              $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:18182/api/status -TimeoutSec 3
+              if ($r.StatusCode -eq 200 -and ($r.Content | ConvertFrom-Json).items -ge 4) { $ok = $true; break }
+            } catch { }
+            if ($p.HasExited) { break }
+          }
+          Get-Content "$env:RUNNER_TEMP/run.out" -Tail 40
+          taskkill /PID $p.Id /T /F | Out-Null
+          if (Test-Path "$dir/target") { throw "jar 모드인데 빌드했습니다 (target 폴더가 생김)" }
+          if (-not $ok) { throw "run.bat 으로 켠 데모가 120초 안에 준비되지 않았습니다" }
+          Write-Host "run.bat 으로 데모가 켜졌고 데이터가 준비됐습니다"
