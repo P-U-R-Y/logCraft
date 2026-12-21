@@ -11,6 +11,8 @@
        (이미 띄운 데모에 붙으려면 --base http://127.0.0.1:18081 --export-dir <git clone 한 폴더>)
 실패한 항목이 있으면 종료 코드 1.
 """
+from __future__ import annotations
+
 import argparse
 import os
 import re
@@ -48,11 +50,12 @@ def prepare_export_repo(tmp: Path):
     return remote, clone
 
 
-def start_app(jar: Path, tmp: Path, port: int):
+def start_app(jar: Path, tmp: Path, port: int, launcher: Path | None = None):
     log = open(tmp / "app.log", "w", encoding="utf-8")
-    cmd = ["java", "-jar", str(jar), "--demo", f"--logcraft.home={tmp / 'demo-home'}",
-           f"--server.port={port}", "--app.open-browser=false"]
-    proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
+    args = ["--demo", f"--logcraft.home={tmp / 'demo-home'}", f"--server.port={port}", "--app.open-browser=false"]
+    # launcher: 릴리스 zip 의 run.sh 처럼 사용자가 실제로 쓰는 실행 스크립트로 띄운다
+    cmd = [str(launcher), *args] if launcher else ["java", "-jar", str(jar), *args]
+    proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, cwd=launcher.parent if launcher else None)
     base = f"http://127.0.0.1:{port}"
     deadline = time.time() + 120
     while time.time() < deadline:
@@ -248,6 +251,7 @@ def main():
     ap.add_argument("--port", type=int, default=18181)
     ap.add_argument("--base", help="이미 띄운 프로그램 주소 (주면 직접 띄우지 않음)")
     ap.add_argument("--export-dir", help="--base 와 함께: 내보내기용 git clone 폴더")
+    ap.add_argument("--launcher", help="java -jar 대신 이 실행 스크립트로 띄움 (예: 릴리스 zip 을 푼 폴더의 run.sh)")
     ap.add_argument("--keep", action="store_true", help="임시 폴더를 지우지 않음 (실패 원인 확인용)")
     a = ap.parse_args()
 
@@ -257,6 +261,9 @@ def main():
         if a.base:
             base, remote = a.base.rstrip("/"), None
             export_dir = Path(a.export_dir) if a.export_dir else prepare_export_repo(tmp)[1]
+        elif a.launcher:
+            remote, export_dir = prepare_export_repo(tmp)
+            proc, base = start_app(Path(), tmp, a.port, Path(a.launcher).resolve())
         else:
             jar = Path(a.jar)
             if not jar.exists():

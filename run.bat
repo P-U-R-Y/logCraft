@@ -42,6 +42,11 @@ echo [INFO] Using Java: %JAVA_EXE%
 "%JAVA_EXE%" -version
 echo.
 set "JAR=target\logcraft.jar"
+rem Release package (zip from GitHub Releases): logcraft.jar next to this file and no source -> run as is, no build
+if exist "logcraft.jar" if not exist "pom.xml" (
+  set "JAR=logcraft.jar"
+  goto :run
+)
 set "NEED_BUILD="
 if not exist "%JAR%" set "NEED_BUILD=1"
 rem After git pull, rebuild when any source file is newer than the jar
@@ -55,6 +60,7 @@ if defined NEED_BUILD (
     exit /b 1
   )
 )
+:run
 echo [INFO] Starting... the browser opens when you see the "started" message.
 rem  run.bat --demo : try with sample data (http://127.0.0.1:18081)
 "%JAVA_EXE%" -Dfile.encoding=UTF-8 -jar "%JAR%" %*
