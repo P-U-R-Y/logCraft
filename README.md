@@ -202,13 +202,22 @@ src/main/resources/
 ```
 
 ```bash
-./mvnw verify    # 단위 테스트 + 화면 흐름(MockMvc) + 데모 시나리오 통합 테스트. LLM 불필요
+./mvnw verify    # 단위·화면 흐름(MockMvc)·데모 시나리오·DB 업그레이드·백업 복원 테스트 + 커버리지 (LLM 불필요)
 ./mvnw package   # target/logcraft.jar
 
-# README 화면 다시 찍기 (데모 모드로 띄워서 docs/images 에 저장)
+# 브라우저 점검: 데모 모드로 띄워 주요 흐름을 끝까지 눌러 봄 (로컬 원격 저장소로 내보내기 push 까지)
 pip install playwright pillow && python -m playwright install chromium
+python scripts/e2e.py
+
+# README 화면 다시 찍기 (데모 모드로 띄워서 docs/images 에 저장)
 python scripts/capture_screenshots.py
 ```
+
+| 검사 | 무엇을 | 언제 |
+| --- | --- | --- |
+| 단위·통합 테스트 | 규칙, 화면 요청 흐름, 데모 시나리오, 예전 DB 에 새 마이그레이션 적용, 백업 zip 복원 | `./mvnw verify`, CI (Windows·Ubuntu) |
+| 커버리지 | 기준선(pom 의 `coverage.line`·`coverage.branch`) 아래로 떨어지면 실패. 결과는 `target/site/jacoco` | `./mvnw verify`, CI 요약 |
+| 브라우저 점검 | 모든 화면, 보안 헤더, 테마, 작업·문서·질문, 설정 저장, 내보내기 push, 오류 화면, 다른 사이트 요청 차단, 로그 ERROR | `scripts/e2e.py`, CI (Ubuntu) |
 
 - 컨트롤러는 요청과 화면만 맡고 규칙·DB 접근은 서비스가 맡는 등, 계층 규칙과 주요 설계 결정은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 있습니다.
 - 프롬프트는 버전을 붙여 관리하고, 커밋 분석 프롬프트가 바뀌면 예전 분석만 골라 다시 돌릴 수 있습니다 → [docs/PROMPTS.md](docs/PROMPTS.md)
