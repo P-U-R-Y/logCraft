@@ -13,7 +13,7 @@
 
     <groupId>dev.logcraft</groupId>
     <artifactId>logcraft</artifactId>
-    <version>1.9.1</version>
+    <version>1.9.2</version>
     <name>logCraft</name>
     <description>커밋을 모아 인사평가·이력서 재료로 정리하는 개인용 AI 비서</description>
 
@@ -25,6 +25,9 @@
     </licenses>
 
     <properties>
+        <!-- 커버리지 기준선 (jacoco). 1.9.2 측정값 줄 68.3%·분기 49.9% 보다 조금 낮게: OS 마다 도는 테스트가 달라 값이 조금씩 다르다 -->
+        <coverage.line>0.66</coverage.line>
+        <coverage.branch>0.47</coverage.branch>
         <java.version>17</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <jgit.version>7.8.1.202611041320-r</jgit.version>
@@ -92,6 +95,48 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!-- 테스트 커버리지: verify 때 측정하고(target/site/jacoco), 기준선 아래로 떨어지면 빌드를 멈춘다.
+                 기준선은 측정값보다 조금 낮게 두고, 테스트를 보강하면 함께 올린다. run.bat 의 package 에는 영향 없음 -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.13</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals><goal>prepare-agent</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals><goal>report</goal></goals>
+                    </execution>
+                    <execution>
+                        <id>check</id>
+                        <phase>verify</phase>
+                        <goals><goal>check</goal></goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${coverage.line}</minimum>
+                                        </limit>
+                                        <limit>
+                                            <counter>BRANCH</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${coverage.branch}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
