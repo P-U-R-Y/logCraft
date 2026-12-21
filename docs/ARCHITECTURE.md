@@ -114,6 +114,7 @@ stateDiagram-v2
 | --- | --- | --- |
 | 단위 | JUnit | 정제·비밀값 가림·입력 구분·설정 검증 같은 규칙 |
 | 화면 흐름 | MockMvc (`WebFlowTest`) | 모든 화면·저장 흐름·JSON API·보안 검사. 구조를 바꿀 때 안전망 |
+| 내보내기 흐름 | 실제 git: 원격(bare)·이 PC·다른 PC clone (`ExportFlowTest`) | 처음 올리기·변경 없음·바뀐 것만·push 끔/다시 켬·다른 곳의 커밋 합치기·충돌 되돌리기·지우기·멈추는 조건·미리보기 |
 | DB 수명 | Flyway + H2 (`DbLifecycleTest`) | 예전 버전 DB 에 새 마이그레이션을 적용해도 데이터 유지, 백업 zip 을 풀어 다시 열기 |
 | 플랫폼 | CI Windows·Ubuntu | 경로·명령 찾기·권한(icacls) 같은 OS 차이 |
 | 브라우저 | Playwright (`scripts/e2e.py`) | 실제 jar 를 데모 모드로 띄워 JS·화면·내보내기 push 까지 |

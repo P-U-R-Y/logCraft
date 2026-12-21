@@ -215,7 +215,7 @@ python scripts/capture_screenshots.py
 
 | 검사 | 무엇을 | 언제 |
 | --- | --- | --- |
-| 단위·통합 테스트 | 규칙, 화면 요청 흐름, 데모 시나리오, 예전 DB 에 새 마이그레이션 적용, 백업 zip 복원 | `./mvnw verify`, CI (Windows·Ubuntu) |
+| 단위·통합 테스트 | 규칙, 화면 요청 흐름, 데모 시나리오, 실제 git 으로 내보내기 전체 흐름, 예전 DB 에 새 마이그레이션 적용, 백업 zip 복원 | `./mvnw verify`, CI (Windows·Ubuntu) |
 | 커버리지 | 기준선(pom 의 `coverage.line`·`coverage.branch`) 아래로 떨어지면 실패. 결과는 `target/site/jacoco` | `./mvnw verify`, CI 요약 |
 | 브라우저 점검 | 모든 화면, 보안 헤더, 테마, 작업·문서·질문, 설정 저장, 내보내기 push, 오류 화면, 다른 사이트 요청 차단, 로그 ERROR | `scripts/e2e.py`, CI (Ubuntu) |
 
