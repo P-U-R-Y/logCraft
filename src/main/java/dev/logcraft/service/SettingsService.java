@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 /**
  * 설정 화면의 규칙: 커밋 이메일, 정제(가림) 규칙, 동작 설정의 검증과 저장, LLM 연결 확인.
@@ -62,11 +61,19 @@ public class SettingsService {
     }
 
     /** 설정 화면에 보이는 저장된 값들 */
-    public record View(List<String> emails, List<MaskRule> rules, List<ExportLog> recentExports, String engine,
+    /** @param ruleProblems 동작하지 않는 정제 규칙(id → 이유). 예전 버전에서 검사 없이 저장된 규칙도 여기서 드러난다 */
+    public record View(List<String> emails, List<MaskRule> rules, Map<Long, String> ruleProblems,
+                       List<ExportLog> recentExports, String engine,
                        String claudeCommand, boolean claudeIsolated, long oldPromptCount) {}
 
     public View view() {
-        return new View(settings.authorEmails(), settings.maskRules(), settings.recentExports(), llm.describe(),
+        List<MaskRule> rules = settings.maskRules();
+        Map<Long, String> problems = new LinkedHashMap<>();
+        for (MaskRule r : rules) {
+            String p = Sanitizer.problem(r.pattern, r.replacement, r.isRegex);
+            if (p != null) problems.put(r.id, p);
+        }
+        return new View(settings.authorEmails(), rules, problems, settings.recentExports(), llm.describe(),
                 claude.describeCommand(), claude.isolated(), commits.countOldPrompt(Prompts.COMMIT_ANALYSIS.label()));
     }
 
@@ -103,13 +110,8 @@ public class SettingsService {
         if (pattern.length() > MASK_MAX || (replacement != null && replacement.length() > MASK_MAX)) {
             throw new IllegalArgumentException("찾을 말과 바꿀 말은 " + MASK_MAX + "자 안으로 적어 주세요");
         }
-        if (isRegex) {
-            try {
-                Pattern.compile(pattern);
-            } catch (PatternSyntaxException e) {
-                throw new IllegalArgumentException("정규식이 올바르지 않습니다: " + e.getDescription());
-            }
-        }
+        String problem = Sanitizer.problem(pattern.strip(), replacement == null ? "" : replacement.strip(), isRegex);
+        if (problem != null) throw new IllegalArgumentException(problem);
         MaskRule r = new MaskRule();
         r.pattern = pattern.strip();
         r.replacement = replacement == null ? "" : replacement.strip();

@@ -34,6 +34,7 @@ public final class AppHome {
     public static Layout init() {
         Layout l = resolve(Path.of(System.getProperty("user.home")), System.getProperty("logcraft.home"));
         report = DataFolderGuard.protect(l.home());
+        H2VersionGuard.beforeOpen(l.home(), l.dbBase()); // 버전이 바뀌었으면 열기 전에 원본 복사
         System.setProperty("logcraft.home", l.home().toString());
         System.setProperty("logcraft.db", l.dbBase().toString().replace('\\', '/'));
         System.setProperty("logcraft.db-user", l.user());

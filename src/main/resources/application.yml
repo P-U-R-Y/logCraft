@@ -63,6 +63,18 @@ mybatis:
 logging:
   level:
     dev.logcraft: INFO
+  # 콘솔 창을 닫아도 남도록 데이터 폴더(본인만 열 수 있는 곳)에 날짜별로 7일치를 남긴다.
+  # 화면의 '오류 번호' 로 이 파일에서 원인을 찾는다
+  file:
+    name: ${logcraft.home:${user.home}/.logcraft}/logs/logcraft.log
+  charset:
+    file: UTF-8
+  logback:
+    rollingpolicy:
+      file-name-pattern: ${LOG_FILE}.%d{yyyy-MM-dd}.%i.gz
+      max-file-size: 10MB
+      max-history: 7
+      total-size-cap: 100MB
 
 app:
   # 주기 스캔: 훅이 빠뜨린 커밋을 회수 (기본 30분)

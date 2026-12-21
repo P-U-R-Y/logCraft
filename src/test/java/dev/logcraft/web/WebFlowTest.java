@@ -4,6 +4,7 @@ import dev.logcraft.config.AppHome;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.mapper.DocumentMapper;
 import dev.logcraft.mapper.NoteMapper;
+import dev.logcraft.domain.MaskRule;
 import dev.logcraft.mapper.SettingsMapper;
 import dev.logcraft.mapper.UsageMapper;
 import dev.logcraft.mapper.WorkItemMapper;
@@ -220,6 +221,28 @@ class WebFlowTest {
                     "/settings#masks", "1개를 추가");
             long id = settings.maskRules().stream().filter(r -> r.pattern.equals("베타")).findFirst().orElseThrow().id;
             okFlash(form("/settings/masks/" + id + "/delete"), "/settings", "지웠습니다");
+        }
+
+        @Test
+        void brokenMaskRuleIsRejectedAndStopsExport() throws Exception {
+            // 화면에서는 저장되지 않는다
+            errorFlash(form("/settings/masks", "pattern", "주문", "replacement", "$회사", "isRegex", "true"), "/settings#masks", "바꿀 말");
+            // 예전 버전에서 검사 없이 저장된 규칙: 설정 화면에 표시되고, 내보내기(미리보기)는 멈춘다
+            MaskRule bad = new MaskRule();
+            bad.pattern = "주문";
+            bad.replacement = "$회사";
+            bad.isRegex = true;
+            settings.addMaskRule(bad);
+            long id = settings.maskRules().stream().filter(r -> "$회사".equals(r.replacement)).findFirst().orElseThrow().id;
+            try {
+                mvc.perform(get("/settings")).andExpect(status().isOk())
+                        .andExpect(content().string(containsString("동작하지 않는 규칙이 있어 내보내기가 멈춥니다")));
+                mvc.perform(get("/export/preview"))
+                        .andExpect(content().string(containsString("내보내기를 멈췄습니다")));
+            } finally {
+                settings.removeMaskRule(id);
+            }
+            mvc.perform(get("/settings")).andExpect(content().string(not(containsString("동작하지 않는 규칙"))));
         }
 
         @Test

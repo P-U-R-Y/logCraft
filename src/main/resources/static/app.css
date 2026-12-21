@@ -69,6 +69,7 @@ textarea { min-height: 80px; resize: vertical; }
 button, .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
 button.primary, .btn.primary { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); }
 button.danger { color: var(--bad); }
+.bad-text { color: var(--bad); margin-top: 2px; }
 button.link { border: 0; background: none; color: var(--accent); padding: 0; }
 button:disabled { opacity: .6; cursor: wait; }
 form.inline { display: inline; }

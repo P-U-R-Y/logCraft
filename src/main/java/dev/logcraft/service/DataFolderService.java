@@ -55,6 +55,11 @@ public class DataFolderService {
         return "false".equalsIgnoreCase(System.getProperty("logcraft.protect-data", "true"));
     }
 
+    /** 로그 파일 (오류 번호로 원인을 찾는 곳) */
+    public String logFile() {
+        return report().home().resolve("logs").resolve("logcraft.log").toString();
+    }
+
     /** 원본 DB 가 있는 폴더 (복원 안내용) */
     public String dbDir() {
         return report().home().resolve("db").toString();

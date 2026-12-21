@@ -309,7 +309,8 @@ public class ExportService {
         } catch (Exception e) {
             log.warn("export failed: {}", e.getMessage());
             result.status = Status.Export.FAILED;
-            result.message = explainGitError(e.getMessage(), cfg.exportPath());
+            // 우리가 정한 안내(정제 규칙 실패, 내보내기 위치 없음)는 그대로, git 오류만 풀어서 설명한다
+            result.message = e instanceof IllegalStateException ? e.getMessage() : explainGitError(e.getMessage(), cfg.exportPath());
         } finally {
             ArrayNode files = om.createArrayNode();
             changed.forEach(files::add);

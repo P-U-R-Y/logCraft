@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /** 규칙 기반 정제: 고객사·프로젝트 이름 치환, 사용자 규칙, 이메일·URL·IP·식별자·경로 제거 */
 @Component
@@ -55,18 +56,51 @@ public class Sanitizer {
         for (MaskRule m : rules) {
             if (m.isRegex) {
                 try {
-                    t = t.replaceAll(m.pattern, m.replacement);
-                } catch (Exception ignore) {
-                    // 잘못된 정규식은 건너뜀
+                    t = t.replaceAll(m.pattern, m.replacement == null ? "" : m.replacement);
+                } catch (RuntimeException e) {
+                    // 규칙 하나를 건너뛰고 계속하면 지우려던 말이 그대로 밖으로 나간다: 내보내기를 멈춘다
+                    throw new IllegalStateException("정제 규칙을 적용하지 못해 내보내기를 멈췄습니다: '" + m.pattern + "' → '"
+                            + m.replacement + "' (" + reason(e) + "). 설정 → 내보내기 정제 규칙에서 고치거나 지우세요");
                 }
             } else {
-                t = t.replace(m.pattern, m.replacement);
+                t = t.replace(m.pattern, m.replacement == null ? "" : m.replacement);
             }
         }
         t = PACKAGE.matcher(t).replaceAll("(내부 패키지)");
         t = PATH.matcher(t).replaceAll("(파일 경로)");
         t = SNAKE.matcher(t).replaceAll("(내부 식별자)");
         return t;
+    }
+
+    /**
+     * 규칙이 실제로 동작하는지. 문제가 없으면 null, 있으면 이유.
+     * 정규식은 찾을 말뿐 아니라 바꿀 말도 본다: 바꿀 말의 $ 와 \ 는 특수 문자라
+     * ($ 뒤에 없는 그룹 번호, 끝에 혼자 남은 \ 등) 찾을 말이 맞아도 바꾸는 순간 실패한다.
+     */
+    public static String problem(String pattern, String replacement, boolean isRegex) {
+        if (pattern == null || pattern.isBlank()) return "찾을 말이 비어 있습니다";
+        if (!isRegex) return null;
+        Pattern p;
+        try {
+            p = Pattern.compile(pattern);
+        } catch (PatternSyntaxException e) {
+            return "정규식이 올바르지 않습니다: " + e.getDescription();
+        }
+        try {
+            // 빈 문자열에도 반드시 한 번 맞는 패턴을 만들어 바꿀 말을 실제로 적용해 본다 (그룹 번호는 그대로)
+            Pattern probe = Pattern.compile("(?:" + p.pattern() + ")|", p.flags());
+            probe.matcher("").replaceAll(replacement == null ? "" : replacement);
+        } catch (PatternSyntaxException e) {
+            return null; // 감싸기만 안 되는 특이한 정규식(주석 모드 등): 실제 적용 때 다시 확인된다
+        } catch (RuntimeException e) {
+            return "바꿀 말을 적용할 수 없습니다 (" + reason(e) + "). $ 나 \\ 를 글자 그대로 쓰려면 앞에 \\ 를 붙이세요";
+        }
+        return null;
+    }
+
+    private static String reason(RuntimeException e) {
+        String m = e.getMessage();
+        return m == null || m.isBlank() ? e.getClass().getSimpleName() : m.lines().findFirst().orElse(m);
     }
 
     static String replaceIgnoreCase(String text, String word, String replacement) {

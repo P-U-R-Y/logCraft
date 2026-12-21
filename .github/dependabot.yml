@@ -20,6 +20,8 @@ updates:
       # MyBatis 스타터의 메이저는 Spring Boot 메이저에 맞춰 함께 올린다
       - dependency-name: org.mybatis.spring.boot:mybatis-spring-boot-starter
         update-types: [version-update:semver-major]
+      # H2 는 버전이 바뀌면 기존 DB 파일을 열지 못할 수 있다. 데이터를 옮기는 절차와 함께 직접 올린다 (H2VersionGuard)
+      - dependency-name: com.h2database:h2
       # JGit 8 은 Java 25 가 필요하다 (class file 69). 실행 Java 를 17 로 지원하는 동안은 7.x 를 쓴다
       - dependency-name: org.eclipse.jgit:org.eclipse.jgit
         update-types: [version-update:semver-major]

@@ -53,6 +53,7 @@ public class SettingsPageController {
         SettingsService.View v = settings.view();
         m.addAttribute("emails", v.emails());
         m.addAttribute("rules", v.rules());
+        m.addAttribute("ruleProblems", v.ruleProblems());
         m.addAttribute("exports", v.recentExports());
         m.addAttribute("engine", v.engine());
         m.addAttribute("claudeCommand", v.claudeCommand());
@@ -66,6 +67,7 @@ public class SettingsPageController {
         m.addAttribute("backupDir", backup.directory().toString());
         m.addAttribute("dataHome", dataFolder.report().home().toString());
         m.addAttribute("dataDbDir", dataFolder.dbDir());
+        m.addAttribute("dataLogFile", dataFolder.logFile());
         m.addAttribute("dataAccess", dataFolder.accessText());
         m.addAttribute("dataSync", dataFolder.report().sync());
         m.addAttribute("dataAccessState", dataFolder.accessState());

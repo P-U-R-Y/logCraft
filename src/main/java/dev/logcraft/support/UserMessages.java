@@ -32,7 +32,7 @@ public final class UserMessages {
         }
         String id = UUID.randomUUID().toString().substring(0, 8);
         log.error("예상하지 못한 오류 [{}]", id, t);
-        return "처리하지 못했습니다 (오류 번호 " + id + "). 같은 문제가 계속되면 실행 창의 로그에서 이 번호를 찾아 보세요";
+        return "처리하지 못했습니다 (오류 번호 " + id + "). 같은 문제가 계속되면 데이터 폴더의 logs/logcraft.log 에서 이 번호를 찾아 보세요 (설정 → 데이터 폴더)";
     }
 
     public static boolean isExpected(Throwable t) {
