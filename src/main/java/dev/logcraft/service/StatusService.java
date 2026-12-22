@@ -86,6 +86,11 @@ public class StatusService {
                 usage.hasSuccessfulCall(), lastAnalyzedAt());
     }
 
+    /** 확인을 기다리는 초안 작업 수 */
+    public long draftItems() {
+        return items.count(null, Status.Work.DRAFT);
+    }
+
     public Map<String, Long> commitCounts() {
         Map<String, Long> counts = new HashMap<>();
         for (Map<String, Object> row : commits.countByStatus()) {

@@ -42,11 +42,13 @@ public class RuntimeConfig {
         public static final String EXPORT_LLM_REWRITE = "export-llm-rewrite";
         public static final String ROLES = "roles";
         public static final String QUICK_PROMPTS = "quick-prompts";
+        public static final String AUTO_GROUP = "auto-group";
+        public static final String AUTOSTART_ASKED = "autostart-asked";
         public static final String THEME = "theme";
         public static final String DOC_LANG = "doc-lang";
 
         public static final Set<String> ALL = Set.of(
-                COMMIT_ENGINE, WRITER_ENGINE, CLAUDE_PATH, CLAUDE_MODEL, CLAUDE_COMMIT_MODEL, ANTHROPIC_MODEL, ANTHROPIC_COMMIT_MODEL, CODEX_PATH, CODEX_MODEL, OLLAMA_BASE_URL, OLLAMA_MODEL, BATCH_SIZE, EXPORT_PATH, EXPORT_TIME, EXPORT_ENABLED, EXPORT_PUSH, EXPORT_LLM_REWRITE, ROLES, QUICK_PROMPTS, THEME, DOC_LANG);
+                AUTO_GROUP, AUTOSTART_ASKED, COMMIT_ENGINE, WRITER_ENGINE, CLAUDE_PATH, CLAUDE_MODEL, CLAUDE_COMMIT_MODEL, ANTHROPIC_MODEL, ANTHROPIC_COMMIT_MODEL, CODEX_PATH, CODEX_MODEL, OLLAMA_BASE_URL, OLLAMA_MODEL, BATCH_SIZE, EXPORT_PATH, EXPORT_TIME, EXPORT_ENABLED, EXPORT_PUSH, EXPORT_LLM_REWRITE, ROLES, QUICK_PROMPTS, THEME, DOC_LANG);
 
         private Keys() {
         }
@@ -193,6 +195,16 @@ public class RuntimeConfig {
         } catch (NumberFormatException e) {
             return app.analysis().batchSize();
         }
+    }
+
+    /** 분석이 끝난 커밋을 알아서 작업 초안으로 묶을지 (기본 켜짐) */
+    public boolean autoGroup() {
+        return !"false".equals(get(Keys.AUTO_GROUP));
+    }
+
+    /** 'PC 를 켤 때 자동 시작'을 물어봤고 답했는지 */
+    public boolean autostartAsked() {
+        return "true".equals(get(Keys.AUTOSTART_ASKED));
     }
 
     // ------------------------------------------------------------ 내보내기

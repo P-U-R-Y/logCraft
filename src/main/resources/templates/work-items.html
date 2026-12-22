@@ -34,6 +34,7 @@
 
     <div class="card">
         <h2>묶음 제안 받기</h2>
+        <p class="muted small" th:if="${autoGroup}"><b>누르지 않아도 됩니다.</b> 커밋이 두 시간 잠잠하면 알아서 묶습니다. 지금 바로 보고 싶을 때만 누르세요.</p>
         <p class="muted small">분석이 끝났고 아직 작업에 묶이지 않은 커밋을 LLM이 작업 단위로 묶고, 작업마다 요약과 보강 질문을 만듭니다. 백그라운드에서 돌아가니 다른 화면을 봐도 됩니다.</p>
         <div class="row">
             <form class="inline" method="post" action="/work-items/suggest-all">

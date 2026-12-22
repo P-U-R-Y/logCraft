@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.function.BooleanSupplier;
 
 /** 커밋을 작업 단위로 묶고, 작업 요약과 보강 질문을 만든다. */
 @Service
@@ -85,21 +86,43 @@ public class WorkItemService {
 
     /** 진행 상황을 알리면서 묶는다 (백그라운드 작업용). progress 는 null 이어도 된다 */
     public List<Long> suggest(long repoId, boolean summarize, JobService.Progress progress) {
-        List<CommitLog> ungrouped = commits.findUngrouped(repoId);
+        return suggest(repoId, commits.findUngrouped(repoId), summarize, progress, false, () -> false);
+    }
+
+    /** 묶이지 않은 분석 완료 커밋 (오래된 순) */
+    public List<CommitLog> ungrouped(long repoId) {
+        return commits.findUngrouped(repoId);
+    }
+
+    /** 묶기만 하고 요약하지 못한 초안 */
+    public List<Long> unsummarized() {
+        return items.findUnsummarized();
+    }
+
+    /** 자동 묶기: 한 번에 한 묶음(50개)만, 한도에 걸리면 요약을 멈춘다 (남은 요약은 다음 차례에 이어 한다) */
+    public List<Long> suggestAutomatically(long repoId, JobService.Progress progress, BooleanSupplier stop) {
+        List<CommitLog> l = commits.findUngrouped(repoId);
+        return suggest(repoId, l.subList(0, Math.min(CHUNK, l.size())), true, progress, true, stop);
+    }
+
+    /** @param stop 자동 실행이면 한도를 보는 조건, 직접 누른 것이면 늘 false */
+    private List<Long> suggest(long repoId, List<CommitLog> ungrouped, boolean summarize, JobService.Progress progress,
+                               boolean automatic, BooleanSupplier stop) {
         List<Long> created = new ArrayList<>();
         int chunks = (ungrouped.size() + CHUNK - 1) / CHUNK;
         if (progress != null) progress.total(chunks + (summarize ? Math.max(1, ungrouped.size() / 3) : 0));
         for (int i = 0; i < ungrouped.size(); i += CHUNK) {
             List<CommitLog> chunk = ungrouped.subList(i, Math.min(ungrouped.size(), i + CHUNK));
-            created.addAll(groupChunk(repoId, chunk));
+            for (Long id : groupChunk(repoId, chunk, automatic)) if (!created.contains(id)) created.add(id);
             if (progress != null) progress.step("커밋 " + Math.min(ungrouped.size(), i + CHUNK) + "/" + ungrouped.size() + "개 묶음");
         }
         if (summarize) {
             if (progress != null) progress.total(chunks + created.size());
             int k = 0;
             for (Long id : created) {
+                if (stop.getAsBoolean()) break;
                 try {
-                    summarize(id);
+                    summarize(id, automatic);
                 } catch (Exception e) {
                     FailureLog.warn(log, "작업 W" + id + " 요약 실패", e);
                 }
@@ -109,9 +132,24 @@ public class WorkItemService {
         return created;
     }
 
-    private List<Long> groupChunk(long repoId, List<CommitLog> chunk) {
+    /** 묶어서 만들거나 이어 붙인 작업 번호 */
+    private List<Long> groupChunk(long repoId, List<CommitLog> chunk, boolean automatic) {
         Map<String, CommitLog> byHash = new LinkedHashMap<>();
-        StringBuilder sb = new StringBuilder("커밋 목록 (오래된 순):\n");
+        StringBuilder sb = new StringBuilder();
+        // 며칠에 걸친 일이 날마다 다른 작업으로 쪼개지지 않게, 최근 초안을 함께 보여 주고 이어 넣게 한다
+        Map<String, WorkItem> open = new LinkedHashMap<>();
+        for (WorkItem w : items.findOpenDrafts(repoId, chunk.get(0).committedAt.minusDays(14))) open.put("W" + w.id, w);
+        if (!open.isEmpty()) {
+            sb.append("이미 있는 작업:\n");
+            open.forEach((no, w) -> {
+                Set<String> branches = new LinkedHashSet<>();
+                for (CommitLog c : commits.findByWorkItem(w.id)) if (c.branch != null) branches.add(c.branch);
+                sb.append("[").append(no).append("] ").append(w.title).append(" | ").append(w.startedAt.toLocalDate()).append(" ~ ")
+                        .append(w.endedAt.toLocalDate()).append(" | 브랜치: ").append(branches.isEmpty() ? "-" : String.join(", ", branches)).append('\n');
+            });
+            sb.append('\n');
+        }
+        sb.append("커밋 목록 (오래된 순):\n");
         for (CommitLog c : chunk) {
             byHash.put(c.hash, c);
             sb.append("[").append(c.hash).append("] ")
@@ -120,7 +158,7 @@ public class WorkItemService {
                     .append(" | 요약: ").append(oneLine(c.summary))
                     .append(" | 경로: ").append(topDirs(c.files)).append('\n');
         }
-        LlmRouter.Result res = llm.complete(LlmTask.WORK_GROUPING, Prompts.WORK_GROUPING.text(), sb.toString());
+        LlmRouter.Result res = llm.complete(LlmTask.WORK_GROUPING, Prompts.WORK_GROUPING.text(), sb.toString(), automatic);
         JsonNode j = JsonExtractor.extract(om, res.text());
 
         Set<String> used = new HashSet<>();
@@ -132,6 +170,12 @@ public class WorkItemService {
                 if (byHash.containsKey(hash) && used.add(hash)) hashes.add(hash);
             }
             if (hashes.isEmpty()) continue;
+            WorkItem existing = open.get(String.valueOf(JsonExtractor.textOrNull(g, "work")).trim());
+            if (existing != null) {
+                append(existing.id, hashes);
+                created.add(existing.id);
+                continue;
+            }
             String title = Optional.ofNullable(JsonExtractor.textOrNull(g, "title"))
                     .orElse(byHash.get(hashes.get(0)).firstLine());
             created.add(createItem(repoId, title, hashes));
@@ -141,6 +185,13 @@ public class WorkItemService {
             if (!used.contains(c.hash)) created.add(createItem(repoId, c.firstLine(), List.of(c.hash)));
         }
         return created;
+    }
+
+    private void append(long id, List<String> hashes) {
+        tx.executeWithoutResult(status -> {
+            commits.assign(hashes, id);
+            items.recomputePeriod(id);
+        });
     }
 
     /** 작업 만들기 + 커밋 연결을 한 트랜잭션으로 (같은 클래스 안에서 부르므로 @Transactional 대신 직접 묶는다) */
@@ -159,6 +210,11 @@ public class WorkItemService {
 
     /** 작업 요약(문제/해결/결과/기술/영향)과 보강 질문을 만든다. 사용자가 답한 메모를 반영한다. */
     public void summarize(long id) {
+        summarize(id, false);
+    }
+
+    /** @param automatic 자동 묶기가 부른 것이면 true (하루 한도에 셈) */
+    public void summarize(long id, boolean automatic) {
         WorkItem w = NotFoundException.require(items.find(id), "작업 W" + id);
         List<CommitLog> cs = commits.findByWorkItem(id);
         List<WorkItemNote> ns = notes.findByWorkItem(id);
@@ -181,7 +237,7 @@ public class WorkItemService {
         }
         if (!any) sb.append("(없음)\n");
 
-        LlmRouter.Result res = llm.complete(LlmTask.WORK_SUMMARY, Prompts.WORK_SUMMARY.text(), sb.toString());
+        LlmRouter.Result res = llm.complete(LlmTask.WORK_SUMMARY, Prompts.WORK_SUMMARY.text(), sb.toString(), automatic);
         JsonNode j = JsonExtractor.extract(om, res.text());
         w.problem = JsonExtractor.textOrNull(j, "problem");
         w.solution = JsonExtractor.textOrNull(j, "solution");

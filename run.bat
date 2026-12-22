@@ -55,7 +55,7 @@ if defined NEED_BUILD (
   echo [INFO] Building with Maven wrapper... ^(first run or source changed, 1-3 min^)
   call mvnw.cmd -q package -DskipTests
   if errorlevel 1 (
-    echo [ERROR] Build failed. Check the messages above.
+    echo [ERROR] Build failed. If logCraft is already running, close that window first. Otherwise check the messages above.
     pause
     exit /b 1
   )
@@ -64,6 +64,8 @@ if defined NEED_BUILD (
 echo [INFO] Starting... the browser opens when you see the "started" message.
 rem  run.bat --demo : try with sample data (http://127.0.0.1:18081)
 "%JAVA_EXE%" -Dfile.encoding=UTF-8 -jar "%JAR%" %*
+rem 10 = logCraft was already running and it opened the browser: nothing to read here
+if "%ERRORLEVEL%"=="10" exit /b 0
 echo.
 echo [INFO] The program has stopped. Check the messages above.
 pause

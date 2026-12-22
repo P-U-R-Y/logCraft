@@ -32,7 +32,8 @@ public class Jobs {
     private final AnalysisService analysis;
     private final ExportService export;
     private final AppProperties app;
-    private final int port;
+    private final BrowserOpener browser;
+    private final AutoStart autoStart;
     private final boolean openBrowser;
 
     private final BackupService backup;
@@ -46,7 +47,7 @@ public class Jobs {
     public Jobs(EnvironmentProbe probe, SettingsMapper settings, BackupService backup, JobService jobs, RuntimeConfig cfg,
                 ScanService scan, AnalysisService analysis, ExportService export, AppProperties app,
                 RepoService repos, AccessToken token,
-                @Value("${server.port}") int port, @Value("${app.open-browser:true}") boolean openBrowser) {
+                BrowserOpener browser, AutoStart autoStart, @Value("${app.open-browser:true}") boolean openBrowser) {
         this.repos = repos;
         this.token = token;
         this.backup = backup;
@@ -58,14 +59,15 @@ public class Jobs {
         this.analysis = analysis;
         this.export = export;
         this.app = app;
-        this.port = port;
+        this.browser = browser;
+        this.autoStart = autoStart;
         this.openBrowser = openBrowser;
     }
 
     @Async
     @EventListener(ApplicationReadyEvent.class)
     public void onStartup() {
-        String url = "http://127.0.0.1:" + port;
+        String url = browser.baseUrl();
         log.info("============================================================");
         log.info(" logCraft가 켜졌습니다: {}", url);
         log.info(" 이 창을 닫으면 프로그램도 꺼집니다.");
@@ -73,7 +75,8 @@ public class Jobs {
         // 토큰이 붙은 주소는 콘솔에만 (로그 파일에는 남기지 않는다). 처음 여는 브라우저는 이 주소로 쿠키를 받는다
         // 콘솔 로그와 같은 UTF-8 로 쓴다 (System.out 은 PC 의 기본 인코딩이라 한글이 깨질 수 있다)
         consoleUtf8(" 처음 여는 브라우저는 이 주소로: " + url + "/?" + AccessToken.PARAM + "=" + token.value());
-        openBrowser(url + "/?" + AccessToken.PARAM + "=" + token.issueTicket());   // 명령줄에 남으므로 일회용으로
+        if (openBrowser) browser.open(browser.oneTimeUrl());
+        autoStart.refresh();
         int upgraded = repos.upgradeHooks();
         if (upgraded > 0) log.info("저장소 {}개의 커밋 훅을 접근 토큰을 보내는 새 버전으로 바꿨습니다", upgraded);
         autoSetup();
@@ -101,17 +104,6 @@ public class Jobs {
             log.info("AI 도구 자동 설정: {}", probe.apply(r, false));
         } catch (Exception e) {
             log.warn("AI 도구 자동 설정 실패: {}", e.getMessage());
-        }
-    }
-
-    /** Windows면 기본 브라우저로 화면을 연다 */
-    private void openBrowser(String url) {
-        if (!openBrowser) return;
-        if (!System.getProperty("os.name", "").toLowerCase().contains("win")) return;
-        try {
-            new ProcessBuilder("cmd", "/c", "start", "", url).start();
-        } catch (Exception e) {
-            log.info("브라우저를 자동으로 열지 못했습니다. 직접 {} 을 여세요", url);
         }
     }
 

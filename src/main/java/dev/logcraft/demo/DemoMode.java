@@ -21,9 +21,24 @@ public final class DemoMode {
         return false;
     }
 
-    public static Path prepare() throws IOException {
+    public static Path home() {
         String set = System.getProperty("logcraft.home");
-        Path home = set != null && !set.isBlank() ? Path.of(set) : Path.of(System.getProperty("user.home"), ".logcraft-demo");
+        return set != null && !set.isBlank() ? Path.of(set) : Path.of(System.getProperty("user.home"), ".logcraft-demo");
+    }
+
+    /** 데모가 쓸 포트: --server.port, -Dserver.port, 기본 18081 */
+    public static int port(String[] args) {
+        String v = System.getProperty("server.port", "18081");
+        for (String a : args) if (a.startsWith("--server.port=")) v = a.substring("--server.port=".length());
+        try {
+            return Integer.parseInt(v.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    public static Path prepare() throws IOException {
+        Path home = home();
         reset(home);
         System.setProperty("logcraft.home", home.toString());
         System.setProperty("app.demo", "true");

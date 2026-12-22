@@ -99,6 +99,8 @@ code, pre { font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px;
 pre { white-space: pre-wrap; background: var(--sunken); padding: 10px; border-radius: 8px; }
 
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.todo { list-style: none; padding: 0; margin: 0; } .todo li { padding: 6px 0; }
+.offer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .autostate { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px; margin: 0 0 10px; border-radius: 8px; background: var(--ok-soft); }
 .autostate .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
 .autostate[data-level=run] { background: var(--accent-soft); } .autostate[data-level=run] .dot { background: var(--accent); }

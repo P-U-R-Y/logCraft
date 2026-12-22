@@ -160,6 +160,17 @@ class WebFlowTest {
         }
 
         @Test
+        void homeShowsWhatIsLeftToDoInsteadOfTheSetupList() throws Exception {
+            mvc.perform(get("/")).andExpect(content().string(containsString("id=\"todo\"")))
+                    .andExpect(content().string(containsString("질문에 답하기")))
+                    .andExpect(content().string(not(containsString("<h2>시작하기</h2>"))))
+                    .andExpect(content().string(not(containsString("자동으로 켤까요"))));   // 데모·Windows 밖에서는 묻지 않는다
+            mvc.perform(post("/api/open").header(AccessToken.HEADER, AppHome.accessToken().value()))
+                    .andExpect(jsonPath("$.version").isString()).andExpect(jsonPath("$.url").value(containsString("/?token=")))
+                    .andExpect(jsonPath("$.url").value(not(containsString(AppHome.accessToken().value()))));
+        }
+
+        @Test
         void failedExportIsShownOnHomeUntilItSucceeds() throws Exception {
             java.nio.file.Path dir = Files.createTempDirectory("exp");
             Files.createDirectories(dir.resolve(".git"));

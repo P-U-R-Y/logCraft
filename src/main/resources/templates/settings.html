@@ -93,6 +93,18 @@
                 </form>
             </div>
 
+            <div class="card" id="autostart" th:if="${autoStart.available()}">
+                <div class="row">
+                    <div>
+                        <h2>PC 를 켤 때 자동 시작 <span class="badge" th:classappend="${autoStart.enabled()} ? 'good'" th:text="${autoStart.enabled()} ? '켜짐' : '꺼짐'"></span></h2>
+                        <p class="muted small">로그인하면 작은 창으로 켜집니다. 내 계정의 시작프로그램 폴더에 파일 하나만 두며, 끄면 지웁니다.</p>
+                    </div>
+                    <span class="spacer"></span>
+                    <form method="post" action="/settings/autostart"><button type="submit" name="on" th:value="${!autoStart.enabled()}"
+                            th:classappend="${!autoStart.enabled()} ? 'primary'" th:text="${autoStart.enabled()} ? '끄기' : '켜기'"></button></form>
+                </div>
+            </div>
+
             <div class="card">
                 <h2>내보내기</h2>
                 <p class="muted small" th:unless="${cfg.exportConfigured()}">
@@ -211,6 +223,8 @@
                 <div><label>Ollama 주소 · 모델</label>
                     <div class="row"><input type="text" name="ollama-base-url" th:value="${cfg.ollamaBaseUrl()}" style="flex:2"><input type="text" name="ollama-model" th:value="${cfg.ollamaModel()}" style="flex:1"></div></div>
             </div>
+
+            <label class="check" style="margin-top:12px"><input type="checkbox" name="auto-group" value="true" th:checked="${cfg.autoGroup()}"> 분석이 끝난 커밋을 알아서 작업 초안으로 묶기 (하루 한도 안에서, 확정·수정한 작업은 건드리지 않음)</label>
 
             <h3 style="margin-top:16px">내보내기 저장소</h3>
             <div class="form-grid">

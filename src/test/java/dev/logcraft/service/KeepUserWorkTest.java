@@ -317,6 +317,78 @@ class KeepUserWorkTest {
         }
     }
 
+    /** 커밋 목록을 그대로 한 묶음으로 답하는 가짜 LLM. '이미 있는 작업'이 있으면 그 작업에 넣는다 */
+    WorkItemService withLlm(List<String> prompts, String work) {
+        dev.logcraft.llm.LlmRouter llm = org.mockito.Mockito.mock(dev.logcraft.llm.LlmRouter.class);
+        org.mockito.Mockito.when(llm.complete(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyBoolean())).thenAnswer(i -> {
+            String user = i.getArgument(2);
+            prompts.add((boolean) i.getArgument(3) + "|" + user);
+            if (!user.contains("커밋 목록")) return new dev.logcraft.llm.LlmRouter.Result("{\"problem\":\"p\",\"solution\":\"s\"}", "m");
+            List<String> hashes = java.util.regex.Pattern.compile("\\[([0-9a-f]{40})]").matcher(user).results().map(m -> "\"" + m.group(1) + "\"").toList();
+            return new dev.logcraft.llm.LlmRouter.Result("{\"groups\":[{\"work\":\"" + work + "\",\"title\":\"새 작업\",\"hashes\":" + hashes + "}]}", "m");
+        });
+        return new WorkItemService(items, commits, notes, llm, JsonMapper.builder().build(), new DataSourceTransactionManager(ds));
+    }
+
+    void analyzed(String... hashes) {
+        for (String h : hashes) new JdbcTemplate(ds).update("UPDATE commit_log SET summary_status = 'DONE', summary = '요약', resume_value = '중', analyzed_at = CURRENT_TIMESTAMP WHERE hash = ?", h);
+        new JdbcTemplate(ds).update("UPDATE commit_log SET resume_value = '대상 아님', summary_status = 'DONE' WHERE message = 'init'");
+    }
+
+    @Test
+    void 자동_묶기는_이어지는_커밋을_기존_초안에_넣는다() throws Exception {
+        String a = commit("캐시 1", "A.java");
+        scan.scan(repoId);
+        analyzed(a);
+        List<String> prompts = new java.util.ArrayList<>();
+        long id = withLlm(prompts, "").suggestAutomatically(repoId, null, () -> false).get(0);
+        assertThat(items.find(id).title).isEqualTo("새 작업");
+        assertThat(items.find(id).problem).isEqualTo("p");
+        assertThat(prompts).allMatch(p -> p.startsWith("true|"));   // 하루 한도에 센다
+        assertThat(prompts.get(0)).doesNotContain("이미 있는 작업");
+
+        String b = commit("캐시 2", "B.java");
+        scan.scan(repoId);
+        analyzed(b);
+        prompts.clear();
+        assertThat(withLlm(prompts, "W" + id).suggestAutomatically(repoId, null, () -> false)).containsExactly(id);
+        assertThat(prompts.get(0)).contains("이미 있는 작업:\n[W" + id + "] 새 작업").contains("브랜치: feat");
+        assertThat(hashesOf(id)).containsExactly(a, b);
+        assertThat(items.count(repoId, null)).isEqualTo(1);
+    }
+
+    @Test
+    void 자동_묶기는_확정하거나_고친_작업을_건드리지_않는다() throws Exception {
+        String a = commit("캐시 1", "A.java");
+        scan.scan(repoId);
+        long mine = itemOf("내 작업", a);
+        service.setConfirmed(mine, true);
+        service.setConfirmed(mine, false);   // 초안으로 되돌려도 '손댄 것'이다
+        String b = commit("캐시 2", "B.java");
+        scan.scan(repoId);
+        analyzed(b);
+        List<String> prompts = new java.util.ArrayList<>();
+        List<Long> made = withLlm(prompts, "W" + mine).suggestAutomatically(repoId, null, () -> false);   // LLM 이 우겨도
+        assertThat(prompts.get(0)).doesNotContain("이미 있는 작업");
+        assertThat(made).doesNotContain(mine);
+        assertThat(hashesOf(mine)).containsExactly(a);
+    }
+
+    @Test
+    void 한도에_걸려_요약하지_못한_초안은_다음에_이어_한다() throws Exception {
+        String a = commit("캐시 1", "A.java");
+        scan.scan(repoId);
+        analyzed(a);
+        List<String> prompts = new java.util.ArrayList<>();
+        WorkItemService s = withLlm(prompts, "");
+        long id = s.suggestAutomatically(repoId, null, () -> true).get(0);
+        assertThat(prompts).hasSize(1);   // 묶기만 하고 멈춤
+        assertThat(s.unsummarized()).containsExactly(id);
+        s.summarize(id, true);
+        assertThat(s.unsummarized()).isEmpty();
+    }
+
     @Test
     void 마지막_커밋을_빼도_직접_남긴_내용이_있으면_지우지_않는다() throws Exception {
         String a = commit("a", "A.java"), b = commit("b", "B.java");

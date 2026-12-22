@@ -1,5 +1,6 @@
 package dev.logcraft.web;
 
+import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.domain.Repo;
 import dev.logcraft.domain.WorkItem;
 import dev.logcraft.domain.WorkItemNote;
@@ -21,8 +22,10 @@ public class WorkItemPageController {
     private final WorkItemService workItems;
     private final RepoService repos;
     private final JobService jobs;
+    private final RuntimeConfig cfg;
 
-    public WorkItemPageController(WorkItemService workItems, RepoService repos, JobService jobs) {
+    public WorkItemPageController(WorkItemService workItems, RepoService repos, JobService jobs, RuntimeConfig cfg) {
+        this.cfg = cfg;
         this.workItems = workItems;
         this.repos = repos;
         this.jobs = jobs;
@@ -40,6 +43,7 @@ public class WorkItemPageController {
         m.addAttribute("repos", repos.list());
         m.addAttribute("repoId", repoId);
         m.addAttribute("status", Flash.nz(status));
+        m.addAttribute("autoGroup", cfg.autoGroup());
         m.addAttribute("page", "work");
         return "work-items";
     }
@@ -51,7 +55,7 @@ public class WorkItemPageController {
             p.resultUrl("/work-items?repoId=" + repoId);
             List<Long> ids = workItems.suggest(repoId, true, p);
             return ids.isEmpty() ? "새로 묶을 커밋이 없습니다 (분석 완료된 커밋만 묶습니다)"
-                    : "작업 " + ids.size() + "개를 만들었습니다. 확인 후 확정하세요";
+                    : "작업 " + ids.size() + "개를 정리했습니다. 확인 후 확정하세요";
         });
         ra.addFlashAttribute("ok", "백그라운드에서 묶기를 시작했습니다. 화면 위쪽에서 진행 상황을 볼 수 있어요");
         return "redirect:/work-items";
@@ -74,7 +78,7 @@ public class WorkItemPageController {
                 base[0] += cur[0];
                 cur[0] = 0;
             }
-            return total == 0 ? "새로 묶을 커밋이 없습니다" : "작업 " + total + "개를 만들었습니다. 보강 질문에 답한 뒤 확정하세요";
+            return total == 0 ? "새로 묶을 커밋이 없습니다" : "작업 " + total + "개를 정리했습니다. 보강 질문에 답한 뒤 확정하세요";
         });
         ra.addFlashAttribute("ok", "백그라운드에서 모든 저장소 묶기를 시작했습니다");
         return "redirect:/work-items";

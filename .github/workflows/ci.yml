@@ -34,7 +34,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+
+      # setup-java 의 캐시는 pom.xml 이 한 글자만 바뀌어도(버전 올리기) 처음부터 다시 받아 Maven Central 이 거부(429)하기 쉽다.
+      # 똑같은 것이 없으면 가장 최근 캐시에서 시작한다
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       # 테스트가 임시 저장소를 만들고 커밋한다 (내보내기 git 실행·저장소 검증 테스트)
       - name: git identity for tests
@@ -82,7 +89,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+
+      # setup-java 의 캐시는 pom.xml 이 한 글자만 바뀌어도(버전 올리기) 처음부터 다시 받아 Maven Central 이 거부(429)하기 쉽다.
+      # 똑같은 것이 없으면 가장 최근 캐시에서 시작한다
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       - uses: actions/setup-python@v7
         with:
@@ -134,7 +148,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+
+      # setup-java 의 캐시는 pom.xml 이 한 글자만 바뀌어도(버전 올리기) 처음부터 다시 받아 Maven Central 이 거부(429)하기 쉽다.
+      # 똑같은 것이 없으면 가장 최근 캐시에서 시작한다
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       - uses: actions/setup-python@v7
         with:
@@ -170,8 +191,21 @@ jobs:
             } catch { }
             if ($p.HasExited) { break }
           }
+          # 켜져 있는데 run.bat 을 또 누르면: 포트 오류로 멈추지 않고 끝나며, 켜져 있던 것과 데이터는 그대로
+          $again = $false
+          if ($ok) {
+            $q = Start-Process cmd.exe -ArgumentList '/c', 'run.bat', '--demo', '--server.port=18182', "--logcraft.home=$home_" `
+                 -WorkingDirectory $dir -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/run2.out" -RedirectStandardError "$env:RUNNER_TEMP/run2.err"
+            $null = $q.Handle
+            if ($q.WaitForExit(60000) -and $q.ExitCode -eq 0) {
+              $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:18182/api/status -TimeoutSec 5 -Headers @{ 'X-Logcraft-Token' = $token }
+              $again = ($r.Content | ConvertFrom-Json).items -ge 4
+            }
+            Get-Content "$env:RUNNER_TEMP/run2.out" -Tail 10
+          }
           Get-Content "$env:RUNNER_TEMP/run.out" -Tail 40
           taskkill /PID $p.Id /T /F | Out-Null
           if (Test-Path "$dir/target") { throw "jar 모드인데 빌드했습니다 (target 폴더가 생김)" }
           if (-not $ok) { throw "run.bat 으로 켠 데모가 120초 안에 준비되지 않았거나, 토큰 없는 요청이 막히지 않았습니다" }
+          if (-not $again) { throw "켜져 있는데 다시 실행했을 때 조용히 끝나지 않았습니다" }
           Write-Host "run.bat 으로 데모가 켜졌고, 토큰 없는 요청은 막히고, 토큰으로는 데이터가 보입니다"

@@ -1,9 +1,12 @@
 package dev.logcraft.web;
 
+import dev.logcraft.config.AlreadyRunning;
 import dev.logcraft.domain.Status;
+import dev.logcraft.service.BrowserOpener;
 import dev.logcraft.service.JobService;
 import dev.logcraft.service.StatusService;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -19,8 +22,10 @@ public class StatusApiController extends ApiSupport {
 
     private final StatusService status;
     private final JobService jobs;
+    private final BrowserOpener browser;
 
-    public StatusApiController(StatusService status, JobService jobs) {
+    public StatusApiController(StatusService status, JobService jobs, BrowserOpener browser) {
+        this.browser = browser;
         this.status = status;
         this.jobs = jobs;
     }
@@ -49,6 +54,13 @@ public class StatusApiController extends ApiSupport {
         m.put("analyzing", s.analyzing());
         m.put("lastAnalyzedAt", s.lastAnalyzedAt());
         return m;
+    }
+
+    /** 켜져 있는데 또 실행했을 때, 새로 뜬 쪽이 부른다: 이 프로그램이 화면을 열어 준다 */
+    @PostMapping("/open")
+    public Map<String, Object> open() {
+        String url = browser.oneTimeUrl();
+        return Map.of("version", AlreadyRunning.version(), "opened", browser.open(url), "url", url);
     }
 
     /** 화면 위쪽 진행 표시줄이 묻는다 */

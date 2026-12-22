@@ -3,6 +3,7 @@ package dev.logcraft.web;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.llm.LlmRouter;
 import dev.logcraft.service.AiAssistService;
+import dev.logcraft.service.AutoStart;
 import dev.logcraft.service.BackupService;
 import dev.logcraft.service.DataFolderService;
 import dev.logcraft.service.EnvironmentProbe;
@@ -37,9 +38,11 @@ public class SettingsPageController {
     private final BackupService backup;
     private final RuntimeConfig cfg;
     private final DataFolderService dataFolder;
+    private final AutoStart autoStart;
 
     public SettingsPageController(SettingsService settings, AiAssistService assist, EnvironmentProbe probe,
-                                  BackupService backup, RuntimeConfig cfg, DataFolderService dataFolder) {
+                                  BackupService backup, RuntimeConfig cfg, DataFolderService dataFolder, AutoStart autoStart) {
+        this.autoStart = autoStart;
         this.settings = settings;
         this.assist = assist;
         this.probe = probe;
@@ -73,6 +76,7 @@ public class SettingsPageController {
         m.addAttribute("dataAccess", dataFolder.accessText());
         m.addAttribute("dataSync", dataFolder.report().sync());
         m.addAttribute("dataAccessState", dataFolder.accessState());
+        m.addAttribute("autoStart", autoStart);
         m.addAttribute("prompts", Prompts.ALL);
         m.addAttribute("page", "settings");
         return "settings";
@@ -150,6 +154,17 @@ public class SettingsPageController {
         return Flash.act(ra, "/settings", () -> {
             LlmRouter.Result r = settings.testConnection();
             return "LLM 응답: " + (r.text().length() > 100 ? r.text().substring(0, 100) : r.text()) + " (" + r.model() + ")";
+        });
+    }
+
+    // ------------------------------------------------------------ PC 를 켤 때 자동 시작
+    @PostMapping("/settings/autostart")
+    public String autoStart(@RequestParam boolean on, @RequestParam(defaultValue = "/settings") String back, RedirectAttributes ra) {
+        return Flash.act(ra, Flash.localPath(back, "/settings"), () -> {
+            cfg.save(Map.of(RuntimeConfig.Keys.AUTOSTART_ASKED, "true"));   // 다시 묻지 않는다
+            if (!on && !autoStart.enabled()) return "알겠습니다. 필요하면 설정 화면에서 켤 수 있습니다";
+            autoStart.set(on);
+            return on ? "이제 PC 에 로그인하면 logCraft 가 작은 창으로 켜집니다. 화면은 run.bat 이나 즐겨찾기로 여세요" : "자동 시작을 껐습니다";
         });
     }
 

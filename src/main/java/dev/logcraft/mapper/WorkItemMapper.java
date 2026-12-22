@@ -5,6 +5,7 @@ import dev.logcraft.domain.WorkItem;
 import org.apache.ibatis.annotations.*;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 @Mapper
@@ -86,6 +87,21 @@ public interface WorkItemMapper {
              ORDER BY r.export_name, w.started_at
             """)
     List<WorkItem> findExportable();
+
+    /** 새 커밋을 이어 넣어도 되는 작업: 손대지 않은 초안이면서 최근 것 */
+    @Select("SELECT " + COLUMNS + """
+              FROM work_item w JOIN repository r ON r.id = w.repository_id
+             WHERE w.repository_id = #{repoId} AND w.status = 'DRAFT' AND w.user_edited = FALSE AND w.ended_at >= #{since}
+             ORDER BY w.ended_at DESC LIMIT 20
+            """)
+    List<WorkItem> findOpenDrafts(@Param("repoId") long repoId, @Param("since") OffsetDateTime since);
+
+    /** 묶기만 하고 요약하지 못한 초안 (한도·연결 문제로 중간에 멈춘 것) */
+    @Select("""
+            SELECT w.id FROM work_item w JOIN repository r ON r.id = w.repository_id
+             WHERE r.active AND w.status = 'DRAFT' AND w.user_edited = FALSE AND w.model IS NULL ORDER BY w.id LIMIT 20
+            """)
+    List<Long> findUnsummarized();
 
     @Update("""
             UPDATE work_item

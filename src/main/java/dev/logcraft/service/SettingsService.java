@@ -37,7 +37,7 @@ public class SettingsService {
             Keys.CODEX_MODEL, Keys.OLLAMA_BASE_URL, Keys.OLLAMA_MODEL, Keys.BATCH_SIZE, Keys.EXPORT_PATH, Keys.EXPORT_TIME,
             Keys.ROLES, Keys.QUICK_PROMPTS);
     /** 체크박스: 체크하지 않으면 값이 오지 않으므로 없으면 false 로 저장한다 */
-    static final List<String> RUNTIME_CHECKBOXES = List.of(Keys.EXPORT_ENABLED, Keys.EXPORT_PUSH, Keys.EXPORT_LLM_REWRITE);
+    static final List<String> RUNTIME_CHECKBOXES = List.of(Keys.AUTO_GROUP, Keys.EXPORT_ENABLED, Keys.EXPORT_PUSH, Keys.EXPORT_LLM_REWRITE);
 
     private static final Pattern EMAIL = Pattern.compile("[^\\s@]{1,64}@[^\\s@]{1,190}\\.[^\\s@]{1,63}");
     private static final int MASK_MAX = 200;
