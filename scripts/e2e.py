@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -65,6 +66,10 @@ def start_app(jar: Path, tmp: Path, port: int, launcher: Path | None = None):
             with urllib.request.urlopen(base + "/", timeout=2) as r:
                 if r.status == 200:
                     return proc, base
+        except urllib.error.HTTPError as e:
+            if e.code == 401:   # 접근 토큰이 필요하다는 답: 서버는 떴다
+                return proc, base
+            time.sleep(1)
         except Exception:
             time.sleep(1)
     proc.kill()
@@ -85,7 +90,7 @@ def wait_until(fn, timeout=30, every=0.5):
         time.sleep(every)
 
 
-def run_checks(base: str, export_dir: Path, remote: Path | None):
+def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
     results, fails = [], 0
 
     def ok(name, cond, info=""):
@@ -106,7 +111,14 @@ def run_checks(base: str, export_dir: Path, remote: Path | None):
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
+        # 접근 토큰: 토큰 없는 브라우저는 열 수 없고, 프로그램이 여는 주소(/?token=)로 쿠키를 받는다
+        stranger = browser.new_page(locale="ko-KR")
+        r = stranger.goto(base + "/backups")
+        ok("토큰 없이는 열 수 없음", r.status == 401 and "열 수 없습니다" in stranger.content() and token not in stranger.content(), r.status)
+        stranger.close()
         pg = browser.new_page(locale="ko-KR")
+        pg.goto(base + "/?token=" + token)
+        ok("토큰 주소로 열면 쿠키를 받고 주소에서 토큰이 사라짐", "token=" not in pg.url and pg.locator("nav").count() > 0, pg.url)
         errs, bad = [], []
         # 400·403·404 는 일부러 만드는 오류 화면이라 콘솔 오류에서 뺀다
         pg.on("console", lambda m: errs.append(m.text) if m.type == "error" and not re.search(r"status of (400|403|404)", m.text) else None)
@@ -262,6 +274,7 @@ def main():
     ap.add_argument("--port", type=int, default=18181)
     ap.add_argument("--base", help="이미 띄운 프로그램 주소 (주면 직접 띄우지 않음)")
     ap.add_argument("--export-dir", help="--base 와 함께: 내보내기용 git clone 폴더")
+    ap.add_argument("--token", help="--base 와 함께: 그 프로그램 데이터 폴더의 access-token 내용")
     ap.add_argument("--launcher", help="java -jar 대신 이 실행 스크립트로 띄움 (예: 릴리스 zip 을 푼 폴더의 run.sh)")
     ap.add_argument("--keep", action="store_true", help="임시 폴더를 지우지 않음 (실패 원인 확인용)")
     a = ap.parse_args()
@@ -282,7 +295,10 @@ def main():
             remote, export_dir = prepare_export_repo(tmp)
             proc, base = start_app(jar, tmp, a.port)
 
-        results, fails = run_checks(base, export_dir, remote)
+        token = a.token if a.base else (tmp / "demo-home" / "access-token").read_text(encoding="utf-8").strip()
+        if not token:
+            raise SystemExit("--base 로 붙을 때는 --token 이 필요합니다")
+        results, fails = run_checks(base, export_dir, remote, token)
 
         log = tmp / "app.log"
         if log.exists():

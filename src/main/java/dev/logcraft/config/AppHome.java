@@ -34,6 +34,7 @@ public final class AppHome {
     public static Layout init() {
         Layout l = resolve(Path.of(System.getProperty("user.home")), System.getProperty("logcraft.home"));
         report = DataFolderGuard.protect(l.home());
+        token = AccessToken.load(l.home());   // 권한을 확인한 폴더 안에 만든다
         h2 = H2VersionGuard.beforeOpen(l.home(), l.dbBase()); // 버전이 바뀌었으면 열기 전에 원본 복사
         System.setProperty("logcraft.home", l.home().toString());
         System.setProperty("logcraft.db", l.dbBase().toString().replace('\\', '/'));
@@ -44,6 +45,14 @@ public final class AppHome {
 
     private static volatile DataFolderGuard.Report report;
     private static volatile H2VersionGuard.Result h2;
+    private static volatile AccessToken token;
+
+    /** 로컬 접근 토큰. init 전이면 지금 데이터 폴더에서 읽는다 */
+    public static AccessToken accessToken() {
+        AccessToken t = token;
+        if (t == null) token = t = AccessToken.load(home());
+        return t;
+    }
 
     /** 이번 실행에서 DB 를 열기 전에 확인한 H2 버전 (init 전이면 null) */
     public static H2VersionGuard.Result h2Result() {

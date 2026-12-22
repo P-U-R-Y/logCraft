@@ -44,6 +44,8 @@ public class SecurityAudit {
     public enum Kind {
         HOST_REJECTED("다른 주소로 온 요청 차단", "주소창이 이 PC 주소가 아닌 요청. 다른 도메인을 이 PC 로 돌려 데이터를 읽으려는 시도(DNS 리바인딩)일 수 있습니다", true),
         CROSS_SITE_REJECTED("다른 사이트의 변경 요청 차단", "다른 웹사이트가 몰래 보낸 저장·삭제 요청(CSRF)", true),
+        TOKEN_REJECTED("틀린 접근 토큰", "토큰이 맞지 않는 요청. 토큰 파일을 바꾼 뒤 예전 쿠키·훅이면 괜찮지만, 아니면 누군가 열어 보려 한 것일 수 있습니다", true),
+        TOKEN_MISSING("토큰 없이 온 요청", "처음 쓰는 브라우저이거나, 이 PC 의 다른 사용자가 열어 보려 한 요청", false),
         SECRET_REDACTED("LLM 에 보내기 전 비밀값 가림", "커밋 메시지·diff 에 있던 키·토큰·비밀번호 형태의 값. 커밋에 비밀값이 들어갔는지 확인해 보세요", false),
         EXPORT_STOPPED("정제 실패로 내보내기 멈춤", "정제 규칙을 적용하지 못해 아무것도 올리지 않았습니다", true),
         DATA_FOLDER_TIGHTENED("데이터 폴더 권한 좁힘", "다른 사용자에게 열려 있던 데이터 폴더를 본인만 열 수 있게 바꿨습니다", false),

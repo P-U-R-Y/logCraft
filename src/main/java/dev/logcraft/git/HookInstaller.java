@@ -1,5 +1,7 @@
 package dev.logcraft.git;
 
+import dev.logcraft.support.PathUtil;
+import dev.logcraft.config.AccessToken;
 import dev.logcraft.config.AppProperties;
 import org.eclipse.jgit.lib.Repository;
 import org.springframework.stereotype.Component;
@@ -23,25 +25,51 @@ public class HookInstaller {
     static final String LEGACY_BEGIN = "# >>> career-log-assistant >>>";
     static final String LEGACY_END = "# <<< career-log-assistant <<<";
     private final String serverUrl;
+    private final Path tokenFile;
 
-    public HookInstaller(AppProperties app) {
+    public HookInstaller(AppProperties app, AccessToken token) {
         this.serverUrl = app.hook().serverUrl();
+        this.tokenFile = token.file();
     }
 
+    /**
+     * 훅에 넣는 블록. 접근 토큰은 값을 적지 않고 커밋할 때마다 데이터 폴더의 파일에서 읽는다
+     * (저장소 폴더에 토큰이 남지 않고, 토큰을 바꿔도 훅을 다시 설치할 필요가 없다)
+     */
     public String block() {
         return BEGIN + "\n"
-                + "# 커밋 후 logCraft에 알림 (서버가 꺼져 있어도 커밋에는 영향 없음)\n"
+                + "# 커밋 후 logCraft에 알림 (서버가 꺼져 있어도 커밋에는 영향 없음). 접근 토큰은 데이터 폴더에서 읽는다\n"
                 + "curl -s -m 2 -X POST \"" + serverUrl + "/api/hooks/commit\" \\\n"
+                + "  -H \"" + AccessToken.HEADER + ": $(cat \"" + shPath(tokenFile) + "\" 2>/dev/null)\" \\\n"
                 + "  --data-urlencode \"path=$(git rev-parse --show-toplevel)\" >/dev/null 2>&1 &\n"
                 + END + "\n";
+    }
+
+    /** sh 의 큰따옴표 안에 넣을 경로: Windows 의 \ 는 / 로 (git bash 가 C:/… 를 읽는다), 특수 문자는 escape */
+    static String shPath(Path p) {
+        String s = p.toAbsolutePath().toString().replace('\\', '/');
+        StringBuilder b = new StringBuilder();
+        for (char c : s.toCharArray()) {
+            if (c == '"' || c == '$' || c == '`' || c == '\\') b.append('\\');
+            b.append(c);
+        }
+        return b.toString();
+    }
+
+    /** 설치된 블록이 지금 버전과 같은지 (토큰 헤더가 없는 예전 블록이면 false) */
+    public boolean upToDate(String repoPath) throws IOException {
+        Path hookFile = hookFile(repoPath);
+        if (!Files.exists(hookFile)) return false;
+        return Files.readString(hookFile, StandardCharsets.UTF_8).replace("\r\n", "\n").contains(block());
     }
 
     public record Result(Path hookFile, boolean usedHooksPath, String message) {}
 
     public Result install(String repoPath) throws IOException {
         Path hookFile = hookFile(repoPath);
-        boolean usedHooksPath = !hookFile.getParent().endsWith(Path.of(".git", "hooks"));
-        Files.createDirectories(hookFile.getParent());
+        Path dir = PathUtil.parentOf(hookFile);
+        boolean usedHooksPath = !dir.endsWith(Path.of(".git", "hooks"));
+        Files.createDirectories(dir);
         String content;
         if (Files.exists(hookFile)) {
             String old = Files.readString(hookFile, StandardCharsets.UTF_8).replace("\r\n", "\n");

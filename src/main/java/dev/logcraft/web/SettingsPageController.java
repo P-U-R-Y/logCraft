@@ -69,6 +69,7 @@ public class SettingsPageController {
         m.addAttribute("dataHome", dataFolder.report().home().toString());
         m.addAttribute("dataDbDir", dataFolder.dbDir());
         m.addAttribute("dataLogFile", dataFolder.logFile());
+        m.addAttribute("dataTokenFile", dataFolder.tokenFile());
         m.addAttribute("dataAccess", dataFolder.accessText());
         m.addAttribute("dataSync", dataFolder.report().sync());
         m.addAttribute("dataAccessState", dataFolder.accessState());

@@ -181,6 +181,26 @@ public class RepoService {
         return res.message();
     }
 
+    /**
+     * 훅을 설치한 저장소 가운데 예전 블록(접근 토큰 없음)이 남은 것을 새 블록으로 바꾼다. 시작할 때 부른다.
+     * 바꾸지 않으면 토큰을 확인하는 서버가 예전 훅의 알림을 받지 않아 커밋이 바로 모이지 않는다 (30분 스캔으로는 모임)
+     */
+    public int upgradeHooks() {
+        int n = 0;
+        for (Repo r : repos.findAll()) {
+            if (!r.hookInstalled) continue;
+            try {
+                if (!hooks.upToDate(r.localPath)) {
+                    hooks.install(r.localPath);
+                    n++;
+                }
+            } catch (Exception e) {
+                LoggerFactory.getLogger(RepoService.class).warn("훅을 새 버전으로 바꾸지 못했습니다 ({}): {}", r.name, e.getMessage());
+            }
+        }
+        return n;
+    }
+
     public void uninstallHook(long id) throws IOException {
         Repo r = NotFoundException.require(repos.find(id), "저장소");
         hooks.uninstall(r.localPath);

@@ -1,5 +1,6 @@
 package dev.logcraft.web;
 
+import dev.logcraft.config.AccessToken;
 import dev.logcraft.config.AppHome;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.mapper.DocumentMapper;
@@ -59,13 +60,17 @@ class WebFlowTest {
     @Autowired SecurityAudit audit;
     @Value("${server.port}") int port;
 
-    /** 브라우저처럼 Host 를 붙인다 (LocalOnlyFilter 는 Host 가 이 PC 주소인 요청만 받는다) */
+    /** 토큰 쿠키를 가진 브라우저처럼 Host 와 쿠키를 붙인다 (LocalOnlyFilter: 이 PC 주소 + 접근 토큰) */
     private MockHttpServletRequestBuilder get(String url) {
-        return MockMvcRequestBuilders.get(url).header("Host", "127.0.0.1:" + port);
+        return MockMvcRequestBuilders.get(url).header("Host", "127.0.0.1:" + port).cookie(tokenCookie());
     }
 
     private MockHttpServletRequestBuilder post(String url) {
-        return MockMvcRequestBuilders.post(url).header("Host", "127.0.0.1:" + port);
+        return MockMvcRequestBuilders.post(url).header("Host", "127.0.0.1:" + port).cookie(tokenCookie());
+    }
+
+    private jakarta.servlet.http.Cookie tokenCookie() {
+        return new jakarta.servlet.http.Cookie("logcraft_token_" + port, AppHome.accessToken().value());
     }
 
     /** 이 서버 화면에서 보낸 POST (Origin 검사 통과) */
@@ -213,6 +218,43 @@ class WebFlowTest {
                     .andExpect(content().string(containsString("다른 주소로 온 요청 차단")))
                     .andExpect(content().string(containsString("POST /settings/theme (Sec-Fetch-Site=cross-site)")))
                     .andExpect(content().string(not(containsString("evil.example\r\n"))));
+        }
+
+        @Test
+        void accessTokenIsRequired() throws Exception {
+            String token = AppHome.accessToken().value();
+            var plain = MockMvcRequestBuilders.get("/").header("Host", "127.0.0.1:" + port);
+            // 토큰 없이: 여는 방법 안내 (이 PC 의 다른 사용자라도 기록을 볼 수 없다)
+            mvc.perform(plain).andExpect(status().isUnauthorized())
+                    .andExpect(content().string(containsString("이 브라우저로는 아직 열 수 없습니다")))
+                    .andExpect(content().string(not(containsString(token))));
+            // 백업(=DB 전체) 내려받기도 막힌다
+            mvc.perform(MockMvcRequestBuilders.get("/backups/x.zip").header("Host", "127.0.0.1:" + port)).andExpect(status().isUnauthorized());
+            mvc.perform(MockMvcRequestBuilders.get("/api/status").header("Host", "127.0.0.1:" + port))
+                    .andExpect(status().isUnauthorized()).andExpect(content().string(containsString(AccessToken.HEADER)));
+            // 화면 파일은 토큰 없이도 (안내 화면 모양)
+            mvc.perform(MockMvcRequestBuilders.get("/app.css").header("Host", "127.0.0.1:" + port)).andExpect(status().isOk());
+
+            // 프로그램이 연 주소: 쿠키를 저장하고 토큰을 뺀 주소로 다시 연다
+            mvc.perform(MockMvcRequestBuilders.get("/timeline?q=a&token=" + token + "&page=2").header("Host", "127.0.0.1:" + port))
+                    .andExpect(status().isSeeOther())
+                    .andExpect(header().string("Location", "/timeline?q=a&page=2"))
+                    .andExpect(header().string("Set-Cookie", containsString("logcraft_token_" + port + "=" + token)))
+                    .andExpect(header().string("Set-Cookie", containsString("HttpOnly")))
+                    .andExpect(header().string("Set-Cookie", containsString("SameSite=Strict")));
+            // 훅·스크립트: 헤더
+            mvc.perform(MockMvcRequestBuilders.post("/api/hooks/commit").header("Host", "127.0.0.1:" + port)
+                    .header(AccessToken.HEADER, token).param("path", "/not/registered")).andExpect(status().isAccepted());
+
+            long before = audit.sinceStart(SecurityAudit.Kind.TOKEN_REJECTED);
+            mvc.perform(MockMvcRequestBuilders.get("/?token=wrong").header("Host", "127.0.0.1:" + port)).andExpect(status().isUnauthorized());
+            mvc.perform(MockMvcRequestBuilders.post("/api/hooks/commit").header("Host", "127.0.0.1:" + port)
+                    .header(AccessToken.HEADER, "wrong").param("path", "/x")).andExpect(status().isUnauthorized());
+            mvc.perform(plain.cookie(new jakarta.servlet.http.Cookie("logcraft_token_" + port, "old"))).andExpect(status().isUnauthorized());
+            assertEquals(before + 3, audit.sinceStart(SecurityAudit.Kind.TOKEN_REJECTED));
+            // 다른 포트(데모)의 쿠키로는 안 열린다
+            mvc.perform(MockMvcRequestBuilders.get("/").header("Host", "127.0.0.1:" + port)
+                    .cookie(new jakarta.servlet.http.Cookie("logcraft_token_1", token))).andExpect(status().isUnauthorized());
         }
 
         @Test
@@ -436,7 +478,7 @@ class WebFlowTest {
                     .andExpect(jsonPath("$.result").isString());
             long id = firstItem();
             mvc.perform(get("/api/work-items/" + id + "/questions")).andExpect(jsonPath("$").isArray());
-            mvc.perform(MockMvcRequestBuilders.put("/api/work-items/" + id).header("Host", "127.0.0.1:" + port)
+            mvc.perform(MockMvcRequestBuilders.put("/api/work-items/" + id).header("Host", "127.0.0.1:" + port).cookie(tokenCookie())
                             .header("Origin", "http://127.0.0.1:" + port)
                             .contentType("application/json").content("{\"title\":\"API 로 고친 제목\",\"status\":\"CONFIRMED\"}"))
                     .andExpect(jsonPath("$.ok").value(true));

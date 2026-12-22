@@ -7,6 +7,11 @@ import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.domain.ExportLog;
 import dev.logcraft.mapper.SettingsMapper;
 import dev.logcraft.domain.Status;
+import dev.logcraft.config.AccessToken;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import dev.logcraft.config.AppProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,10 +39,15 @@ public class Jobs {
     private final SettingsMapper settings;
     private final JobService jobs;
     private final RuntimeConfig cfg;
+    private final RepoService repos;
+    private final AccessToken token;
 
     public Jobs(EnvironmentProbe probe, SettingsMapper settings, BackupService backup, JobService jobs, RuntimeConfig cfg,
                 ScanService scan, AnalysisService analysis, ExportService export, AppProperties app,
+                RepoService repos, AccessToken token,
                 @Value("${server.port}") int port, @Value("${app.open-browser:true}") boolean openBrowser) {
+        this.repos = repos;
+        this.token = token;
         this.backup = backup;
         this.probe = probe;
         this.settings = settings;
@@ -59,11 +69,23 @@ public class Jobs {
         log.info(" logCraft가 켜졌습니다: {}", url);
         log.info(" 이 창을 닫으면 프로그램도 꺼집니다.");
         log.info("============================================================");
-        openBrowser(url);
+        // 토큰이 붙은 주소는 콘솔에만 (로그 파일에는 남기지 않는다). 처음 여는 브라우저는 이 주소로 쿠키를 받는다
+        // 콘솔 로그와 같은 UTF-8 로 쓴다 (System.out 은 PC 의 기본 인코딩이라 한글이 깨질 수 있다)
+        consoleUtf8(" 처음 여는 브라우저는 이 주소로: " + url + "/?" + AccessToken.PARAM + "=" + token.value());
+        openBrowser(url + "/?" + AccessToken.PARAM + "=" + token.value());
+        int upgraded = repos.upgradeHooks();
+        if (upgraded > 0) log.info("저장소 {}개의 커밋 훅을 접근 토큰을 보내는 새 버전으로 바꿨습니다", upgraded);
         autoSetup();
         int revived = analysis.reviveEngineFailures();
         if (revived > 0) log.info("LLM 설정 문제로 실패했던 커밋 {}개를 다시 분석 대기로 돌렸습니다", revived);
         if (app.scan().scanOnStartup()) scan.scanAll();
+    }
+
+    /** 표준 출력을 UTF-8 로 (닫지 않는다: 닫으면 표준 출력 자체가 닫힌다) */
+    private static final PrintStream CONSOLE_UTF8 = new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8);
+
+    private static void consoleUtf8(String line) {
+        CONSOLE_UTF8.println(line);
     }
 
     /** 엔진을 직접 정한 적이 없으면, 이 PC 에 있는 AI 도구를 찾아 추천 설정을 적용한다 */

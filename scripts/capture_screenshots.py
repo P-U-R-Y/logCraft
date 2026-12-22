@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -42,6 +43,8 @@ def wait_until_up(timeout=120):
         try:
             urllib.request.urlopen(BASE + "/api/jobs", timeout=2)
             return
+        except urllib.error.HTTPError:
+            return  # 401(접근 토큰 필요)도 서버가 떴다는 뜻
         except Exception:
             time.sleep(1)
     raise RuntimeError("logCraft 데모가 뜨지 않았습니다")
@@ -71,6 +74,9 @@ def main():
                 color = scheme[0] if scheme else "light"
                 if color not in pages:
                     pages[color] = browser.new_page(viewport=VIEWPORT, locale="ko-KR", color_scheme=color)
+                    # 접근 토큰: 데모 데이터 폴더의 토큰으로 쿠키를 받는다 (프로그램이 브라우저를 열 때와 같은 방법)
+                    token = (Path.home() / ".logcraft-demo" / "access-token").read_text(encoding="utf-8").strip()
+                    pages[color].goto(BASE + "/?token=" + token)
                 page = pages[color]
                 page.goto(resolve(page, target))
                 page.wait_for_load_state("networkidle")

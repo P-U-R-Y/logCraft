@@ -55,6 +55,11 @@ public class DataFolderService {
         return "false".equalsIgnoreCase(System.getProperty("logcraft.protect-data", "true"));
     }
 
+    /** 접근 토큰 파일 (다른 브라우저에서 처음 열 때 이 내용을 붙여 넣는다) */
+    public String tokenFile() {
+        return AppHome.accessToken().file().toString();
+    }
+
     /** 로그 파일 (오류 번호로 원인을 찾는 곳) */
     public String logFile() {
         return report().home().resolve("logs").resolve("logcraft.log").toString();

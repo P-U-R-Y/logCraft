@@ -1,6 +1,12 @@
 package dev.logcraft.web;
 
+import dev.logcraft.config.AccessToken;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -9,12 +15,26 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LocalOnlyFilterTest {
 
-    private final LocalOnlyFilter filter = new LocalOnlyFilter(18080);
+    @TempDir
+    static Path home;
+    static AccessToken token;
+    private LocalOnlyFilter filter;
+
+    @BeforeAll
+    static void token() {
+        token = AccessToken.load(home);
+    }
+
+    @BeforeEach
+    void setUp() {
+        filter = new LocalOnlyFilter(18080, token);
+    }
 
     private int status(String method, String host, String origin) throws Exception {
         MockHttpServletRequest req = new MockHttpServletRequest(method, "/settings/runtime");
         if (host != null) req.addHeader("Host", host);
         if (origin != null) req.addHeader("Origin", origin);
+        req.addHeader(AccessToken.HEADER, token.value());
         MockHttpServletResponse res = new MockHttpServletResponse();
         filter.doFilter(req, res, new MockFilterChain());
         return res.getStatus();
@@ -36,6 +56,7 @@ class LocalOnlyFilterTest {
         MockHttpServletRequest req = new MockHttpServletRequest("POST", "/settings/runtime");
         req.addHeader("Host", "127.0.0.1:18080");
         req.addHeader("Sec-Fetch-Site", site);   // Origin·Referer 는 지워진 브라우저 요청
+        req.addHeader(AccessToken.HEADER, token.value());
         MockHttpServletResponse res = new MockHttpServletResponse();
         filter.doFilter(req, res, new MockFilterChain());
         return res.getStatus();
@@ -74,5 +95,14 @@ class LocalOnlyFilterTest {
         // no-referrer 면 브라우저 폼 POST 의 Origin 이 "null" 이 되어 모든 저장이 막힌다
         assertEquals("same-origin", res.getHeader("Referrer-Policy"));
         assertEquals("nosniff", res.getHeader("X-Content-Type-Options"));
+    }
+
+    @Test
+    void removesOnlyTheTokenFromTheAddress() {
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/work-items");
+        req.setQueryString("token=abc&status=DRAFT&tokenX=1");
+        assertEquals("/work-items?status=DRAFT&tokenX=1", LocalOnlyFilter.withoutToken(req));
+        req.setQueryString("token=abc");
+        assertEquals("/work-items", LocalOnlyFilter.withoutToken(req));
     }
 }
