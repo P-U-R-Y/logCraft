@@ -57,8 +57,9 @@ jobs:
           git fetch -q origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::태그가 main 에 없는 커밋을 가리킵니다"; exit 1; }
 
+      # 정적 분석까지 통과한 것만 릴리스. Maven Central 이 잠깐 거부(429)한 실패만 다시 시도
       - name: build and test
-        run: ./mvnw -B -ntp verify
+        run: scripts/mvnw-retry.sh -B -ntp verify -Pstatic-analysis
 
       - name: package
         run: |

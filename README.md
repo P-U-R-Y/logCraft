@@ -140,6 +140,7 @@ perf(주문조회): 목록 조회 쿼리에 복합 인덱스 추가
 | 정제한 Markdown | 내보내기 저장소 `projects/`, `documents/` | 내보내기를 켠 경우에만 |
 
 - **접근:** 서버는 `127.0.0.1` 에만 열리고, Host·Origin 검사로 다른 웹사이트가 보내는 요청(CSRF·DNS 리바인딩)을 막습니다. 화면에는 CSP 등 브라우저 보안 헤더를 붙입니다.
+- **접근 토큰:** `127.0.0.1` 은 같은 PC 의 다른 OS 사용자(원격 데스크톱 서버, 여러 계정이 로그인한 PC)도 접속할 수 있어서, 데이터 폴더의 `access-token` 을 아는 요청만 받습니다. 프로그램이 브라우저를 열 때 토큰을 넘겨 쿠키(HttpOnly·SameSite=Strict, 400일)로 저장하고, 커밋 훅은 커밋할 때마다 토큰 파일을 읽어 헤더로 보냅니다. macOS·Linux 처럼 브라우저가 자동으로 열리지 않으면 실행 창에 나온 `?token=` 주소를 여세요.
 - **LLM 격리:** Claude Code는 도구·MCP·세션 저장을 끈 채로, Codex는 읽기 전용 샌드박스·임시 세션으로 실행합니다. 커밋 내용에 섞인 지시문은 따르지 않도록 입력을 구분해 넘깁니다.
 - **비밀값:** diff·메시지 속 API 키·토큰·비밀번호 형태의 값을 LLM에 보내기 전에 지우고, `.env`·`*.pem`·`*.key`·`id_rsa*`·`*.tfstate` 같은 파일은 diff에서 아예 뺍니다. API 키는 화면이나 DB에 두지 않고 환경 변수 `ANTHROPIC_API_KEY` 로만 받습니다.
 - **데이터 폴더:** 실행할 때마다 권한을 확인해, 이 PC의 다른 사용자·그룹(Users, Authenticated Users 등)에게 열려 있으면 본인·SYSTEM·Administrators 만 남깁니다(Windows는 icacls, macOS·Linux는 700). 기본 위치(사용자 폴더 안)는 원래 본인만 열 수 있어 바꾸지 않습니다. OneDrive·Dropbox·iCloud·Google Drive·Box 동기화 폴더 안이면 모든 화면 위쪽에 알립니다. 상태는 **설정 → 데이터 폴더**에서 봅니다.
@@ -185,6 +186,7 @@ perf(주문조회): 목록 조회 쿼리에 복합 인덱스 추가
 | 화면에 `오류 번호: xxxxxxxx` | `~/.logcraft/logs/logcraft.log` 에서 같은 번호를 찾으면 원인이 있습니다 (실행 창을 닫아도 7일 보관) |
 | `detected dubious ownership` (내보내기) | `git config --global --add safe.directory <내보내기 폴더>` |
 | 다른 웹사이트에서 보낸 요청은 받지 않습니다 (403) | 주소창에 `127.0.0.1:18080` 으로 열었는지 |
+| `이 브라우저로는 아직 열 수 없습니다` | 처음 쓰는 브라우저입니다. 실행 창의 `?token=` 주소를 열거나, 데이터 폴더의 `access-token` 내용을 그 화면에 붙여 넣기 (실행 창을 닫고 `.\run.bat` 으로 다시 켜도 토큰 주소로 열림) |
 | 시작할 때 `DB 파일을 지금 H2 버전으로 열 수 없습니다` | 데이터는 그대로이고 열기 전에 원본을 `backup/h2-<예전>-to-<지금>` 에 복사해 둡니다. 안내대로 예전 버전 태그로 되돌려 실행 |
 | 화면 위쪽에 '원본 기록 보호' 경고 | 설정 → 데이터 폴더에서 원인(동기화 폴더, 다른 사용자 권한)을 확인 |
 
@@ -228,7 +230,7 @@ python scripts/capture_screenshots.py
 
 - 컨트롤러는 요청과 화면만 맡고 규칙·DB 접근은 서비스가 맡는 등, 계층 규칙과 주요 설계 결정은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 있습니다.
 - 프롬프트는 버전을 붙여 관리하고, 커밋 분석 프롬프트가 바뀌면 예전 분석만 골라 다시 돌릴 수 있습니다 → [docs/PROMPTS.md](docs/PROMPTS.md)
-- push·PR마다 Windows·Ubuntu에서 빌드와 테스트를 돌리고, 릴리스와 같은 zip 을 만들어 Ubuntu 는 `run.sh` 로 브라우저 점검을, Windows 는 `run.bat` 으로 실제로 켜지는지 확인합니다. 변경 이력은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
+- push·PR마다 Windows·Ubuntu에서 빌드와 테스트를 돌리고(Ubuntu 는 SpotBugs 정적 분석까지: `./mvnw verify -Pstatic-analysis`), 릴리스와 같은 zip 을 만들어 Ubuntu 는 `run.sh` 로 브라우저 점검을, Windows 는 `run.bat` 으로 실제로 켜지는지 확인합니다. 변경 이력은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
 - **릴리스:** `pom.xml` 의 버전과 CHANGELOG 항목을 올려 main 에 합친 뒤 `v<버전>` 태그를 push 하면, Actions 가 그 커밋으로 전체 테스트를 다시 돌리고 zip·`SHA256SUMS.txt`·릴리스 노트(CHANGELOG 의 그 항목)를 올립니다. 태그와 pom 버전이 다르거나 CHANGELOG 항목이 없거나 main 에 없는 커밋이면 멈춥니다 (`python scripts/release.py check v<버전>` 으로 미리 확인).
 
 Java 17 · Spring Boot 4.2 · MyBatis · H2 · Flyway · JGit · Thymeleaf · commonmark

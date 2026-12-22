@@ -3,6 +3,27 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.12.0] - 2026-12-22 — 접근 토큰, 정적 분석
+
+### 새 기능
+- 로컬 접근 토큰: 127.0.0.1 은 같은 PC 의 다른 OS 사용자도 접속할 수 있어, 데이터 폴더를 본인만 열 수 있게 해도
+  웹 화면·백업 내려받기(DB 전체)로 우회되던 문제. 데이터 폴더의 `access-token` 을 아는 요청만 받는다
+  - 브라우저: 프로그램이 화면을 열 때 토큰을 넘겨 쿠키(HttpOnly·SameSite=Strict·400일)로 저장, 토큰은 주소에서 지움
+  - 처음 쓰는 브라우저: 여는 방법 안내 화면 (실행 창의 토큰 주소, 또는 토큰 파일 내용 붙여 넣기)
+  - 커밋 훅: 커밋할 때마다 토큰 파일을 읽어 헤더로. 예전 훅은 시작할 때 자동으로 새 버전으로
+  - 보안 기록에 '틀린 접근 토큰'·'토큰 없이 온 요청', 설정 → 데이터 폴더에 토큰 파일 위치
+- 정적 분석: SpotBugs 를 CI(Ubuntu)·릴리스에서 실행, 새 지적이 생기면 실패 (`-Pstatic-analysis`).
+  뺀 것과 이유는 `config/spotbugs-exclude.xml`
+
+### 고침 (SpotBugs)
+- 상위 폴더가 없는 경로에서 null 대신 이유 있는 예외 (`PathUtil.parentOf`), 문서 종류·언어 표를 바꿀 수 없게,
+  CLI 엔진 클래스를 final 로, 내보내기 시간 제한 값을 volatile 로, 콘솔 출력 스트림을 한 번만 만들기,
+  넓은 `catch (Exception)` 을 실제 예외로 (끄는 중 멈춤은 인터럽트 상태를 되살림)
+
+### 바뀐 점
+- CI·릴리스: Maven Central 이 잠깐 요청을 거부(429)해 실패한 경우만 기다렸다가 다시 시도 (`scripts/mvnw-retry.sh`).
+  1.11.0 릴리스가 이 이유로 한 번 실패했었음
+
 ## [1.11.0] - 2026-12-21 — 보안 기록, 활용 요약
 
 ### 새 기능
