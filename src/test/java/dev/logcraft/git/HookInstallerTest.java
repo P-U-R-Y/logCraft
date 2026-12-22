@@ -35,12 +35,13 @@ class HookInstallerTest {
 
     @Test
     void 훅은_토큰_값을_적지_않고_커밋할_때_데이터_폴더에서_읽는다(@TempDir Path tmp) throws Exception {
-        Path home = Files.createDirectories(tmp.resolve("data $dir \"q\""));   // sh 특수 문자가 든 경로
+        // sh 특수 문자가 든 경로 ($, `). 큰따옴표는 Windows 파일 이름에 쓸 수 없어 escape 규칙만 따로 본다
+        Path home = Files.createDirectories(tmp.resolve("data $dir `q`"));
         HookInstaller h = installer("http://127.0.0.1:18080", home);
         String block = h.block();
         assertThat(block).contains(AccessToken.HEADER + ": $(cat \"").contains("access-token")
                 .doesNotContain(AccessToken.load(home).value())
-                .contains("data \\$dir \\\"q\\\"");
+                .contains("data \\$dir \\`q\\`");
     }
 
     @Test
