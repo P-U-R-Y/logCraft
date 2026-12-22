@@ -99,6 +99,12 @@ code, pre { font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px;
 pre { white-space: pre-wrap; background: var(--sunken); padding: 10px; border-radius: 8px; }
 
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.autostate { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px; margin: 0 0 10px; border-radius: 8px; background: var(--ok-soft); }
+.autostate .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+.autostate[data-level=run] { background: var(--accent-soft); } .autostate[data-level=run] .dot { background: var(--accent); }
+.autostate[data-level=wait] { background: var(--warn-soft); } .autostate[data-level=wait] .dot { background: var(--warn); }
+.autostate[data-level=stop] { background: var(--bad-soft); } .autostate[data-level=stop] .dot { background: var(--bad); }
+.pause-box .autostate { margin: 0; max-width: 460px; }
 .stat { background: var(--sunken); border-radius: 8px; padding: 10px; }
 .stat b { display: block; font-size: 20px; }
 

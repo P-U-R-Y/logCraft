@@ -46,13 +46,19 @@
     <div id="jobs" class="jobs"></div>
     <div class="flash error" th:if="${engineError}">
         <b>커밋 분석이 멈춰 있습니다.</b> LLM을 부를 수 없어요: <span th:text="${engineError}"></span>
-        <br><span class="small">설정을 고친 뒤 프로그램을 다시 실행하거나 <a href="/settings">설정 → LLM 연결 테스트</a>로 확인하세요. 대기 중인 커밋은 그대로 남아 있습니다.</span>
+        <br><span class="small">고치면 1분 안에 알아서 이어갑니다. <a href="/settings">설정 → 연결 테스트</a>로 바로 확인할 수도 있습니다. 대기 중인 커밋은 그대로 남아 있습니다.</span>
     </div>
     <div class="flash error" th:if="${dataWarning}">
         <b>원본 기록 보호</b> — <span th:text="${dataWarning}"></span>
     </div>
     <div class="flash ok" th:if="${ok}" th:text="${ok}"></div>
     <div class="flash error" th:if="${error}" th:text="${error}"></div>
+</div>
+<!-- 자동 분석 상태 한 줄 (상태만). 화면이 /api/status 로 계속 맞춘다 -->
+<div th:fragment="autostate(a)" class="autostate" data-live-auto th:attr="data-level=${a.level()}" role="status">
+    <span class="dot" aria-hidden="true"></span>
+    <span><b>자동 분석: <span data-live="autoLabel" th:text="${a.label()}"></span></b>
+        <span class="muted small" data-live="autoDetail" th:text="${a.detail()}"></span></span>
 </div>
 <div th:fragment="pager(p, anchor)" class="pager" th:if="${p.total() > 0}">
     <span class="muted small" th:text="${p.total()} + '건 중 ' + ${p.from()} + '–' + ${p.to()}"></span>

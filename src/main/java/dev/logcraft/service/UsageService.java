@@ -59,20 +59,33 @@ public class UsageService {
     }
 
     // ------------------------------------------------------------- 한도
-    /** 사용자가 직접 누른 일시정지 (프로그램을 다시 켜도 유지) */
+    /**
+     * 사용자가 '오늘은 쉬기'를 눌렀는지. 프로그램을 다시 켜도 유지하지만 다음 날 0시에 저절로 풀린다:
+     * 풀릴 때까지 기억해야 하는 일시정지는 잊기 쉽고, 잊으면 기록이 쌓이지 않는다.
+     */
     public boolean isManuallyPaused() {
-        return "true".equals(mapper.getSetting(MANUAL_PAUSE));
+        String v = mapper.getSetting(MANUAL_PAUSE);
+        if (v == null || v.isBlank() || "false".equals(v)) return false;
+        if ("true".equals(v)) {   // 1.12 까지의 끝이 없는 일시정지: 오늘까지만
+            mapper.setSetting(MANUAL_PAUSE, LocalDate.now().plusDays(1).toString());
+            return true;
+        }
+        try {
+            return LocalDate.now().isBefore(LocalDate.parse(v));
+        } catch (DateTimeException e) {
+            return false;
+        }
     }
 
     public void setManualPause(boolean paused) {
-        mapper.setSetting(MANUAL_PAUSE, String.valueOf(paused));
-        log.info(paused ? "자동 분석을 일시정지했습니다" : "자동 분석을 다시 시작합니다");
+        mapper.setSetting(MANUAL_PAUSE, paused ? LocalDate.now().plusDays(1).toString() : "false");
+        log.info(paused ? "자동 분석을 오늘 하루 쉽니다 (내일 0시에 다시 시작)" : "자동 분석을 다시 시작합니다");
     }
 
     /** 자동 분석을 지금 돌리면 안 되는 이유. 돌려도 되면 null */
     public String automaticBlockedReason() {
         if (isManuallyPaused()) {
-            return "자동 분석을 일시정지해 두었습니다. 사용량 화면에서 '다시 시작'을 누르면 이어서 분석합니다";
+            return "오늘은 쉬도록 해 두었습니다. 내일 0시에 알아서 다시 시작합니다";
         }
         OffsetDateTime until = pausedUntil();
         if (until != null) {

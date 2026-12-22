@@ -60,8 +60,8 @@ public class LlmRouter {
             text = e.complete(task, system, InputFrame.wrap(user));
             return new Result(text == null ? "" : text, e.modelLabel(task));
         } catch (RuntimeException ex) {
-            failure = ex;
-            throw ex;
+            failure = network(e, ex);
+            throw failure;
         } finally {
             long elapsed = System.currentTimeMillis() - t0;
             record(task, e, automatic, failure, elapsed);
@@ -70,9 +70,16 @@ public class LlmRouter {
         }
     }
 
+    /** 기다리면 풀릴 문제를 한곳에서 가려낸다. Ollama 는 이 PC 의 프로그램이라 연결 실패가 네트워크 문제가 아니다 */
+    private static RuntimeException network(LlmEngine e, RuntimeException ex) {
+        if (!(ex instanceof LlmException) || ex instanceof LlmRateLimitException || e.name().equals("ollama")) return ex;
+        return LlmNetworkException.looksLike(ex.getMessage()) ? new LlmNetworkException(ex.getMessage(), ex) : ex;
+    }
+
     private void record(LlmTask task, LlmEngine e, boolean automatic, RuntimeException failure, long elapsed) {
         // 명령을 아예 실행하지 못한 경우(설정 문제)는 사용량을 쓰지 않았으므로 기록하지 않는다
         LlmUsageCapture.Usage u = LlmUsageCapture.take();
+        if (failure instanceof LlmNetworkException) return;   // 재시도가 하루 한도를 깎지 않게
         if (failure instanceof LlmUnavailableException && !(failure instanceof LlmRateLimitException) && u == null) return;
         try {
             LlmCall c = new LlmCall();

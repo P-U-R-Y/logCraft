@@ -1,6 +1,10 @@
 server:
   address: 127.0.0.1        # 내 PC에서만 열림. 바꾸지 마세요.
   port: 18080        # 회사 개발 서버(8080 등)와 겹치지 않게 18080 사용
+  servlet:
+    session:
+      # 세션 번호를 주소에 붙이지 않는다. 붙으면 첫 화면에서 처음 누른 버튼이 '/;jsessionid=…' 로 이동해 404 가 되고, 주소에 세션이 남는다
+      tracking-modes: cookie
 
 spring:
   application:

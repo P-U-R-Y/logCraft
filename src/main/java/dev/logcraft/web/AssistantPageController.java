@@ -3,6 +3,7 @@ package dev.logcraft.web;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.domain.AssistantMessage;
 import dev.logcraft.service.AssistantService;
+import dev.logcraft.service.NoticeService;
 import dev.logcraft.service.SettingsService;
 import dev.logcraft.service.StatusService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -22,14 +23,16 @@ public class AssistantPageController {
 
     private final AssistantService assistant;
     private final StatusService status;
+    private final NoticeService notices;
     private final SettingsService settings;
     private final Markdown md;
     private final RuntimeConfig cfg;
 
-    public AssistantPageController(AssistantService assistant, StatusService status, SettingsService settings,
+    public AssistantPageController(AssistantService assistant, StatusService status, NoticeService notices, SettingsService settings,
                                    Markdown md, RuntimeConfig cfg) {
         this.assistant = assistant;
         this.status = status;
+        this.notices = notices;
         this.settings = settings;
         this.md = md;
         this.cfg = cfg;
@@ -47,7 +50,8 @@ public class AssistantPageController {
         m.addAttribute("openQuestions", s.openQuestions());
         m.addAttribute("autoToday", s.autoToday());
         m.addAttribute("autoLimit", s.autoLimit());
-        m.addAttribute("autoBlocked", s.autoBlocked());
+        m.addAttribute("auto", status.autoState(s));
+        m.addAttribute("notices", notices.current());
         m.addAttribute("manualPaused", s.paused());
         m.addAttribute("llmOk", s.llmOk());
         m.addAttribute("docCount", s.docCount());

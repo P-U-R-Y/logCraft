@@ -10,6 +10,7 @@ import dev.logcraft.git.PathNormalizer;
 import dev.logcraft.mapper.CommitMapper;
 import dev.logcraft.mapper.RepoMapper;
 import dev.logcraft.mapper.SettingsMapper;
+import dev.logcraft.support.FailureLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
@@ -21,6 +22,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -56,6 +59,20 @@ public class ScanService {
         this.self = self;
     }
 
+    private record Problem(String repo, String message) {}
+
+    private final Map<Long, Problem> problems = new ConcurrentHashMap<>();
+
+    /** 지금 읽지 못하는 활성 저장소: 이름 → 이유. 다시 읽히면 사라진다 */
+    public Map<String, String> problems() {
+        Map<String, String> out = new TreeMap<>();
+        for (Repo r : repos.findActive()) {
+            Problem p = problems.get(r.id);
+            if (p != null) out.put(p.repo(), p.message());
+        }
+        return out;
+    }
+
     public record ScanSummary(String repo, int added, int skipped, int superseded, String message) {}
 
     public ScanSummary scan(long repoId) {
@@ -81,9 +98,13 @@ public class ScanService {
             repos.markScanned(repoId, r.head());
             String msg = "새 커밋 " + added + "개 (분석 제외 " + skipped + "개), 대체됨 " + r.superseded().size() + "개";
             log.info("scan {}: {}", repo.name, msg);
+            problems.remove(repoId);
             return new ScanSummary(repo.name, added, skipped, r.superseded().size(), msg);
         } catch (Exception e) {
-            log.warn("scan failed {}: {}", repo.name, e.toString());
+            // 같은 문제를 30분마다 스택까지 되풀이해 남기지 않는다
+            if (!Objects.equals(problems.put(repoId, new Problem(repo.name, String.valueOf(e.getMessage()))), new Problem(repo.name, String.valueOf(e.getMessage())))) {
+                FailureLog.warn(log, "저장소 " + repo.name + " 스캔 실패", e);
+            }
             return new ScanSummary(repo.name, 0, 0, 0, "스캔 실패: " + e.getMessage());
         } finally {
             lock.unlock();

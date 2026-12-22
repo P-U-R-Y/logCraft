@@ -2,6 +2,7 @@ package dev.logcraft.service;
 
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import dev.logcraft.support.FailureLog;
 import dev.logcraft.support.NotFoundException;
 import dev.logcraft.domain.Status;
 import tools.jackson.databind.JsonNode;
@@ -100,7 +101,7 @@ public class WorkItemService {
                 try {
                     summarize(id);
                 } catch (Exception e) {
-                    log.warn("work item {} summary failed: {}", id, e.getMessage());
+                    FailureLog.warn(log, "작업 W" + id + " 요약 실패", e);
                 }
                 if (progress != null) progress.step("작업 요약 " + (++k) + "/" + created.size());
             }

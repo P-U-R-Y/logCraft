@@ -1,8 +1,9 @@
 package dev.logcraft.service;
 
 import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
+import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicBoolean;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.domain.ExportLog;
 import dev.logcraft.mapper.SettingsMapper;
@@ -125,35 +126,33 @@ public class Jobs {
         if (n > 0) log.info("커밋 {}개 분석 완료", n);
     }
 
-    private volatile LocalDate lastExportDate;
     private volatile LocalDate lastBackupDate;
+    private volatile Instant nextBackupTry = Instant.EPOCH;
+    private final AtomicBoolean exportQueued = new AtomicBoolean();
 
     /**
-     * 1분마다: 설정 화면에서 정한 시각이 되면 하루 한 번 내보내기, 날짜가 바뀌면 하루 한 번 DB 백업.
+     * 1분마다: 하루 한 번 DB 백업, 정한 시각이 지났으면 하루 한 번 내보내기. 둘 다 실패하면 알아서 다시 시도한다.
      * (설정 화면에서 시각을 바꾸면 다시 켜지 않아도 바로 적용된다)
      */
     @Scheduled(initialDelay = 60_000, fixedDelay = 60_000)
     public void everyMinute() {
         LocalDate today = LocalDate.now();
-        if (!today.equals(lastBackupDate)) {
-            backup.dailyIfMissing();
-            lastBackupDate = today;
+        if (!today.equals(lastBackupDate) && !Instant.now().isBefore(nextBackupTry)) {
+            if (backup.dailyIfMissing()) lastBackupDate = today;
+            else nextBackupTry = Instant.now().plusSeconds(30 * 60);
         }
-        if (lastExportDate == null) {
-            // 다시 켰을 때 오늘 이미 내보냈으면 또 하지 않는다
-            lastExportDate = settings.recentExports().stream()
-                    .filter(l -> !Status.Export.FAILED.equals(l.status))
-                    .map(l -> l.exportedAt.toLocalDate()).filter(today::equals).findFirst().orElse(null);
-        }
-        if (!cfg.exportEnabled() || today.equals(lastExportDate)) return;
-        String now = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
-        if (now.compareTo(cfg.exportTime()) < 0) return; // 아직 시각 전
-        lastExportDate = today;
+        if (!cfg.exportEnabled() || exportQueued.get()) return;
+        if (!ExportSchedule.due(LocalDateTime.now(), cfg.exportAt(), cfg.exportSince(), settings.recentExports())) return;
+        exportQueued.set(true);
         jobs.submit("자동 내보내기", p -> {
-            p.resultUrl("/settings");
-            ExportLog l = export.export();
-            if (Status.Export.FAILED.equals(l.status)) throw new IllegalStateException(l.message);
-            return l.message;
+            try {
+                p.resultUrl("/settings");
+                ExportLog l = export.export();
+                if (Status.Export.FAILED.equals(l.status)) throw new IllegalStateException(l.message);
+                return l.message;
+            } finally {
+                exportQueued.set(false);
+            }
         });
     }
 }

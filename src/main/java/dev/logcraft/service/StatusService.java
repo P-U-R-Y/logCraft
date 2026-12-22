@@ -7,6 +7,9 @@ import dev.logcraft.mapper.RepoMapper;
 import dev.logcraft.mapper.WorkItemMapper;
 import org.springframework.stereotype.Service;
 
+import dev.logcraft.domain.Status;
+import java.time.Instant;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -51,6 +54,29 @@ public class StatusService {
         public long count(String status) {
             return commitCounts.getOrDefault(status, 0L);
         }
+    }
+
+    /**
+     * 자동 분석이 지금 어떤지 한 줄로. 버튼(누르면 할 일)과 섞이지 않게 상태만 말한다.
+     * @param level ok(정상) / run(일하는 중) / wait(기다리면 풀림) / stop(사용자가 볼 것)
+     */
+    public record AutoState(String level, String label, String detail) {}
+
+    public AutoState autoState(Snapshot s) {
+        if (s.repoCount() == 0) return new AutoState("wait", "저장소 없음", "저장소를 등록하면 알아서 시작합니다");
+        String error = analysis.lastEngineError();
+        if (error != null) return new AutoState("stop", "멈춤", "AI 를 부를 수 없습니다. 고치면 1분 안에 알아서 이어갑니다");
+        if (s.paused()) return new AutoState("wait", "오늘은 쉼", "내일 0시에 알아서 다시 시작합니다");
+        if (s.autoBlocked() != null) return new AutoState("wait", "쉬는 중", s.autoBlocked());
+        Instant retry = analysis.waitingForNetworkUntil();
+        if (retry != null) {
+            return new AutoState("wait", "연결 기다리는 중", "인터넷이나 AI 서비스에 연결되지 않습니다. "
+                    + LocalTime.ofInstant(retry, ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm")) + "에 다시 시도합니다");
+        }
+        long pending = s.count(Status.Commit.PENDING);
+        if (s.analyzing()) return new AutoState("run", "분석하는 중", "남은 커밋 " + pending + "개");
+        if (pending > 0) return new AutoState("run", "켜짐", "커밋 " + pending + "개를 차례로 분석합니다");
+        return new AutoState("ok", "켜짐", "모두 분석했습니다. 새 커밋을 기다립니다");
     }
 
     public Snapshot snapshot() {

@@ -1,5 +1,6 @@
 package dev.logcraft.service;
 
+import dev.logcraft.support.FailureLog;
 import dev.logcraft.support.PathUtil;
 import dev.logcraft.config.AppHome;
 import dev.logcraft.config.RuntimeConfig;
@@ -311,7 +312,7 @@ public class ExportService {
             }
         } catch (IOException | InterruptedException | RuntimeException e) {   // git·파일 오류, 끄는 중, 정제 실패 모두 실패 기록으로
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            log.warn("export failed: {}", e.getMessage());
+            FailureLog.warn(log, "내보내기 실패", e);
             if (e instanceof Sanitizer.MaskRuleException m && audit != null) {
                 audit.record(SecurityAudit.Kind.EXPORT_STOPPED, "정제 규칙 #" + m.ruleId + " 적용 실패");
             }

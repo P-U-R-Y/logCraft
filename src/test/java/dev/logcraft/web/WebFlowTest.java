@@ -144,6 +144,42 @@ class WebFlowTest {
                     .andExpect(model().attributeExists("autoToday", "autoLimit", "quickPrompts", "history"));
         }
 
+        /** 상태 한 줄과 버튼이 서로 다른 말을 한다: 상태는 지금 어떤지, 버튼은 누르면 무엇을 하는지 */
+        @Test
+        void autoStateIsSeparateFromTheButton() throws Exception {
+            mvc.perform(get("/")).andExpect(content().string(containsString("자동 분석: ")))
+                    .andExpect(content().string(containsString("오늘은 쉬기")));
+            mvc.perform(form("/usage/pause", "paused", "true", "back", "/")).andExpect(redirectedUrl("/"));
+            try {
+                mvc.perform(get("/api/status")).andExpect(jsonPath("$.autoLevel").value("wait")).andExpect(jsonPath("$.autoLabel").value("오늘은 쉼"));
+                mvc.perform(get("/")).andExpect(content().string(containsString("지금 다시 시작")));
+            } finally {
+                mvc.perform(form("/usage/pause", "paused", "false", "back", "/"));
+            }
+            mvc.perform(get("/api/status")).andExpect(jsonPath("$.autoLabel").value(not("오늘은 쉼")));
+        }
+
+        @Test
+        void failedExportIsShownOnHomeUntilItSucceeds() throws Exception {
+            java.nio.file.Path dir = Files.createTempDirectory("exp");
+            Files.createDirectories(dir.resolve(".git"));
+            cfg.save(java.util.Map.of("export-path", dir.toString()));
+            var log = new dev.logcraft.domain.ExportLog();
+            log.status = "FAILED";
+            log.message = "원격에 연결하지 못했습니다";
+            log.files = "[]";
+            try {
+                settings.addExportLog(log);
+                mvc.perform(get("/")).andExpect(content().string(containsString("마지막 내보내기가 실패했습니다")))
+                        .andExpect(content().string(containsString("원격에 연결하지 못했습니다")));
+                log.status = "PUSHED";
+                settings.addExportLog(log);
+                mvc.perform(get("/")).andExpect(content().string(not(containsString("마지막 내보내기가 실패했습니다"))));
+            } finally {
+                cfg.save(java.util.Map.of("export-path", ""));
+            }
+        }
+
         @Test
         void settingsScreenModel() throws Exception {
             mvc.perform(get("/settings")).andExpect(model().attributeExists("emails", "rules", "exports", "engine",
@@ -495,7 +531,7 @@ class WebFlowTest {
 
         @Test
         void statusApiKeepsItsShape() throws Exception {
-            mvc.perform(get("/api/status")).andExpect(jsonPath("$.*", hasSize(11)))
+            mvc.perform(get("/api/status")).andExpect(jsonPath("$.*", hasSize(14)))
                     .andExpect(jsonPath("$.pending").isNumber()).andExpect(jsonPath("$.failed").isNumber())
                     .andExpect(jsonPath("$.openQuestions").isNumber()).andExpect(jsonPath("$.autoToday").isNumber())
                     .andExpect(jsonPath("$.autoBlocked").isString()).andExpect(jsonPath("$.lastAnalyzedAt").isString());

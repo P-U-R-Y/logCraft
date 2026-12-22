@@ -12,12 +12,11 @@
         </div>
         <span class="spacer"></span>
         <div class="pause-box">
-            <span class="badge" th:classappend="${manualPaused} ? 'PENDING' : 'good'"
-                  th:text="${manualPaused} ? '자동 분석 일시정지됨' : '자동 분석 켜짐'"></span>
-            <form method="post" action="/usage/pause" class="inline">
+            <div th:replace="~{layout :: autostate(${auto})}"></div>
+            <form method="post" action="/usage/pause" class="inline" data-live-pause>
                 <input type="hidden" name="paused" th:value="${!manualPaused}">
                 <button type="submit" th:classappend="${manualPaused} ? 'primary'"
-                        th:text="${manualPaused} ? '다시 시작' : '일시정지'"></button>
+                        th:text="${manualPaused} ? '지금 다시 시작' : '오늘은 쉬기'"></button>
             </form>
         </div>
     </div>
@@ -30,7 +29,7 @@
         이 화면의 숫자는 이 프로그램이 쓴 양만 셉니다.
     </div>
 
-    <div class="flash error" th:if="${r.blockedReason()}">
+    <div class="flash error" th:if="${pausedUntil}">
         <b>자동 분석 대기 중</b> — <span th:text="${r.blockedReason()}"></span>
         <form th:if="${pausedUntil}" method="post" action="/usage/resume" class="inline" style="margin-left:8px">
             <button type="submit" class="small">지금 다시 시작</button>

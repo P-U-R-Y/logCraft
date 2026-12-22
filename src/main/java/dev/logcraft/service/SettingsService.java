@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -158,11 +159,15 @@ public class SettingsService {
         RuntimeConfig.validateClaudePath(v.get(Keys.CLAUDE_PATH));
         RuntimeConfig.validateToolPath(v.get(Keys.CODEX_PATH), "codex");
         String t = v.getOrDefault(Keys.EXPORT_TIME, "");
-        if (!t.isBlank() && !t.matches("\\d{2}:\\d{2}")) throw new IllegalArgumentException("내보내기 시각은 23:00 처럼 적어 주세요");
+        if (!t.isBlank() && !t.matches("([01]\\d|2[0-3]):[0-5]\\d")) throw new IllegalArgumentException("내보내기 시각은 23:00 처럼 적어 주세요");
         String bs = v.getOrDefault(Keys.BATCH_SIZE, "");
         if (!bs.isBlank() && !bs.matches("\\d{1,2}")) throw new IllegalArgumentException("한 번에 분석할 커밋 수는 1~50 사이 숫자로 적어 주세요");
         validateExportPath(v.getOrDefault(Keys.EXPORT_PATH, ""));
+        boolean before = cfg.exportEnabled();
+        String target = cfg.exportPath();
         cfg.save(v);
+        // 방금 켰거나 저장소를 바꿨으면 지금부터 센다: 어젯밤 것을 '놓쳤다'며 저장하자마자 올리지 않게
+        if (cfg.exportEnabled() && (!before || !cfg.exportPath().equals(target))) cfg.markExportSince(OffsetDateTime.now());
     }
 
     /** 내보내기 저장소: git clone 한 폴더여야 하고, 분석 대상 저장소와 같으면 안 된다(내보내기 커밋이 다시 분석돼 무한 반복) */

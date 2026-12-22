@@ -103,6 +103,10 @@ public interface CommitMapper {
     @Update("UPDATE commit_log SET summary_status = 'PENDING', retry_count = 0, error_message = NULL WHERE summary_status = 'FAILED'")
     int resetAllFailed();
 
+    /** 자동 재시도까지 모두 실패해 사람이 볼 때까지 멈춘 커밋 수 */
+    @Select("SELECT count(*) FROM commit_log WHERE summary_status = 'FAILED' AND retry_count >= #{maxRetry}")
+    int countGivenUp(int maxRetry);
+
     @Select("SELECT count(*) FROM commit_log WHERE summary_status = 'DONE' AND COALESCE(prompt_version, '') <> #{version}")
     int countOldPrompt(String version);
 
@@ -139,7 +143,13 @@ public interface CommitMapper {
                     OR error_message LIKE '%ANTHROPIC_API_KEY%'
                     OR error_message LIKE 'Ollama%연결%'
                     OR LOWER(error_message) LIKE '%login%'
-                    OR LOWER(error_message) LIKE '%not signed in%')
+                    OR LOWER(error_message) LIKE '%not signed in%'
+                    OR LOWER(error_message) LIKE '%connection error%'
+                    OR LOWER(error_message) LIKE '%unable to connect%'
+                    OR LOWER(error_message) LIKE '%enotfound%'
+                    OR LOWER(error_message) LIKE '%econnre%'
+                    OR LOWER(error_message) LIKE '%etimedout%'
+                    OR LOWER(error_message) LIKE '%overloaded%')
             """)
     int resetEngineFailures();
 

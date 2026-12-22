@@ -14,6 +14,10 @@
             <span class="muted small">프로젝트들이 있는 폴더를 고르면 git 저장소를 찾아 한 번에 등록합니다.</span>
         </div>
     </div>
+    <!-- 알아서 풀리지 않은 문제만. 풀리면 저절로 사라진다 -->
+    <div class="flash error" th:each="n : ${notices}">
+        <b th:text="${n.title()}"></b> — <span th:text="${n.detail()}"></span> <a th:href="@{${n.link()}}">열기</a>
+    </div>
     <div class="grid">
         <section>
             <div class="card">
@@ -63,6 +67,7 @@
         <aside>
             <div class="card">
                 <h2>지금 상태</h2>
+                <div th:replace="~{layout :: autostate(${auto})}"></div>
                 <div class="stats">
                     <div class="stat"><b data-live="done" th:text="${counts['DONE'] ?: 0}">0</b><span class="muted small">분석 완료 커밋</span></div>
                     <div class="stat"><b data-live="pending" th:text="${counts['PENDING'] ?: 0}">0</b><span class="muted small">분석 대기</span></div>
@@ -75,13 +80,12 @@
                     · <a href="/usage">사용량 보기</a>
                 </p>
                 <p class="muted small" style="margin:4px 0 0" data-live-analysis title="새 커밋은 1분마다 확인해 분석합니다. 이 숫자들은 화면을 새로고침하지 않아도 바뀝니다"></p>
-                <p class="small" style="color:var(--warn);margin:4px 0 0" data-live="autoBlocked" data-live-hide-empty
-                   th:hidden="${autoBlocked == null}" th:text="${autoBlocked}"></p>
                 <form method="post" action="/usage/pause" style="margin-top:8px" data-live-pause>
                     <input type="hidden" name="paused" th:value="${!manualPaused}">
                     <input type="hidden" name="back" value="/">
                     <button type="submit" class="small" th:classappend="${manualPaused} ? 'primary'"
-                            th:text="${manualPaused} ? '자동 분석 다시 시작' : '자동 분석 일시정지'"></button>
+                            th:text="${manualPaused} ? '지금 다시 시작' : '오늘은 쉬기'"
+                            title="쉬어도 커밋은 계속 모으고, 내일 0시에 알아서 다시 분석합니다"></button>
                 </form>
             </div>
 

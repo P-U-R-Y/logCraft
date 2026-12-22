@@ -2,6 +2,8 @@ package dev.logcraft.service;
 
 import java.util.regex.Pattern;
 import dev.logcraft.config.AppHome;
+import dev.logcraft.support.FailureLog;
+import dev.logcraft.support.UserMessages;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,19 +49,33 @@ public class BackupService {
         Path target = dir.resolve(PREFIX + LocalDateTime.now().format(TS) + ".zip");
         jdbc.execute("BACKUP TO '" + target.toAbsolutePath().toString().replace("'", "''") + "'");
         prune();
+        lastError = null;
         log.info("DB 백업: {}", target);
         File f = target.toFile();
         return new BackupFile(f.getName(), f.length(), f.lastModified());
     }
 
-    /** 오늘 만든 백업이 없으면 하나 만든다 */
-    public void dailyIfMissing() {
+    private volatile String lastError;
+
+    /** 마지막 자동 백업이 실패한 이유. 성공하면 null */
+    public String lastError() {
+        return lastError;
+    }
+
+    /** 오늘 만든 백업이 없으면 하나 만든다. @return 오늘 백업이 있으면 true */
+    public boolean dailyIfMissing() {
         String today = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
-        if (list().stream().anyMatch(b -> b.name().contains("-" + today + "-"))) return;
+        if (list().stream().anyMatch(b -> b.name().contains("-" + today + "-"))) {
+            lastError = null;
+            return true;
+        }
         try {
             create();
+            return true;
         } catch (Exception e) {
-            log.warn("자동 백업 실패: {}", e.getMessage());
+            FailureLog.warn(log, "자동 백업 실패", e);
+            lastError = e instanceof java.io.IOException ? "백업 폴더에 쓸 수 없습니다: " + dir : UserMessages.of(e);
+            return false;
         }
     }
 

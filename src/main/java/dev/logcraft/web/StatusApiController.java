@@ -41,6 +41,10 @@ public class StatusApiController extends ApiSupport {
         m.put("autoToday", s.autoToday());
         m.put("autoLimit", s.autoLimit());
         m.put("autoBlocked", s.autoBlocked() == null ? "" : s.autoBlocked());
+        StatusService.AutoState a = status.autoState(s);
+        m.put("autoLevel", a.level());
+        m.put("autoLabel", a.label());
+        m.put("autoDetail", a.detail());
         m.put("paused", s.paused());
         m.put("analyzing", s.analyzing());
         m.put("lastAnalyzedAt", s.lastAnalyzedAt());

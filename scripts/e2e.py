@@ -154,6 +154,20 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
             ok("테마 저장·유지", wait_until(lambda: pg.evaluate("document.documentElement.dataset.theme") == "dark", 5))
         step("테마 저장·유지", _s0)
 
+        def _pause():
+            # 새 브라우저의 첫 클릭: 세션이 처음 만들어지는 순간이라 이동 주소가 달라질 수 있다 (예전에 여기서 404)
+            c = browser.new_context(locale="ko-KR")
+            n = c.new_page()
+            n.goto(base + "/?token=" + token)
+            with n.expect_navigation():
+                n.click("[data-live-pause] button")
+            ok("오늘은 쉬기", n.locator("[data-live-auto]").inner_text().startswith("자동 분석: 오늘은 쉼"), n.url + " " + n.locator("main").inner_text()[:80])
+            with n.expect_navigation():
+                n.click("[data-live-pause] button")
+            ok("지금 다시 시작", "오늘은 쉼" not in n.locator("[data-live-auto]").inner_text() and n.locator("[data-live-pause] button").inner_text() == "오늘은 쉬기")
+            c.close()
+        step("오늘은 쉬기", _pause)
+
         def _s1():
             pg.goto(base + "/")
             pg.fill("#question", "이번 달 성과 정리해줘")

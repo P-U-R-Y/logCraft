@@ -34,6 +34,7 @@ public class UsagePageController {
         m.addAttribute("pg", new Page<>(usage.recent(size, Page.offset(pg, size)), pg, size, usage.countCalls()));
         m.addAttribute("pausedUntil", usage.pausedUntil());
         m.addAttribute("manualPaused", usage.isManuallyPaused());
+        m.addAttribute("auto", status.autoState(status.snapshot()));
         m.addAttribute("pending", status.commitCounts().getOrDefault(Status.Commit.PENDING, 0L));
         m.addAttribute("taskLabels", TASK_LABELS);
         m.addAttribute("page", "usage");
@@ -56,7 +57,7 @@ public class UsagePageController {
         String target = Flash.localPath(back, "/usage");
         return Flash.act(ra, target, () -> {
             usage.setManualPause(paused);
-            return paused ? "자동 분석을 일시정지했습니다. 지금 분석 중인 커밋 하나는 마저 끝납니다"
+            return paused ? "오늘은 자동 분석을 쉽니다. 내일 0시에 알아서 다시 시작합니다"
                           : "자동 분석을 다시 시작합니다. 1분 안에 이어서 분석합니다";
         });
     }

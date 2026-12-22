@@ -8,6 +8,9 @@ import dev.logcraft.llm.CliProcess;
 import dev.logcraft.mapper.UsageMapper;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 
 /**
@@ -198,6 +201,31 @@ public class RuntimeConfig {
         if (!exportConfigured()) return false;
         String v = get(Keys.EXPORT_ENABLED);
         return v == null ? app.export().enabled() : Boolean.parseBoolean(v);
+    }
+
+    /** 매일 내보낼 시각. 잘못 적힌 값(예전 버전이 저장한 99:99 등)이면 기본값 */
+    public LocalTime exportAt() {
+        try {
+            return LocalTime.parse(exportTime());
+        } catch (DateTimeParseException e) {
+            return LocalTime.of(23, 0);
+        }
+    }
+
+    private static final String EXPORT_SINCE = "export_since";
+
+    /** 자동 내보내기를 켜거나 저장소를 정한 시각 (모르면 null). 그 전의 시각은 놓친 것으로 치지 않는다 */
+    public OffsetDateTime exportSince() {
+        String v = store.getSetting(EXPORT_SINCE);
+        try {
+            return v == null || v.isBlank() ? null : OffsetDateTime.parse(v);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    public void markExportSince(OffsetDateTime t) {
+        store.setSetting(EXPORT_SINCE, t.toString());
     }
 
     public boolean exportConfigured() {

@@ -13,7 +13,9 @@ import dev.logcraft.git.GitScanner;
 import dev.logcraft.llm.JsonExtractor;
 import dev.logcraft.llm.LlmRouter;
 import dev.logcraft.llm.LlmTask;
+import dev.logcraft.llm.LlmNetworkException;
 import dev.logcraft.llm.LlmRateLimitException;
+import dev.logcraft.support.FailureLog;
 import dev.logcraft.llm.LlmUnavailableException;
 import dev.logcraft.mapper.CommitMapper;
 import dev.logcraft.mapper.RepoMapper;
@@ -21,9 +23,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** 커밋 메시지와 diff를 LLM으로 분석해 요약·중요도·성과 문장 초안을 만든다. diff 원문은 저장하지 않는다. */
 @Service
@@ -85,12 +89,36 @@ public class AnalysisService {
         return processPending(true);
     }
 
+    /** 연결이 안 될 때 다음에 다시 시도할 시각 (문제가 없으면 null). 1분, 2분, 4분 … 30분 간격 */
+    private volatile Instant retryAt;
+    private final AtomicInteger networkFailures = new AtomicInteger();
+
+    /** 네트워크가 돌아오기를 기다리는 중이면 다음 시도 시각, 아니면 null */
+    public Instant waitingForNetworkUntil() {
+        return retryAt;
+    }
+
+    private void onNetworkFailure(String message) {
+        long minutes = Math.min(30, 1L << Math.min(5, networkFailures.getAndIncrement()));
+        if (retryAt == null) log.warn("LLM 에 연결하지 못했습니다. 대기 커밋은 그대로 두고 알아서 다시 시도합니다: {}", message);
+        retryAt = Instant.now().plusSeconds(minutes * 60);
+    }
+
+    private void onAnswered() {
+        if (retryAt != null) log.info("LLM 연결이 돌아왔습니다. 분석을 이어갑니다");
+        retryAt = null;
+        networkFailures.set(0);
+        lastEngineError = null;
+    }
+
     /**
      * PENDING 커밋을 batch-size 개 처리. 이미 돌고 있으면 건너뛴다.
      * @param automatic true면 하루 한도 등을 지키고, false(화면에서 직접 누름)면 한도를 무시한다
      */
     public int processPending(boolean automatic) {
         if (automatic && usage.automaticBlockedReason() != null) return 0;
+        Instant wait = retryAt;
+        if (automatic && wait != null && Instant.now().isBefore(wait)) return 0;
         if (!running.compareAndSet(false, true)) return 0;
         int done = 0;
         try {
@@ -98,7 +126,8 @@ public class AnalysisService {
             for (CommitLog c : pending) {
                 if (automatic && usage.automaticBlockedReason() != null) break;
                 if (analyze(c, automatic)) done++;
-                if (lastEngineError != null || usage.pausedUntil() != null) break; // LLM을 부를 수 없거나 한도에 걸림
+                // LLM을 부를 수 없거나, 연결이 끊겼거나, 한도에 걸림
+                if (lastEngineError != null || retryAt != null || usage.pausedUntil() != null) break;
             }
         } finally {
             running.set(false);
@@ -130,6 +159,7 @@ public class AnalysisService {
             String diff = git.diffForAnalysis(repo.localPath, c.hash);
             String input = buildInput(repo, c, diff);
             LlmRouter.Result res = llm.complete(LlmTask.COMMIT_ANALYSIS, Prompts.COMMIT_ANALYSIS.text(), input, automatic);
+            onAnswered();
             JsonNode j = JsonExtractor.extract(om, res.text());
 
             c.summary = JsonExtractor.textOrNull(j, "summary");
@@ -143,11 +173,13 @@ public class AnalysisService {
             c.model = res.model();
             c.promptVersion = Prompts.COMMIT_ANALYSIS.label();
             commits.updateAnalysis(c);
-            lastEngineError = null;
             return true;
         } catch (LlmRateLimitException e) {
             // 구독 한도에 걸림: 커밋은 대기로 두고 자동 분석을 잠시 멈춘다
             usage.onRateLimit(e.getMessage());
+            return false;
+        } catch (LlmNetworkException e) {
+            onNetworkFailure(e.getMessage());
             return false;
         } catch (LlmUnavailableException e) {
             // 커밋 탓이 아니므로 '실패'로 표시하지 않고 대기 상태로 둔다
@@ -155,7 +187,7 @@ public class AnalysisService {
             lastEngineError = e.getMessage();
             return false;
         } catch (Exception e) {
-            log.warn("analysis failed {}: {}", c.shortHash(), e.getMessage());
+            FailureLog.warn(log, "커밋 " + c.shortHash() + " 분석 실패", e);
             String msg = e.getMessage() == null ? e.toString() : e.getMessage();
             commits.markFailed(c.hash, msg.length() > 1000 ? msg.substring(0, 1000) : msg);
             return false;

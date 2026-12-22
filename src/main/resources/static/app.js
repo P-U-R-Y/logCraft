@@ -237,9 +237,11 @@ document.querySelectorAll('form[data-selection]').forEach((form) => {
         document.querySelectorAll('[data-live]').forEach((el) => {
             const k = el.getAttribute('data-live');
             if (!(k in st)) return;
-            el.textContent = st[k];
+            // 바뀐 것만 쓴다: 화면 낭독기가 15초마다 같은 상태를 다시 읽지 않게
+            if (el.textContent !== String(st[k])) el.textContent = st[k];
             if (el.hasAttribute('data-live-hide-empty')) el.hidden = !st[k];
         });
+        document.querySelectorAll('[data-live-auto]').forEach((el) => { el.dataset.level = st.autoLevel; });
         document.querySelectorAll('[data-live-meter]').forEach((el) => {
             const pct = st.autoLimit > 0 ? Math.min(100, Math.round(st.autoToday * 100 / st.autoLimit)) : 0;
             el.style.width = pct + '%';
@@ -250,7 +252,7 @@ document.querySelectorAll('form[data-selection]').forEach((form) => {
             const btn = f.querySelector('button');
             if (input) input.value = String(!st.paused);
             if (btn && !btn.disabled) {
-                btn.textContent = st.paused ? '자동 분석 다시 시작' : '자동 분석 일시정지';
+                btn.textContent = st.paused ? '지금 다시 시작' : '오늘은 쉬기';
                 btn.classList.toggle('primary', st.paused);
             }
         });
