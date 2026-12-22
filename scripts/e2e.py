@@ -219,6 +219,14 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
                 pg.click("#runtime button.primary")
             ok("설정 저장", "저장" in pg.locator(".flash").all_inner_texts()[-1], pg.locator(".flash").all_inner_texts())
 
+            # 문서는 표시한 것만 나간다: 하나만 넣고 하나만 나가는지
+            pg.goto(base + "/documents")
+            pg.locator("table a[href^='/documents/']").first.click()
+            pg.wait_for_selector("#export")
+            with pg.expect_navigation():
+                pg.click("#export button")
+            ok("문서 내보내기 표시", "빼기" in pg.locator("#export button").inner_text(), pg.locator("#export").inner_text())
+            pg.goto(base + "/settings")
             with pg.expect_navigation():
                 pg.click("button:has-text('지금 내보내기')")
 
@@ -229,6 +237,7 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
             if remote is not None:
                 files = git("--git-dir", str(remote), "ls-tree", "-r", "--name-only", "main")
                 ok("원격 저장소에 정제본 도착", "projects/" in files and git("--git-dir", str(remote), "rev-list", "--count", "main").strip() != "1", files[:200])
+                ok("표시한 문서만 나감", files.count("documents/") == 1, files[:300])
         step("설정 저장·내보내기", _s6)
 
         def _s7():

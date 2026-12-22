@@ -170,6 +170,7 @@ class ExportFlowTest {
         d.periodTo = LocalDate.of(2026, 11, 30);
         d.title = "보고";
         d.contentMd = content;
+        d.exportable = true;
         return d;
     }
 
@@ -456,6 +457,17 @@ class ExportFlowTest {
             documents.add(doc(9, "EVAL", "ko", "# 최신"));
             documents.add(doc(8, "EVAL", "ko", "# 예전"));
             assertThat(export.build()).containsEntry("documents/eval/2026-11-01_2026-11-30.md", "# 최신");
+        }
+
+        @Test
+        void 내보내기로_표시하지_않은_문서는_나가지_않는다() {
+            Document hidden = doc(9, "EVAL", "ko", "# 검토 전");
+            hidden.exportable = false;
+            documents.add(hidden);
+            assertThat(export.build()).doesNotContainKey("documents/eval/2026-11-01_2026-11-30.md");
+            // 예전 문서를 표시해 두었다면, 새로 만든 문서가 표시 없이 그 자리를 차지하지 않는다
+            documents.add(doc(8, "EVAL", "ko", "# 검토한 문서"));
+            assertThat(export.build()).containsEntry("documents/eval/2026-11-01_2026-11-30.md", "# 검토한 문서");
         }
 
         @Test

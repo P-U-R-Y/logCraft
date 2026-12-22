@@ -354,11 +354,12 @@ public class ExportService {
             }
             files.put("projects/" + e.getKey() + ".md", sb.toString());
         }
-        // 문서: 종류·기간·언어마다 가장 최근 것 하나 (최신순으로 오므로 처음 본 것을 쓴다).
+        // 문서: '내보내기 포함'으로 표시한 것만, 종류·기간·언어마다 하나 (최신순으로 오므로 처음 본 것을 쓴다).
         // 한국어는 예전 이름 그대로, 다른 언어는 .en.md 처럼 언어를 붙여 번역본이 원본을 덮어쓰지 않게 한다
         Map<String, String> folders = new HashMap<>();
         for (DocumentTypes.Kind k : types.list()) folders.put(k.code(), k.folder());
         for (Document d : docs.findAll()) {
+            if (!d.exportable) continue;
             String folder = folders.getOrDefault(d.type, d.type.toLowerCase());
             String name = (d.periodFrom == null ? "all" : d.periodFrom + "_" + d.periodTo)
                     + ("ko".equals(Document.normalizeLang(d.lang)) ? "" : "." + Document.normalizeLang(d.lang));

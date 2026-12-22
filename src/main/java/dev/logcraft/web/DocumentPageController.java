@@ -3,6 +3,7 @@ package dev.logcraft.web;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.domain.DocType;
 import dev.logcraft.domain.Document;
+import dev.logcraft.domain.WorkItem;
 import dev.logcraft.service.AiAssistService;
 import dev.logcraft.service.DocumentService;
 import dev.logcraft.service.DocumentTypes;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /** 문서 화면: 만들기(백그라운드), 문서 종류, 보기·고치기, 다른 언어로 옮기기 */
 @Controller
@@ -109,7 +111,10 @@ public class DocumentPageController {
         m.addAttribute("html", md.html(d.contentMd));
         m.addAttribute("roleLabel", DocType.focusLabel(d.targetRole));
         m.addAttribute("languages", Document.LANGUAGES);
-        m.addAttribute("sources", documents.sources(id));
+        List<WorkItem> sources = documents.sources(id);
+        m.addAttribute("sources", sources);
+        m.addAttribute("draftSources", sources.stream().filter(w -> !w.isConfirmed()).count());
+        m.addAttribute("exportConfigured", cfg.exportConfigured());
         m.addAttribute("page", "docs");
         return "document";
     }
@@ -120,6 +125,17 @@ public class DocumentPageController {
         return Flash.act(ra, "/documents/" + id, () -> {
             documents.save(id, title, contentMd);
             return "저장했습니다";
+        });
+    }
+
+    /** 내보내기에 넣기·빼기. 바로 올리지는 않고 다음 내보내기 때 반영된다 */
+    @PostMapping("/documents/{id}/exportable")
+    public String setExportable(@PathVariable long id, @RequestParam boolean value, RedirectAttributes ra) {
+        return Flash.act(ra, "/documents/" + id, () -> {
+            int replaced = documents.setExportable(id, value);
+            if (!value) return "내보내기에서 뺐습니다. 이미 올라간 파일은 다음 내보내기 때 지웁니다";
+            return "내보내기에 넣었습니다. 다음 내보내기 때 정제해서 올립니다"
+                    + (replaced > 0 ? " (같은 종류·기간의 예전 문서 대신 이 문서가 나갑니다)" : "");
         });
     }
 

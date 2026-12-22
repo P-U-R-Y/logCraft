@@ -53,6 +53,16 @@
                     </li>
                 </ul>
             </div>
+            <!-- 내보내기를 쓰지 않으면 보이지 않는다 (표시만 남아 있으면 뺄 수 있게 보여 준다) -->
+            <div class="card" id="export" th:if="${exportConfigured or d.exportable}">
+                <h2>내보내기 <span class="badge" th:classappend="${d.exportable} ? 'good'" th:text="${d.exportable} ? '포함' : '안 함'"></span></h2>
+                <p class="muted small" th:text="${d.exportable} ? '다음 내보내기 때 정제본이 내보내기 저장소에 올라갑니다.' : '표시한 문서만 정제해서 내보내기 저장소에 올립니다.'"></p>
+                <p class="small" th:if="${!d.exportable and draftSources > 0}">근거 작업 가운데 <b th:text="${draftSources}"></b>개가 아직 초안입니다. 내용을 먼저 확인하세요.</p>
+                <form method="post" th:action="@{/documents/{id}/exportable(id=${d.id})}">
+                    <input type="hidden" name="value" th:value="${!d.exportable}">
+                    <button type="submit" th:text="${d.exportable} ? '내보내기에서 빼기' : '내보내기에 포함'"></button>
+                </form>
+            </div>
             <div class="card">
                 <p class="muted small">입력에 없는 수치는 쓰지 않도록 지시했지만, 최종 문장은 꼭 직접 검토하세요.</p>
                 <form method="post" th:action="@{/documents/{id}/delete(id=${d.id})}" data-confirm="이 문서를 지울까요?">

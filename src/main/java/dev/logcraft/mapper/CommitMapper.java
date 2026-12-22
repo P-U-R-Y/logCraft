@@ -13,7 +13,7 @@ import java.util.Map;
 public interface CommitMapper {
 
     /**
-     * 새 커밋 등록. 같은 해시가 '대체됨'으로 남아 있으면(되돌린 rebase 등) 다시 분석 대기로 되살린다.
+     * 새 커밋 등록 ('대체됨'으로 남아 있던 해시는 revive 로 먼저 되살린다).
      * 스캔은 이미 살아 있는 커밋을 넘기지 않으므로 분석 결과를 덮어쓰지 않는다.
      */
     @Insert("""
@@ -26,14 +26,36 @@ public interface CommitMapper {
             """)
     int insertIgnore(CommitLog c);
 
-    /** 이 커밋들이 속한 작업 ID */
+    /**
+     * '대체됨'이던 커밋이 다시 나타나면(브랜치를 되살림, rebase 취소) 되살린다.
+     * 분석 결과와 작업 연결을 그대로 써서 LLM 을 다시 부르지 않는다. @return 되살렸으면 1
+     */
+    @Update("""
+            UPDATE commit_log
+               SET summary_status = CASE WHEN analyzed_at IS NOT NULL THEN 'DONE' ELSE #{summaryStatus} END,
+                   retry_count = 0, error_message = NULL, branch = #{branch}
+             WHERE hash = #{hash} AND repository_id = #{repositoryId} AND summary_status = 'SUPERSEDED'
+            """)
+    int revive(CommitLog c);
+
+    /** 이 커밋들 중 작업에 묶인 것 */
     @Select("""
             <script>
-            SELECT DISTINCT work_item_id FROM commit_log
+            SELECT * FROM commit_log
              WHERE work_item_id IS NOT NULL AND hash IN <foreach item="h" collection="hashes" open="(" separator="," close=")">#{h}</foreach>
+             ORDER BY committed_at, hash
             </script>
             """)
-    List<Long> workItemsOf(@Param("hashes") Collection<String> hashes);
+    List<CommitLog> findLinked(@Param("hashes") Collection<String> hashes);
+
+    /** 작성자와 작성 시각이 같고, 살아 있으며 아직 작업에 묶이지 않은 커밋 (amend·rebase 로 새 해시를 받은 커밋 찾기) */
+    @Select("""
+            SELECT * FROM commit_log
+             WHERE repository_id = #{repoId} AND committed_at = #{at} AND author_email = #{email}
+               AND summary_status <> 'SUPERSEDED' AND work_item_id IS NULL
+            """)
+    List<CommitLog> findUnlinkedByAuthorTime(@Param("repoId") long repoId, @Param("at") OffsetDateTime at,
+                                             @Param("email") String email);
 
     @Select("SELECT count(*) FROM commit_log WHERE work_item_id = #{workItemId}")
     int countByWorkItem(long workItemId);
@@ -41,9 +63,10 @@ public interface CommitMapper {
     @Select("SELECT hash, committed_at FROM commit_log WHERE repository_id = #{repoId} AND summary_status <> 'SUPERSEDED'")
     List<CommitLog> liveCommits(long repoId);
 
+    /** 작업 연결은 그대로 둔다 (이을지 끊을지는 CommitReplacement 가 정한다) */
     @Update("""
             <script>
-            UPDATE commit_log SET summary_status = 'SUPERSEDED', work_item_id = NULL
+            UPDATE commit_log SET summary_status = 'SUPERSEDED'
              WHERE hash IN <foreach item="h" collection="hashes" open="(" separator="," close=")">#{h}</foreach>
             </script>
             """)
@@ -189,6 +212,14 @@ public interface CommitMapper {
 
     @Update("UPDATE commit_log SET work_item_id = NULL WHERE hash = #{hash}")
     void unassign(String hash);
+
+    /** 살아 있는 커밋이 하나라도 있는 작업에서 '대체됨' 커밋의 연결을 끊는다 */
+    @Update("""
+            UPDATE commit_log SET work_item_id = NULL
+             WHERE work_item_id = #{workItemId} AND summary_status = 'SUPERSEDED'
+               AND EXISTS (SELECT 1 FROM commit_log l WHERE l.work_item_id = #{workItemId} AND l.summary_status <> 'SUPERSEDED')
+            """)
+    int unlinkReplacedIfLive(long workItemId);
 
     @Update("UPDATE commit_log SET work_item_id = #{to} WHERE work_item_id = #{from}")
     void moveWorkItem(@Param("from") long from, @Param("to") long to);

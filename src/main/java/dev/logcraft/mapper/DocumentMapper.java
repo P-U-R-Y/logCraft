@@ -37,6 +37,20 @@ public interface DocumentMapper {
     @Update("UPDATE document SET title = #{title}, content_md = #{contentMd} WHERE id = #{id}")
     void update(Document d);
 
+    @Update("UPDATE document SET exportable = #{exportable} WHERE id = #{id}")
+    void setExportable(@Param("id") long id, @Param("exportable") boolean exportable);
+
+    /** 같은 파일로 나가는(종류·기간·언어가 같은) 다른 문서의 내보내기 표시를 끈다. @return 끈 문서 수 */
+    @Update("""
+            UPDATE document n SET exportable = FALSE
+             WHERE n.id <> #{id} AND n.exportable
+               AND EXISTS (SELECT 1 FROM document d
+                            WHERE d.id = #{id} AND d.type = n.type AND d.lang = n.lang
+                              AND d.period_from IS NOT DISTINCT FROM n.period_from
+                              AND d.period_to IS NOT DISTINCT FROM n.period_to)
+            """)
+    int clearExportableTwins(long id);
+
     @Delete("DELETE FROM document WHERE id = #{id}")
     void delete(long id);
 }

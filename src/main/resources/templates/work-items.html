@@ -23,7 +23,7 @@
             <tr><td>주요 성과 표시 / 해제</td><td>내세울 만한 작업에 '주요 성과' 배지를 붙입니다</td><td>문서 만들기의 '주요 성과만', 문서를 쓸 때 AI가 더 비중 있게 다룸</td><td>해제</td></tr>
             <tr><td>내보내기 포함 / 제외</td><td>정제본(회사명·주소 등 제거)을 내보내기 저장소에 올릴지 정합니다</td><td>내보내기 — <b>확정 + 포함</b>인 작업만 나갑니다</td><td>제외하면 다음 내보내기 때 그 파일도 지웁니다</td></tr>
             <tr><td>다시 요약</td><td>커밋 분석과 질문의 답으로 문제·해결·결과·기술·영향을 AI가 다시 씁니다</td><td><b>직접 고친 문제·해결·결과는 새 요약으로 바뀝니다</b>. 작업당 LLM 1회</td><td>없음</td></tr>
-            <tr><td>합치기</td><td>같은 일로 나뉜 작업을 하나로 모읍니다. 커밋과 질문을 맨 위에서 고른 작업으로 옮기고 나머지 작업은 지웁니다</td><td>합친 뒤 '다시 요약'을 누르면 내용이 정리됩니다</td><td><b>되돌릴 수 없음</b></td></tr>
+            <tr><td>합치기</td><td>같은 일로 나뉜 작업을 하나로 모읍니다. 커밋과 질문을 한 작업으로 옮기고 나머지는 지웁니다. 확정했거나 직접 고친 작업이 있으면 그 작업을, 없으면 맨 위 작업을 남깁니다</td><td>합친 뒤 '다시 요약'을 누르면 내용이 정리됩니다</td><td><b>되돌릴 수 없음</b></td></tr>
         </table>
     </details>
 
@@ -83,8 +83,8 @@
                             title="커밋 분석과 질문의 답으로 요약을 다시 만듭니다 (작업당 LLM 1회)">다시 요약</button></span>
                 <span class="group"><span class="muted small">정리</span>
                     <button type="submit" data-min-selected="2"
-                            data-confirm="고른 작업을 맨 위 작업 하나로 합칩니다. 나머지 작업은 지워지고 되돌릴 수 없습니다. 계속할까요?"
-                            title="두 개 이상 고르면 맨 위에서 고른 작업으로 커밋과 질문을 모읍니다">합치기</button></span>
+                            data-confirm="고른 작업을 하나로 합칩니다. 확정했거나 직접 고친 작업(없으면 맨 위 작업)만 남고 나머지는 지워지며, 되돌릴 수 없습니다. 계속할까요?"
+                            title="두 개 이상 고르면 확정했거나 직접 고친 작업(없으면 맨 위 작업)으로 커밋과 질문을 모읍니다">합치기</button></span>
             </div>
             <div class="empty" th:if="${#lists.isEmpty(items)}">작업이 없습니다. 위에서 묶음 제안을 받으세요.</div>
             <table th:unless="${#lists.isEmpty(items)}">
@@ -96,6 +96,7 @@
                         <span class="muted small" th:text="'W' + ${w.id}"></span>
                         <span class="badge good" th:if="${w.resumeCandidate}">주요 성과</span>
                         <span class="badge" th:if="${w.exportable}">내보내기</span>
+                        <span class="badge" th:if="${w.replacedCommits > 0}" title="커밋이 rebase·squash 병합 등으로 바뀌었습니다. 직접 남긴 내용은 그대로 보관합니다">커밋 바뀜</span>
                     </td>
                     <td th:text="${w.repoName}"></td>
                     <td class="small muted" th:text="${w.startedAt != null} ? ${@views.fmt(w.startedAt, 'yy.MM.dd')} + ' ~ ' + ${@views.fmt(w.endedAt, 'yy.MM.dd')} : '-'"></td>

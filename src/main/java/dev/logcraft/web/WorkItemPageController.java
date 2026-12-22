@@ -6,6 +6,7 @@ import dev.logcraft.domain.WorkItemNote;
 import dev.logcraft.service.JobService;
 import dev.logcraft.service.RepoService;
 import dev.logcraft.service.WorkItemService;
+import dev.logcraft.support.UserMessages;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -109,11 +110,15 @@ public class WorkItemPageController {
             ra.addFlashAttribute("error", "합칠 작업을 두 개 이상 고르세요");
             return "redirect:/work-items";
         }
-        long target = ids.get(0);
-        return Flash.act(ra, "/work-items/" + target, () -> {
-            workItems.merge(target, ids.subList(1, ids.size()));
-            return "작업을 합쳤습니다. 다시 요약을 눌러 내용을 갱신하세요";
-        });
+        long target;
+        try {
+            target = workItems.merge(ids);
+        } catch (RuntimeException e) {
+            ra.addFlashAttribute("error", UserMessages.of(e));
+            return "redirect:/work-items";
+        }
+        ra.addFlashAttribute("ok", "작업을 합쳤습니다. 다시 요약을 눌러 내용을 갱신하세요");
+        return "redirect:/work-items/" + target;
     }
 
     @GetMapping("/work-items/{id}")

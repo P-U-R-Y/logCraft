@@ -302,6 +302,8 @@ class WebFlowTest {
             bad.replacement = "$회사";
             bad.isRegex = true;
             settings.addMaskRule(bad);
+            long doc = docs.findAll().get(0).id;
+            docs.setExportable(doc, true);   // 정제할 것이 있어야 규칙이 적용된다
             long id = settings.maskRules().stream().filter(r -> "$회사".equals(r.replacement)).findFirst().orElseThrow().id;
             try {
                 mvc.perform(get("/settings")).andExpect(status().isOk())
@@ -310,6 +312,7 @@ class WebFlowTest {
                         .andExpect(content().string(containsString("내보내기를 멈췄습니다")));
             } finally {
                 settings.removeMaskRule(id);
+                docs.setExportable(doc, false);
             }
             mvc.perform(get("/settings")).andExpect(content().string(not(containsString("동작하지 않는 규칙"))));
         }
@@ -353,8 +356,28 @@ class WebFlowTest {
 
         @Test
         void exportPreviewWithoutTargetSaysItCannotCompare() throws Exception {
-            mvc.perform(get("/export/preview")).andExpect(model().attribute("compared", false))
-                    .andExpect(content().string(containsString("비교하지 못했습니다")));
+            long doc = docs.findAll().get(0).id;
+            docs.setExportable(doc, true);
+            try {
+                mvc.perform(get("/export/preview")).andExpect(model().attribute("compared", false))
+                        .andExpect(content().string(containsString("비교하지 못했습니다")));
+            } finally {
+                docs.setExportable(doc, false);
+            }
+        }
+
+        @Test
+        void documentsAreExportedOnlyWhenMarked() throws Exception {
+            long doc = docs.findAll().get(0).id;
+            String url = "/documents/" + doc;
+            mvc.perform(get("/export/preview")).andExpect(content().string(containsString("내보낼 것이 없습니다")));
+            // 내보내기를 쓰지 않는 사람에게는 버튼을 보여 주지 않는다
+            mvc.perform(get(url)).andExpect(content().string(not(containsString("내보내기에 포함"))));
+            okFlash(form(url + "/exportable", "value", "true"), url, "내보내기에 넣었습니다");
+            mvc.perform(get(url)).andExpect(content().string(containsString("내보내기에서 빼기")));
+            mvc.perform(get("/export/preview")).andExpect(content().string(containsString("documents/")));
+            okFlash(form(url + "/exportable", "value", "false"), url, "내보내기에서 뺐습니다");
+            errorFlash(form("/documents/9999/exportable", "value", "true"), "/documents/9999", "");
         }
     }
 

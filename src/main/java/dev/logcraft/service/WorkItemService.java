@@ -229,6 +229,7 @@ public class WorkItemService {
         w.resumeCandidate = form.resumeCandidate;
         w.exportable = form.exportable;
         items.updateEditable(w);
+        items.markEdited(w.id);
     }
 
     /** 쉼표로 구분한 기술 목록 → JSON 배열 */
@@ -256,6 +257,18 @@ public class WorkItemService {
         items.setStatus(id, confirmed ? Status.Work.CONFIRMED : Status.Work.DRAFT);
     }
 
+    /**
+     * 고른 작업을 하나로 합친다. 확정·답·직접 고친 내용이 있는 작업으로 모으고, 없으면 맨 위 작업으로 모은다
+     * (squash 병합 뒤 새로 생긴 초안이 목록 위에 있어도, 직접 확정한 작업이 지워지지 않게).
+     * @return 남은 작업 번호
+     */
+    @Transactional
+    public long merge(List<Long> ids) {
+        long target = ids.stream().filter(items::hasUserWork).findFirst().orElse(ids.get(0));
+        merge(target, ids);
+        return target;
+    }
+
     @Transactional
     public void merge(long targetId, List<Long> others) {
         for (Long o : others) {
@@ -264,11 +277,19 @@ public class WorkItemService {
             notes.move(o, targetId);
             items.delete(o);
         }
+        // 병합된 새 커밋이 들어왔으면 사라진 커밋은 연결을 끊는다 (같은 일이 두 번 세어지지 않게)
+        commits.unlinkReplacedIfLive(targetId);
         items.recomputePeriod(targetId);
+        items.markEdited(targetId);
     }
 
     @Transactional
     public void detachCommit(long workItemId, String hash) {
+        // 마지막 커밋을 빼면 작업이 지워진다: 답·확정·고친 내용이 있으면 말없이 지우지 않는다
+        List<CommitLog> linked = commits.findByWorkItem(workItemId);
+        if (linked.size() == 1 && linked.get(0).hash.equals(hash) && items.hasUserWork(workItemId)) {
+            throw new IllegalStateException("마지막 커밋을 빼면 직접 남긴 내용까지 지워집니다. 정말 지우려면 아래 '작업 삭제'를 누르세요");
+        }
         commits.unassign(hash);
         if (commits.findByWorkItem(workItemId).isEmpty()) items.delete(workItemId);
         else items.recomputePeriod(workItemId);

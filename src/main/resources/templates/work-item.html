@@ -24,6 +24,13 @@
         </form>
     </div>
 
+    <div class="card" th:if="${w.replacedCommits > 0}">
+        <b>커밋이 바뀐 작업입니다.</b>
+        <span class="small">커밋 <b th:text="${w.replacedCommits}"></b>개가 rebase·squash 병합 등으로 브랜치에서 사라졌습니다.
+            직접 남긴 내용과 답은 그대로이니 그냥 두어도 됩니다.
+            병합된 새 커밋이 다른 작업으로 묶였다면 <a href="/work-items">작업 목록</a>에서 둘을 골라 '합치기'하세요. 이 작업의 내용이 남습니다.</span>
+    </div>
+
     <div class="grid">
         <section>
             <div class="card">
@@ -56,6 +63,7 @@
                         <span class="muted small" th:text="${@views.fmt(c.committedAt, 'yyyy-MM-dd')}"></span>
                         <code class="muted" th:text="${c.shortHash()}"></code>
                         <span class="title" th:text="${c.firstLine()}"></span>
+                        <span class="badge" th:if="${c.summaryStatus == 'SUPERSEDED'}">대체됨</span>
                         <span class="spacer"></span>
                         <form class="inline" method="post" th:action="@{/work-items/{id}/detach(id=${w.id})}">
                             <input type="hidden" name="hash" th:value="${c.hash}">

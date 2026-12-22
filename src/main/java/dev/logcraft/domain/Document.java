@@ -24,6 +24,8 @@ public class Document {
     public OffsetDateTime createdAt;
     /** 쓴 언어 코드 (ko / en / ja) */
     public String lang;
+    /** 내보내기에 포함 (기본은 꺼짐: 표시한 문서만 정제해서 내보낸다) */
+    public boolean exportable;
 
     /** 문서를 쓸 수 있는 언어. 코드 → 화면 이름 (프롬프트에도 이 이름으로 넘긴다) */
     public static final Map<String, String> LANGUAGES;

@@ -30,6 +30,8 @@ public class WorkItem {
     public String exportName;
     public Integer commitCount;
     public Integer openQuestions;
+    /** 묶인 커밋 가운데 rebase·squash 병합 등으로 브랜치에서 사라진 것의 수 */
+    public Integer replacedCommits;
 
     public boolean isConfirmed() {
         return Status.Work.CONFIRMED.equals(status);

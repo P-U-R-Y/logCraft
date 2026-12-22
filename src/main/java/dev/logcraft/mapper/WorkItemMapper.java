@@ -13,6 +13,8 @@ public interface WorkItemMapper {
     String COLUMNS = " " + """
             w.*, r.name AS repo_name, r.export_name AS export_name,
             (SELECT count(*) FROM commit_log c WHERE c.work_item_id = w.id) AS commit_count,
+            (SELECT count(*) FROM commit_log c WHERE c.work_item_id = w.id
+               AND c.summary_status = 'SUPERSEDED') AS replaced_commits,
             (SELECT count(*) FROM work_item_note n WHERE n.work_item_id = w.id
                AND (n.answer IS NULL OR n.answer = '')) AS open_questions
             """;
@@ -103,7 +105,21 @@ public interface WorkItemMapper {
             """)
     void updateEditable(WorkItem w);
 
-    @Update("UPDATE work_item SET status = #{status}, updated_at = CURRENT_TIMESTAMP WHERE id = #{id}")
+    /** 사용자가 고쳤다는 표시 (AI 요약은 표시하지 않는다) */
+    @Update("UPDATE work_item SET user_edited = TRUE WHERE id = #{id}")
+    void markEdited(long id);
+
+    /** 지우면 다시 만들 수 없는 것이 있는 작업인지: 확정·직접 고침·표시, 답한 질문과 메모, 문서의 근거 */
+    @Select("""
+            SELECT count(*) > 0 FROM work_item w
+             WHERE w.id = #{id}
+               AND (w.user_edited OR w.exportable OR w.status = 'CONFIRMED'
+                    OR EXISTS (SELECT 1 FROM work_item_note n WHERE n.work_item_id = w.id AND n.answer <> '')
+                    OR EXISTS (SELECT 1 FROM document_source s WHERE s.work_item_id = w.id))
+            """)
+    boolean hasUserWork(long id);
+
+    @Update("UPDATE work_item SET status = #{status}, user_edited = TRUE, updated_at = CURRENT_TIMESTAMP WHERE id = #{id}")
     void setStatus(@Param("id") long id, @Param("status") String status);
 
     @Update("""
@@ -116,7 +132,7 @@ public interface WorkItemMapper {
 
     @Update("""
             <script>
-            UPDATE work_item SET ${column} = #{value}, updated_at = CURRENT_TIMESTAMP
+            UPDATE work_item SET ${column} = #{value}, user_edited = TRUE, updated_at = CURRENT_TIMESTAMP
              WHERE id IN <foreach item="i" collection="ids" open="(" separator="," close=")">#{i}</foreach>
             </script>
             """)

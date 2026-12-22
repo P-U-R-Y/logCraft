@@ -76,7 +76,8 @@
             <tr th:each="d : ${docs}">
                 <td><a th:href="@{/documents/{id}(id=${d.id})}" th:text="${d.title}"></a></td>
                 <td><span th:text="${d.typeLabel()}"></span>
-                    <span class="badge" th:if="${d.lang != null and d.lang != 'ko'}" th:text="${d.langLabel()}"></span></td>
+                    <span class="badge" th:if="${d.lang != null and d.lang != 'ko'}" th:text="${d.langLabel()}"></span>
+                    <span class="badge" th:if="${d.exportable}" title="다음 내보내기 때 정제본이 올라갑니다">내보내기</span></td>
                 <td class="small muted" th:text="${d.periodFrom != null} ? ${d.periodFrom} + ' ~ ' + ${d.periodTo} : '전체'"></td>
                 <td class="small muted" th:text="${@views.fmt(d.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
             </tr>

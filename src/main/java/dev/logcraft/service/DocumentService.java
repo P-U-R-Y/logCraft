@@ -9,6 +9,7 @@ import dev.logcraft.llm.LlmRouter;
 import dev.logcraft.llm.LlmTask;
 import dev.logcraft.mapper.*;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.*;
@@ -127,6 +128,19 @@ public class DocumentService {
         d.title = title.strip();
         d.contentMd = contentMd;
         docs.update(d);
+    }
+
+    /**
+     * 내보내기에 넣거나 뺀다. 종류·기간·언어가 같으면 같은 파일로 나가므로 하나만 켜 둔다
+     * (둘 다 켜져 있으면, 새 문서를 뺐을 때 잊고 있던 예전 문서가 대신 나간다).
+     * @return 대신 빠진 예전 문서 수
+     */
+    @Transactional
+    public int setExportable(long id, boolean exportable) {
+        require(id);
+        int replaced = exportable ? docs.clearExportableTwins(id) : 0;
+        docs.setExportable(id, exportable);
+        return replaced;
     }
 
     public void delete(long id) {

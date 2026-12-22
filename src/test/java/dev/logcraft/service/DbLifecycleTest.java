@@ -71,6 +71,39 @@ class DbLifecycleTest {
     }
 
     @Test
+    void 내보내고_있던_문서만_켜진_채로_올라온다(@TempDir Path tmp) {
+        DriverManagerDataSource ds = ds(tmp.resolve("db").resolve("logcraft"));
+        flyway(ds, "5").migrate();
+        JdbcTemplate jdbc = new JdbcTemplate(ds);
+        jdbc.update("INSERT INTO repository (id, name, local_path, export_name) VALUES (1, 'shop', '/w/shop', 'shop')");
+        jdbc.update("INSERT INTO work_item (id, repository_id, title) VALUES (1, 1, '초안')");
+        String doc = "INSERT INTO document (id, type, period_from, period_to, title, content_md, lang, created_at) VALUES (?, 'EVAL', ?, ?, 't', 'x', ?, ?)";
+        jdbc.update(doc, 1, null, null, "ko", "2026-12-01 10:00:00+09");   // 새 버전(2)에 밀려 나가지 않던 것
+        jdbc.update(doc, 2, null, null, "ko", "2026-12-02 10:00:00+09");   // 나가고 있던 것
+        jdbc.update(doc, 3, null, null, "en", "2026-12-02 10:00:00+09");
+        jdbc.update(doc, 4, "2026-12-01", "2026-12-07", "ko", "2026-12-02 10:00:00+09");
+        jdbc.update(doc, 5, null, null, "ko", "2026-12-09 10:00:00+09");   // 마지막 내보내기 뒤에 만든 것
+        jdbc.update("INSERT INTO export_log (status, exported_at) VALUES ('PUSHED', '2026-12-05 23:00:00+09')");
+        jdbc.update("INSERT INTO export_log (status, exported_at) VALUES ('FAILED', '2026-12-10 23:00:00+09')");
+
+        flyway(ds, null).migrate();
+        assertThat(jdbc.queryForList("SELECT id FROM document WHERE exportable ORDER BY id", Long.class)).containsExactly(2L, 3L, 4L);
+        assertThat(jdbc.queryForObject("SELECT user_edited FROM work_item WHERE id = 1", Boolean.class)).isTrue();
+        close(jdbc);
+    }
+
+    @Test
+    void 한_번도_내보내지_않았으면_모두_꺼져_있다(@TempDir Path tmp) {
+        DriverManagerDataSource ds = ds(tmp.resolve("db").resolve("logcraft"));
+        flyway(ds, "5").migrate();
+        JdbcTemplate jdbc = new JdbcTemplate(ds);
+        jdbc.update("INSERT INTO document (type, title, content_md) VALUES ('EVAL', 't', 'x')");
+        flyway(ds, null).migrate();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM document WHERE exportable", Integer.class)).isZero();
+        close(jdbc);
+    }
+
+    @Test
     void 맨_처음_버전부터_순서대로_올려도_된다(@TempDir Path tmp) {
         DriverManagerDataSource ds = ds(tmp.resolve("db").resolve("logcraft"));
         Flyway all = flyway(ds, null);

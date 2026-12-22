@@ -96,7 +96,7 @@
             <div class="card">
                 <h2>내보내기</h2>
                 <p class="muted small" th:unless="${cfg.exportConfigured()}">
-                    선택 기능입니다. 작업 기록과 문서를 정제(회사명·주소·식별자 제거)한 Markdown을 별도 git 저장소에 커밋해 두고 싶을 때 씁니다.
+                    선택 기능입니다. 포함으로 표시한 작업과 문서만 정제(회사명·주소·식별자 제거)한 Markdown을 별도 git 저장소에 커밋해 두고 싶을 때 씁니다.
                     쓰려면 저장소를 클론한 뒤 <a href="#runtime">고급 설정</a>의 '내보내기 저장소 위치'에 그 폴더를 적으세요.
                 </p>
                 <p class="muted small" th:if="${cfg.exportConfigured()}">

@@ -1,7 +1,6 @@
 package dev.logcraft.service;
 
 import dev.logcraft.config.RuntimeConfig;
-import dev.logcraft.mapper.WorkItemMapper;
 import dev.logcraft.domain.Status;
 import dev.logcraft.config.AppProperties;
 import dev.logcraft.domain.CommitLog;
@@ -37,20 +36,20 @@ public class ScanService {
     private final RepoMapper repos;
     private final CommitMapper commits;
     private final SettingsMapper settings;
-    private final WorkItemMapper workItems;
+    private final CommitReplacement replacement;
     private final GitScanner scanner;
     private final AnalysisService analysis;
     private final AppProperties app;
     private final ScanService self;
     private final Map<Long, ReentrantLock> locks = new ConcurrentHashMap<>();
 
-    public ScanService(WorkItemMapper workItems, RepoMapper repos, CommitMapper commits, SettingsMapper settings, GitScanner scanner,
+    public ScanService(CommitReplacement replacement, RepoMapper repos, CommitMapper commits, SettingsMapper settings, GitScanner scanner,
                        AnalysisService analysis, AppProperties app, @Lazy ScanService self, RuntimeConfig cfg) {
         this.cfg = cfg;
         this.repos = repos;
         this.commits = commits;
         this.settings = settings;
-        this.workItems = workItems;
+        this.replacement = replacement;
         this.scanner = scanner;
         this.analysis = analysis;
         this.app = app;
@@ -75,18 +74,10 @@ public class ScanService {
             GitScanner.ScanResult r = scanner.scan(repoId, repo.localPath, emails, repo.backfillFrom, known);
             int added = 0, skipped = 0;
             for (CommitLog c : r.newCommits()) {
-                added += commits.insertIgnore(c);
+                added += commits.revive(c) > 0 ? 1 : commits.insertIgnore(c);
                 if (Status.Commit.SKIPPED.equals(c.summaryStatus)) skipped++;
             }
-            if (!r.superseded().isEmpty()) {
-                List<Long> touched = commits.workItemsOf(r.superseded());
-                commits.markSuperseded(r.superseded());
-                // amend·rebase 로 커밋이 모두 빠진 작업은 빈 껍데기로 남지 않게 지운다
-                for (Long w : touched) {
-                    if (commits.countByWorkItem(w) == 0) workItems.delete(w);
-                    else workItems.recomputePeriod(w);
-                }
-            }
+            replacement.apply(repoId, r.superseded());
             repos.markScanned(repoId, r.head());
             String msg = "새 커밋 " + added + "개 (분석 제외 " + skipped + "개), 대체됨 " + r.superseded().size() + "개";
             log.info("scan {}: {}", repo.name, msg);
