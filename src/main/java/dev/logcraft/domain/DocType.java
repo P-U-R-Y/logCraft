@@ -1,5 +1,6 @@
 package dev.logcraft.domain;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,14 +17,17 @@ public final class DocType {
     /** 화면에 보이는 순서 */
     public static final List<String> ORDER = List.of(REPORT, EVAL, PORTFOLIO, CAREER, RESUME);
 
-    public static final Map<String, String> LABELS = new LinkedHashMap<>();
+    /** 바꿀 수 없는 표 (어디서도 고치지 못하게) */
+    public static final Map<String, String> LABELS;
 
     static {
-        LABELS.put(REPORT, "기간 업무 보고");
-        LABELS.put(EVAL, "성과 정리");
-        LABELS.put(PORTFOLIO, "프로젝트 회고");
-        LABELS.put(CAREER, "경력 기술");
-        LABELS.put(RESUME, "이력서 항목");
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put(REPORT, "기간 업무 보고");
+        m.put(EVAL, "성과 정리");
+        m.put(PORTFOLIO, "프로젝트 회고");
+        m.put(CAREER, "경력 기술");
+        m.put(RESUME, "이력서 항목");
+        LABELS = Collections.unmodifiableMap(m);
     }
 
     /** 회사 밖 독자용 (고객사·내부 이름을 일반화) */

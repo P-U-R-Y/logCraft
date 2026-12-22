@@ -1,5 +1,6 @@
 package dev.logcraft.service;
 
+import java.io.IOException;
 import java.util.function.Supplier;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -132,7 +133,10 @@ public class EnvironmentProbe {
             List<String> out = new ArrayList<>();
             for (JsonNode m : om.readTree(res.body()).path("models")) out.add(m.path("name").asString(""));
             return out;
-        } catch (Exception e) {
+        } catch (IOException | RuntimeException e) {
+            return List.of();   // Ollama 가 없거나 응답이 이상하면 모델 없음
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             return List.of();
         }
     }

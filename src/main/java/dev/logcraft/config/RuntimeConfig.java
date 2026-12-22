@@ -132,7 +132,8 @@ public class RuntimeConfig {
         if (path == null || path.isBlank()) return;
         Path p = CliProcess.toPath(path);
         if (p == null) throw new IllegalArgumentException("경로 형식이 올바르지 않습니다: " + path + " (예: C:\\Users\\me\\AppData\\Roaming\\npm\\" + tool + ".cmd)");
-        String name = p.getFileName() == null ? "" : p.getFileName().toString().toLowerCase(Locale.ROOT);
+        Path fileName = p.getFileName();
+        String name = fileName == null ? "" : fileName.toString().toLowerCase(Locale.ROOT);
         if (!name.startsWith(tool)) {
             throw new IllegalArgumentException(tool + " 경로는 " + tool + " 실행 파일(" + tool + ".exe, " + tool + ".cmd 등)을 가리켜야 합니다: " + path);
         }

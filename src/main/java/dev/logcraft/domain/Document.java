@@ -1,5 +1,6 @@
 package dev.logcraft.domain;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.time.LocalDate;
@@ -25,12 +26,14 @@ public class Document {
     public String lang;
 
     /** 문서를 쓸 수 있는 언어. 코드 → 화면 이름 (프롬프트에도 이 이름으로 넘긴다) */
-    public static final Map<String, String> LANGUAGES = new LinkedHashMap<>(Map.of());
+    public static final Map<String, String> LANGUAGES;
 
     static {
-        LANGUAGES.put("ko", "한국어");
-        LANGUAGES.put("en", "English");
-        LANGUAGES.put("ja", "日本語");
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put("ko", "한국어");
+        m.put("en", "English");
+        m.put("ja", "日本語");
+        LANGUAGES = Collections.unmodifiableMap(m);
     }
 
     public static String normalizeLang(String code) {

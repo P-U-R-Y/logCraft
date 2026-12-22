@@ -1,5 +1,6 @@
 package dev.logcraft.demo;
 
+import dev.logcraft.support.PathUtil;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import dev.logcraft.config.AppHome;
@@ -122,7 +123,7 @@ public class DemoSeeder implements ApplicationRunner {
                 while (files.hasNext()) {
                     Map.Entry<String, JsonNode> f = files.next();
                     Path p = dir.resolve(f.getKey());
-                    Files.createDirectories(p.getParent());
+                    Files.createDirectories(PathUtil.parentOf(p));
                     Files.writeString(p, f.getValue().asString(""), StandardCharsets.UTF_8);
                 }
                 git.add().addFilepattern(".").call();

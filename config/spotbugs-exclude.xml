@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SpotBugs 에서 뺀 것과 이유. 새로 생기는 지적은 CI(static-analysis)에서 빌드를 멈춘다.
+  여기에 더할 때는 "왜 결함이 아닌지"를 함께 적는다.
+-->
+<FindBugsFilter>
+    <!-- 스프링이 넣어 준 객체를 필드로 들고 있는 것, MyBatis·Jackson 이 채우는 공개 필드 엔티티: 이 프로젝트의 설계 방식 -->
+    <Match><Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/></Match>
+    <Match>
+        <Package name="dev.logcraft.domain"/>
+        <Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD,URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD,UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD,NP_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/>
+    </Match>
+    <!-- MyBatis 가 DB 에서 채우는 엔티티 필드(id, createdAt 등)를 읽는 곳: SpotBugs 는 코드에서 쓰는 곳이 없어 '안 채워진 필드'로 본다 -->
+    <Match><Bug pattern="NP_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/></Match>
+    <!-- 화면·JSON 용 공개 필드 묶음 (Thymeleaf·Jackson 이 읽는다) -->
+    <Match>
+        <Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD,URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD,UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD,NP_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/>
+        <Or>
+            <Class name="~dev\.logcraft\.service\.JobService\$.*"/>
+            <Class name="~dev\.logcraft\.llm\..*"/>
+            <Class name="~dev\.logcraft\.service\..*(Result|Report|Row|Item|Page|View)"/>
+        </Or>
+    </Match>
+    <!-- 내장 DB 계정 비밀번호는 고정값이다. DB 파일은 본인만 열 수 있는 데이터 폴더에 있고(DataFolderGuard),
+         서버 밖에서 DB 에 접속하는 길은 없다: 비밀번호가 아니라 파일 권한이 경계 -->
+    <Match>
+        <Class name="dev.logcraft.config.AppHome"/>
+        <Bug pattern="DMI_CONSTANT_DB_PASSWORD"/>
+    </Match>
+    <!-- 로그인 여부를 모르면 null (예/아니오/모름 세 가지). 부르는 쪽이 null 을 '모름'으로 보여 준다 -->
+    <Match>
+        <Class name="dev.logcraft.llm.CodexCliEngine"/>
+        <Method name="loggedIn"/>
+        <Bug pattern="NP_BOOLEAN_RETURN_NULL"/>
+    </Match>
+    <!-- 진행 숫자는 그 작업을 도는 스레드 하나만 올리고, 화면은 읽기만 한다 -->
+    <Match>
+        <Class name="dev.logcraft.service.JobService$Job"/>
+        <Bug pattern="VO_VOLATILE_INCREMENT,AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
+    </Match>
+</FindBugsFilter>

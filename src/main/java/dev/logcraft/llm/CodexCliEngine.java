@@ -22,7 +22,7 @@ import java.util.Locale;
  * 어떤 저장소의 파일도 읽거나 바꾸지 못하게 한다.
  */
 @Component
-public class CodexCliEngine implements LlmEngine {
+public final class CodexCliEngine implements LlmEngine {
 
     private static final Logger log = LoggerFactory.getLogger(CodexCliEngine.class);
     private final RuntimeConfig cfg;

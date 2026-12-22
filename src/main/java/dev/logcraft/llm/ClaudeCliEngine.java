@@ -20,7 +20,7 @@ import java.util.List;
  * 프롬프트는 stdin으로 넘기고, 빈 작업 폴더에서 실행해 어떤 저장소의 CLAUDE.md나 설정도 읽지 않게 한다.
  */
 @Component
-public class ClaudeCliEngine implements LlmEngine {
+public final class ClaudeCliEngine implements LlmEngine {
 
     private static final Logger log = LoggerFactory.getLogger(ClaudeCliEngine.class);
     private final AppProperties.ClaudeCli props;

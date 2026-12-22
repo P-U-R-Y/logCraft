@@ -1,5 +1,6 @@
 package dev.logcraft.service;
 
+import dev.logcraft.support.PathUtil;
 import dev.logcraft.config.AppHome;
 import dev.logcraft.config.RuntimeConfig;
 import tools.jackson.databind.ObjectMapper;
@@ -139,7 +140,7 @@ public class ExportService {
     private void saveLastSource(String key, String masked) {
         try {
             Path f = safeResolve(lastSourceDir, key);
-            Files.createDirectories(f.getParent());
+            Files.createDirectories(PathUtil.parentOf(f));
             Files.writeString(f, masked, StandardCharsets.UTF_8);
         } catch (IOException | RuntimeException e) {
             log.debug("export source save skipped: {}", e.toString()); // 미리보기 편의 기능이라 실패해도 내보내기는 계속
@@ -243,7 +244,7 @@ public class ExportService {
                 }
                 content = finalContent(cfg.exportLlmRewrite() ? rewrite(masked) : masked);
                 saveLastSource(key, masked);
-                Files.createDirectories(file.getParent());
+                Files.createDirectories(PathUtil.parentOf(file));
                 String old = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
                 if (!content.equals(old)) {
                     Files.writeString(file, content, StandardCharsets.UTF_8);
@@ -308,7 +309,8 @@ public class ExportService {
                     result.message = "커밋했습니다 (push 꺼짐)";
                 }
             }
-        } catch (Exception e) {
+        } catch (IOException | InterruptedException | RuntimeException e) {   // git·파일 오류, 끄는 중, 정제 실패 모두 실패 기록으로
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             log.warn("export failed: {}", e.getMessage());
             if (e instanceof Sanitizer.MaskRuleException m && audit != null) {
                 audit.record(SecurityAudit.Kind.EXPORT_STOPPED, "정제 규칙 #" + m.ruleId + " 적용 실패");
@@ -596,8 +598,8 @@ public class ExportService {
             "SSH_ASKPASS_REQUIRE", "never",
             "LC_ALL", "C");
 
-    private long networkTimeoutSeconds = 120;
-    private long localTimeoutSeconds = 30;
+    private volatile long networkTimeoutSeconds = 120;
+    private volatile long localTimeoutSeconds = 30;
 
     /** 테스트용: 멈춤을 빨리 확인하려고 시간을 줄인다 */
     void timeouts(long network, long local) {
@@ -618,7 +620,7 @@ public class ExportService {
 
     private void saveCache(Properties p) {
         try {
-            Files.createDirectories(cacheFile.getParent());
+            Files.createDirectories(PathUtil.parentOf(cacheFile));
             try (OutputStream os = Files.newOutputStream(cacheFile)) {
                 p.store(os, "logCraft export cache");
             }

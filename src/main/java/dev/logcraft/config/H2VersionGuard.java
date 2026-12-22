@@ -1,5 +1,6 @@
 package dev.logcraft.config;
 
+import dev.logcraft.support.PathUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,7 +54,7 @@ public final class H2VersionGuard {
     }
 
     static Result beforeOpen(Path home, Path dbBase, String current) {
-        Path dbDir = dbBase.getParent();
+        Path dbDir = PathUtil.parentOf(dbBase);
         Path dbFile = dbBase.resolveSibling(dbBase.getFileName() + ".mv.db");
         String previous = read(dbDir.resolve(MARKER));
         if (!Files.exists(dbFile)) return new Result(previous, current, null);   // 새 DB: 다 켜진 뒤 표시
@@ -82,7 +83,7 @@ public final class H2VersionGuard {
 
     /** 프로그램이 다 켜진 뒤 (DB 를 정상적으로 열고 마이그레이션까지 끝난 뒤) 부른다 */
     public static void opened(Path dbBase) {
-        Path marker = dbBase.getParent().resolve(MARKER);
+        Path marker = PathUtil.parentOf(dbBase).resolve(MARKER);
         try {
             if (!current().equals(read(marker))) Files.writeString(marker, current() + "\n", StandardCharsets.UTF_8);
         } catch (IOException e) {
@@ -92,7 +93,7 @@ public final class H2VersionGuard {
 
     /** 이 DB 를 마지막으로 연 H2 버전 (모르면 null) */
     public static String lastOpened(Path dbBase) {
-        return read(dbBase.getParent().resolve(MARKER));
+        return read(PathUtil.parentOf(dbBase).resolve(MARKER));
     }
 
     private static String read(Path marker) {
