@@ -39,6 +39,7 @@ class AnalysisRetryTest {
     static final String OFFLINE = "claude 오류: API Error: Connection error. (ENOTFOUND api.anthropic.com)";
 
     final CommitMapper commits = mock(CommitMapper.class);
+    final dev.logcraft.mapper.EffectMapper effects = mock(dev.logcraft.mapper.EffectMapper.class);
     final UsageMapper usageStore = mock(UsageMapper.class);
     String failure = OFFLINE;
     int calls;
@@ -77,7 +78,8 @@ class AnalysisRetryTest {
         CommitLog a = commit("a1"), b = commit("b2");
         when(commits.findPending(anyInt(), anyInt())).thenReturn(List.of(a, b));
         analysis = new AnalysisService(commits, repos, git, new LlmRouter(List.of(engine), cfg, usageStore, audit),
-                JsonMapper.builder().build(), app, new UsageService(usageStore), cfg, audit);
+                JsonMapper.builder().build(), app, new UsageService(usageStore), cfg, audit,
+                new EffectRecorder(effects));
     }
 
     static CommitLog commit(String hash) {
@@ -101,8 +103,11 @@ class AnalysisRetryTest {
         assertThat(analysis.processPending()).isZero();
         assertThat(calls).as("기다리는 동안에는 부르지 않는다").isEqualTo(1);
 
+        verify(effects, org.mockito.Mockito.times(1)).openOutage();
+
         failure = null;
         assertThat(analysis.processPending(false)).as("직접 누르면 바로 시도한다").isEqualTo(2);
+        verify(effects, org.mockito.Mockito.atLeastOnce()).closeOutage(false);
         assertThat(analysis.waitingForNetworkUntil()).isNull();
         assertThat(analysis.processPending()).isEqualTo(2);
     }

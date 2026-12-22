@@ -130,6 +130,10 @@ ol.steps li.done { color: var(--quiet); text-decoration: line-through; }
 /* 사용량 화면 */
 .note { background: var(--sunken); color: var(--ink); }
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+main [id] { scroll-margin-top: 64px; } /* 위쪽 메뉴에 가려지지 않게 */
+.effects { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.effect { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 8px; background: var(--sunken); }
+.effect b { font-size: 20px; }
 .tile { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; }
 .tile b { font-size: 22px; }
 .meter { height: 6px; background: var(--muted-soft); border-radius: 999px; overflow: hidden; margin-top: 4px; }
@@ -208,7 +212,7 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 @media (max-width: 960px) {
     main { padding: 16px; }
     .grid { grid-template-columns: 1fr; }
-    .tiles { grid-template-columns: repeat(2, 1fr); }
+    .tiles, .effects { grid-template-columns: repeat(2, 1fr); }
     .form-grid { grid-template-columns: 1fr 1fr; }
     .form-grid .wide { grid-column: span 2; }
     .topbar { gap: 12px; padding: 0 12px; }
@@ -218,7 +222,9 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
     table { display: block; overflow-x: auto; }
 }
 @media (max-width: 600px) {
-    .tiles, .form-grid { grid-template-columns: 1fr; }
+    .tiles, .effects, .form-grid { grid-template-columns: 1fr; }
+    .grid > * { min-width: 0; }
+    .card table { display: block; overflow-x: auto; }
     .form-grid .wide { grid-column: auto; }
     .brand { display: none; }
 }

@@ -62,6 +62,11 @@ public class WorkItemService {
         return NotFoundException.require(items.find(id), "작업 W" + id);
     }
 
+    /** 상세 화면을 열었다 */
+    public void opened(long id) {
+        items.markReviewed(id);
+    }
+
     /** 없으면 null (진행 표시 이름처럼 없어도 되는 곳) */
     public WorkItem find(long id) {
         return items.find(id);

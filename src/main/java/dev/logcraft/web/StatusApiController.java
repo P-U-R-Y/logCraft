@@ -3,11 +3,13 @@ package dev.logcraft.web;
 import dev.logcraft.config.AlreadyRunning;
 import dev.logcraft.domain.Status;
 import dev.logcraft.service.BrowserOpener;
+import dev.logcraft.service.EffectService;
 import dev.logcraft.service.JobService;
 import dev.logcraft.service.StatusService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
@@ -23,8 +25,10 @@ public class StatusApiController extends ApiSupport {
     private final StatusService status;
     private final JobService jobs;
     private final BrowserOpener browser;
+    private final EffectService effect;
 
-    public StatusApiController(StatusService status, JobService jobs, BrowserOpener browser) {
+    public StatusApiController(StatusService status, JobService jobs, BrowserOpener browser, EffectService effect) {
+        this.effect = effect;
         this.browser = browser;
         this.status = status;
         this.jobs = jobs;
@@ -54,6 +58,12 @@ public class StatusApiController extends ApiSupport {
         m.put("analyzing", s.analyzing());
         m.put("lastAnalyzedAt", s.lastAnalyzedAt());
         return m;
+    }
+
+    /** 효과 지표: 계산에 쓴 숫자와 정의 (표·그래프를 직접 만들 때) */
+    @GetMapping("/effect")
+    public Map<String, Object> effect(@RequestParam(name = "repo", required = false) List<Long> repos) {
+        return effect.data(repos);
     }
 
     /** 켜져 있는데 또 실행했을 때, 새로 뜬 쪽이 부른다: 이 프로그램이 화면을 열어 준다 */

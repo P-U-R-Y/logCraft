@@ -19,10 +19,10 @@ public interface CommitMapper {
     @Insert("""
             MERGE INTO commit_log
                 (hash, repository_id, committed_at, author_email, branch, message,
-                 files, insertions, deletions, summary_status, retry_count, error_message, work_item_id)
+                 files, insertions, deletions, summary_status, retry_count, error_message, work_item_id, git_created_at)
             KEY (hash)
             VALUES (#{hash}, #{repositoryId}, #{committedAt}, #{authorEmail}, #{branch}, #{message},
-                    #{files}, #{insertions}, #{deletions}, #{summaryStatus}, 0, NULL, NULL)
+                    #{files}, #{insertions}, #{deletions}, #{summaryStatus}, 0, NULL, NULL, #{gitCreatedAt})
             """)
     int insertIgnore(CommitLog c);
 
@@ -86,7 +86,8 @@ public interface CommitMapper {
                SET summary = #{summary}, category = #{category}, tech_tags = #{techTags},
                    analysis = #{analysis}, resume_value = #{resumeValue}, draft = #{draft},
                    missing = #{missing}, summary_status = 'DONE', error_message = NULL,
-                   model = #{model}, prompt_version = #{promptVersion}, analyzed_at = CURRENT_TIMESTAMP
+                   model = #{model}, prompt_version = #{promptVersion}, analyzed_at = CURRENT_TIMESTAMP,
+                   first_analyzed_at = COALESCE(first_analyzed_at, CURRENT_TIMESTAMP), first_auto = COALESCE(first_auto, #{firstAuto})
              WHERE hash = #{hash}
             """)
     void updateAnalysis(CommitLog c);

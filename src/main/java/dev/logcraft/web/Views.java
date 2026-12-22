@@ -1,5 +1,6 @@
 package dev.logcraft.web;
 
+import dev.logcraft.service.EffectService;
 import dev.logcraft.domain.Status;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -54,6 +55,11 @@ public class Views {
         if (n < 1000) return String.valueOf(n);
         if (n < 1_000_000) return String.format("%.1fk", n / 1000.0);
         return String.format("%.2fM", n / 1_000_000.0);
+    }
+
+    /** 95초 → 1분 35초 */
+    public String span(long seconds) {
+        return EffectService.format(seconds);
     }
 
     public String usd(double v) {

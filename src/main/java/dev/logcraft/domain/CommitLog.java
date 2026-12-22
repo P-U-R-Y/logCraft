@@ -31,6 +31,10 @@ public class CommitLog {
     public String model;
     public String promptVersion;
     public OffsetDateTime analyzedAt;
+    /** 이 해시가 생긴 시각 (committedAt 은 작성 시각이라 amend·rebase 해도 그대로다) */
+    public OffsetDateTime gitCreatedAt;
+    /** 첫 분석을 사람이 누르지 않고 했는지 */
+    public Boolean firstAuto;
 
     // 조회용
     public String repoName;

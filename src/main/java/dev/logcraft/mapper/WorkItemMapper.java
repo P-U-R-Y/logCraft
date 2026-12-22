@@ -107,6 +107,8 @@ public interface WorkItemMapper {
             UPDATE work_item
                SET problem = #{problem}, solution = #{solution}, result = #{result},
                    tech_stack = #{techStack}, impact = #{impact},
+                   ai_problem = #{problem}, ai_solution = #{solution}, ai_result = #{result},
+                   ai_at = CURRENT_TIMESTAMP, reviewed_at = NULL,
                    model = #{model}, prompt_version = #{promptVersion}, updated_at = CURRENT_TIMESTAMP
              WHERE id = #{id}
             """)
@@ -120,6 +122,10 @@ public interface WorkItemMapper {
              WHERE id = #{id}
             """)
     void updateEditable(WorkItem w);
+
+    /** 확정하기 전에 지금의 AI 글을 열어 봤다 (다시 요약하면 새 글이므로 처음부터) */
+    @Update("UPDATE work_item SET reviewed_at = CURRENT_TIMESTAMP WHERE id = #{id} AND status = 'DRAFT' AND ai_at IS NOT NULL AND reviewed_at IS NULL")
+    void markReviewed(long id);
 
     /** 사용자가 고쳤다는 표시 (AI 요약은 표시하지 않는다) */
     @Update("UPDATE work_item SET user_edited = TRUE WHERE id = #{id}")

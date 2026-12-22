@@ -117,6 +117,24 @@ class WebFlowTest {
         }
 
         @Test
+        void effectCardShowsBasisAndRunsAStopwatch() throws Exception {
+            mvc.perform(get("/usage")).andExpect(status().isOk()).andExpect(content().string(containsString("id=\"effect\"")))
+                    .andExpect(content().string(containsString("AI 초안을 그대로 확정"))).andExpect(content().string(containsString("화면을 연 날 1일")));
+            mvc.perform(get("/api/effect?repo=1")).andExpect(jsonPath("$.metrics", hasSize(8))).andExpect(jsonPath("$.metrics[0].raw.trials").value(0))
+                    .andExpect(jsonPath("$.metrics[0].definition").isString()).andExpect(jsonPath("$.allRepositories").value(false));
+            String from = java.time.LocalDate.now().minusYears(1).toString(), to = java.time.LocalDate.now().toString();
+            errorFlash(form("/usage/trials", "from", to, "to", from), "/usage#effect", "늦습니다");
+            okFlash(form("/usage/trials", "repoId", "", "from", from, "to", to), "/usage#effect", "재기 시작했습니다");
+            mvc.perform(get("/usage")).andExpect(content().string(containsString("재는 중 (")));
+            long id = ((dev.logcraft.service.EffectService.Report) mvc.perform(get("/usage")).andReturn().getModelAndView().getModel().get("effect")).trials().get(0).id;
+            okFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "이제 같은 기간을 logCraft 로");
+            okFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "재기 시작했습니다");
+            okFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "비교 한 번을 마쳤습니다");
+            okFlash(form("/usage/trials/" + id + "/delete"), "/usage#effect", "지웠습니다");
+            errorFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "");
+        }
+
+        @Test
         void dataFolderStatusOnSettings() throws Exception {
             // 테스트 데이터 폴더(임시 폴더)는 동기화 폴더 밖이고 본인만 열 수 있다: 경고 없이 상태만
             mvc.perform(get("/settings")).andExpect(status().isOk())

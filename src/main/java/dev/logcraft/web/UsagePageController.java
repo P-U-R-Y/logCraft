@@ -3,11 +3,13 @@ package dev.logcraft.web;
 import dev.logcraft.domain.*;
 import dev.logcraft.llm.LlmTask;
 import dev.logcraft.service.*;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -18,15 +20,26 @@ public class UsagePageController {
     private final UsageService usage;
     private final StatusService status;
     private final ActivityService activity;
+    private final EffectService effect;
+    private final RepoService repos;
 
-    public UsagePageController(UsageService usage, StatusService status, ActivityService activity) {
+    public UsagePageController(UsageService usage, StatusService status, ActivityService activity, EffectService effect, RepoService repos) {
+        this.effect = effect;
+        this.repos = repos;
         this.usage = usage;
         this.status = status;
         this.activity = activity;
     }
 
     @GetMapping("/usage")
-    public String usagePage(@RequestParam(required = false) Integer page, Model m) {
+    public String usagePage(@RequestParam(required = false) Integer page, @RequestParam(name = "repo", required = false) List<Long> repo, Model m) {
+        List<Long> chosen = repo == null ? List.of() : repo;
+        m.addAttribute("effect", effect.report(chosen));
+        m.addAttribute("effectRepos", chosen);
+        m.addAttribute("effectQuery", chosen.stream().map(r -> "repo=" + r).collect(Collectors.joining("&")));
+        m.addAttribute("repos", repos.list());
+        m.addAttribute("trialFrom", LocalDate.now().minusMonths(1).plusDays(1));
+        m.addAttribute("trialTo", LocalDate.now());
         UsageService.Report r = usage.report();
         m.addAttribute("r", r);
         m.addAttribute("act", activity.summary());
@@ -48,6 +61,30 @@ public class UsagePageController {
         return Flash.act(ra, "/usage", () -> {
             usage.save(dailyAutoLimit, quietStart, quietEnd, limitPauseMinutes);
             return "저장했습니다";
+        });
+    }
+
+    // ------------------------------------------------------------ 시간 재기 (손으로 → logCraft 로)
+    @PostMapping("/usage/trials")
+    public String startTrial(@RequestParam(required = false) Long repoId,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, RedirectAttributes ra) {
+        return Flash.act(ra, "/usage#effect", () -> {
+            effect.startTrial(repoId, from, to);
+            return "재기 시작했습니다. logCraft 를 보지 말고 커밋 기록만으로 정리한 뒤 '끝'을 누르세요";
+        });
+    }
+
+    @PostMapping("/usage/trials/{id}/next")
+    public String nextTrialStep(@PathVariable long id, RedirectAttributes ra) {
+        return Flash.act(ra, "/usage#effect", () -> effect.nextStep(id));
+    }
+
+    @PostMapping("/usage/trials/{id}/delete")
+    public String deleteTrial(@PathVariable long id, RedirectAttributes ra) {
+        return Flash.act(ra, "/usage#effect", () -> {
+            effect.deleteTrial(id);
+            return "지웠습니다";
         });
     }
 

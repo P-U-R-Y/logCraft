@@ -91,7 +91,62 @@
             <span class="small" id="activity-line" th:text="${act.line()}"></span>
             <button type="button" class="small" data-copy="activity-line">한 줄 복사</button>
         </div>
-        <p class="muted small">줄어든 시간처럼 기록에 없는 값은 세지 않습니다. 필요하면 직접 재서 함께 적으세요.</p>
+    </div>
+
+    <div class="card" id="effect" th:with="e=${effect}">
+        <div class="row">
+            <div>
+                <h2>효과</h2>
+                <p class="muted small">이 프로그램이 직접 기록한 사실만 셉니다. 모든 값은 이 PC 에만 있습니다.
+                    <span th:text="${e.since()} ? '측정 기간: ' + ${e.since()} + ' ~ ' + ${e.today()} : '지금부터 재기 시작합니다'"></span></p>
+            </div>
+            <span class="spacer"></span>
+            <form method="get" action="/usage#effect" class="row" th:if="${#lists.size(repos) > 1}">
+                <span class="small muted">저장소</span>
+                <label class="check small" style="margin:0" th:each="r : ${repos}"><input type="checkbox" name="repo" th:value="${r.id}"
+                       th:checked="${effectRepos.contains(r.id)}"> <span th:text="${r.name}"></span></label>
+                <button type="submit" class="small">적용</button>
+            </form>
+        </div>
+        <div class="effects">
+            <div class="effect" th:each="m : ${e.metrics()}" th:attr="data-metric=${m.key()}">
+                <span class="small" th:text="${m.label()}"></span>
+                <b th:text="${m.value()}"></b>
+                <span class="small"><span th:text="${m.basis()}"></span> <span class="badge PENDING" th:if="${!m.enough() and m.value() != '-'}">표본이 아직 적음</span></span>
+                <span class="muted small" th:text="${m.how()}"></span>
+            </div>
+        </div>
+        <div class="row" style="margin-top:12px">
+            <button type="button" class="small" data-copy="effect-md">근거까지 표로 복사</button>
+            <button type="button" class="small" data-copy="effect-line" th:if="${!#strings.isEmpty(e.line())}">한 줄 복사</button>
+            <a class="small" download="logcraft-effect.json" th:href="${'/api/effect' + (effectQuery == '' ? '' : '?' + effectQuery)}">숫자 내려받기 (JSON)</a>
+        </div>
+        <textarea id="effect-md" hidden readonly aria-hidden="true" th:text="${e.markdown()}"></textarea>
+        <p class="small" id="effect-line" th:if="${!#strings.isEmpty(e.line())}" th:text="${e.line()}" style="margin-top:8px"></p>
+        <p class="muted small" th:if="${#strings.isEmpty(e.line())}">표본이 충분히 모인 값만 한 줄 요약에 들어갑니다 (커밋 30건, 작업 10개, 시간 비교 3번, 7일).</p>
+
+        <h3 style="margin-top:16px">정리 시간 재기</h3>
+        <p class="muted small">같은 커밋을 <b>먼저 손으로</b>, 그다음 logCraft 로 정리해 비교합니다. 순서를 바꾸면 이미 아는 내용이라 손으로 한 시간이 짧게 나옵니다.</p>
+        <div style="overflow-x:auto" th:unless="${#lists.isEmpty(e.trials())}"><table class="small">
+            <tr><th>대상</th><th>커밋</th><th>손으로</th><th>logCraft</th><th></th></tr>
+            <tr th:each="t : ${e.trials()}">
+                <td><span th:text="${t.repoName ?: '모든 저장소'}"></span> <span class="muted" th:text="${t.periodFrom} + ' ~ ' + ${t.periodTo}"></span></td>
+                <td th:text="${t.commits}"></td>
+                <td th:text="${t.manualEnd} ? ${@views.span(t.manualSeconds())} : '재는 중 (' + ${@views.fmt(t.manualStart, 'HH:mm')} + ' 시작)'"></td>
+                <td th:text="${t.toolEnd} ? ${@views.span(t.toolSeconds())} : (${t.toolStart} ? '재는 중 (' + ${@views.fmt(t.toolStart, 'HH:mm')} + ' 시작)' : '-')"></td>
+                <td class="nowrap">
+                    <form method="post" class="inline" th:if="${t.step() != 'DONE'}" th:action="@{/usage/trials/{id}/next(id=${t.id})}">
+                        <button type="submit" class="small primary" th:text="${t.step() == 'READY'} ? 'logCraft 로 시작' : '끝'"></button></form>
+                    <form method="post" class="inline" th:action="@{/usage/trials/{id}/delete(id=${t.id})}" data-confirm="이 비교를 지울까요?"><button type="submit" class="link small">지우기</button></form>
+                </td>
+            </tr>
+        </table></div>
+        <form method="post" action="/usage/trials" class="row" style="margin-top:8px">
+            <select name="repoId" style="width:auto" aria-label="저장소"><option value="">모든 저장소</option><option th:each="r : ${repos}" th:value="${r.id}" th:text="${r.name}"></option></select>
+            <input type="date" name="from" style="width:auto" aria-label="기간 시작" th:value="${trialFrom}"> <span class="muted">~</span>
+            <input type="date" name="to" style="width:auto" aria-label="기간 끝" th:value="${trialTo}">
+            <button type="submit" class="small">손으로 정리 시작</button>
+        </form>
     </div>
 
     <div class="card">

@@ -128,6 +128,7 @@ public class WorkItemPageController {
     @GetMapping("/work-items/{id}")
     public String workItem(@PathVariable long id, Model m) {
         WorkItem w = workItems.require(id);
+        workItems.opened(id);
         m.addAttribute("w", w);
         m.addAttribute("commits", workItems.commitsOf(id));
         m.addAttribute("notes", workItems.notesOf(id));

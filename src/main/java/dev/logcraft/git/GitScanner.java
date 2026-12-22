@@ -152,6 +152,7 @@ public class GitScanner {
                 log.hash = hash;
                 log.repositoryId = repoId;
                 log.committedAt = OffsetDateTime.ofInstant(author.getWhenAsInstant(), author.getZoneId());
+                log.gitCreatedAt = OffsetDateTime.ofInstant(c.getCommitterIdent().getWhenAsInstant(), c.getCommitterIdent().getZoneId());
                 log.authorEmail = email;
                 log.branch = branchOf.get(hash);
                 log.message = c.getFullMessage().strip();

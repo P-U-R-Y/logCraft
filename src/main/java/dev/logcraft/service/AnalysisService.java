@@ -45,6 +45,7 @@ public class AnalysisService {
     private final UsageService usage;
     private final RuntimeConfig cfg;
     private final SecurityAudit audit;
+    private final EffectRecorder effect;
     private final AtomicBoolean running = new AtomicBoolean(false);
     /** LLM을 부를 수 없을 때의 마지막 오류 (화면 상단에 표시). 분석이 한 번 성공하면 지워진다. */
     private volatile String lastEngineError;
@@ -54,7 +55,9 @@ public class AnalysisService {
     }
 
     public AnalysisService(CommitMapper commits, RepoMapper repos, GitScanner git, LlmRouter llm, ObjectMapper om,
-                           AppProperties app, UsageService usage, RuntimeConfig cfg, SecurityAudit audit) {
+                           AppProperties app, UsageService usage, RuntimeConfig cfg, SecurityAudit audit,
+                           EffectRecorder effect) {
+        this.effect = effect;
         this.audit = audit;
         this.usage = usage;
         this.cfg = cfg;
@@ -99,12 +102,14 @@ public class AnalysisService {
     }
 
     private void onNetworkFailure(String message) {
+        effect.networkLost();
         long minutes = Math.min(30, 1L << Math.min(5, networkFailures.getAndIncrement()));
         if (retryAt == null) log.warn("LLM 에 연결하지 못했습니다. 대기 커밋은 그대로 두고 알아서 다시 시도합니다: {}", message);
         retryAt = Instant.now().plusSeconds(minutes * 60);
     }
 
-    private void onAnswered() {
+    private void onAnswered(boolean automatic) {
+        effect.networkBack(automatic);
         if (retryAt != null) log.info("LLM 연결이 돌아왔습니다. 분석을 이어갑니다");
         retryAt = null;
         networkFailures.set(0);
@@ -159,7 +164,7 @@ public class AnalysisService {
             String diff = git.diffForAnalysis(repo.localPath, c.hash);
             String input = buildInput(repo, c, diff);
             LlmRouter.Result res = llm.complete(LlmTask.COMMIT_ANALYSIS, Prompts.COMMIT_ANALYSIS.text(), input, automatic);
-            onAnswered();
+            onAnswered(automatic);
             JsonNode j = JsonExtractor.extract(om, res.text());
 
             c.summary = JsonExtractor.textOrNull(j, "summary");
@@ -172,6 +177,7 @@ public class AnalysisService {
             c.analysis = j.toString();
             c.model = res.model();
             c.promptVersion = Prompts.COMMIT_ANALYSIS.label();
+            c.firstAuto = automatic;
             commits.updateAnalysis(c);
             return true;
         } catch (LlmRateLimitException e) {

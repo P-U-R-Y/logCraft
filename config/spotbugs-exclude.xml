@@ -38,4 +38,11 @@
         <Class name="dev.logcraft.service.JobService$Job"/>
         <Bug pattern="VO_VOLATILE_INCREMENT,AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
     </Match>
+
+    <!-- 효과 지표의 조회 결과: MyBatis 가 리플렉션으로 채운다 -->
+    <Match>
+        <Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/>
+        <Field name="~gitCreatedAt|firstAnalyzedAt|firstAuto|since"/>
+        <Class name="~dev\.logcraft\.(service\.EffectService|mapper\.EffectMapper\$.*)"/>
+    </Match>
 </FindBugsFilter>
