@@ -92,7 +92,8 @@ public class LocalOnlyFilter extends OncePerRequestFilter {
         // GET 주소에서만 받는다 (POST 본문을 여기서 읽지 않게)
         String fromUrl = "GET".equalsIgnoreCase(req.getMethod()) ? req.getParameter(AccessToken.PARAM) : null;
         if (fromUrl != null) {
-            if (token.matches(fromUrl)) {
+            // 이미 쿠키가 있으면 주소의 값이 틀려도(이미 쓴 일회용 주소를 다시 연 경우) 막지 않는다
+            if (token.matches(fromUrl) || token.redeemTicket(fromUrl) || token.matches(cookie(req))) {
                 // 쿠키로 저장하고 토큰을 뺀 주소로 다시 연다 (주소창·방문 기록·Referer 에 토큰이 남지 않게)
                 res.addHeader("Set-Cookie", cookieName() + "=" + token.value() + "; Path=/; Max-Age=" + COOKIE_DAYS * 86400L
                         + "; HttpOnly; SameSite=Strict");

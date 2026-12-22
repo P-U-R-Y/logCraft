@@ -3,6 +3,7 @@ package dev.logcraft.llm;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.domain.LlmCall;
 import dev.logcraft.mapper.UsageMapper;
+import dev.logcraft.service.SecurityAudit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -20,8 +21,10 @@ public class LlmRouter {
     private final Map<String, LlmEngine> engines;
     private final RuntimeConfig cfg;
     private final UsageMapper usage;
+    private final SecurityAudit audit;
 
-    public LlmRouter(List<LlmEngine> engines, RuntimeConfig cfg, UsageMapper usage) {
+    public LlmRouter(List<LlmEngine> engines, RuntimeConfig cfg, UsageMapper usage, SecurityAudit audit) {
+        this.audit = audit;
         this.engines = engines.stream().collect(Collectors.toMap(LlmEngine::name, Function.identity()));
         this.cfg = cfg;
         this.usage = usage;
@@ -38,9 +41,17 @@ public class LlmRouter {
         return complete(task, system, user, false);
     }
 
-    /** @param automatic 스케줄러·훅이 부른 호출이면 true (하루 한도에 셈) */
-    public Result complete(LlmTask task, String system, String user, boolean automatic) {
+    /**
+     * 모든 LLM 호출이 지나는 곳. 엔진에 넘기기 직전에 비밀값을 가리므로, 어떤 기능이 무엇을 넣든(커밋 메시지 원문,
+     * 직접 적은 답·메모·질문, 문서) 가리지 않은 채로는 나가지 않는다. 입력을 만드는 쪽이 챙기기를 기대하지 않는다.
+     * @param automatic 스케줄러·훅이 부른 호출이면 true (하루 한도에 셈)
+     */
+    public Result complete(LlmTask task, String rawSystem, String rawUser, boolean automatic) {
         LlmEngine e = engineFor(task);
+        String system = SecretRedactor.redact(rawSystem);   // 직접 만든 문서 종류의 작성 지시가 들어간다
+        String user = SecretRedactor.redact(rawUser);
+        int hidden = SecretRedactor.count(system) + SecretRedactor.count(user) - SecretRedactor.count(rawSystem) - SecretRedactor.count(rawUser);
+        if (hidden > 0) audit.record(SecurityAudit.Kind.SECRET_REDACTED, hidden, task.label() + " 입력 (" + hidden + "개)");
         long t0 = System.currentTimeMillis();
         LlmUsageCapture.take(); // 이전 값이 남아 있지 않게
         String text = null;

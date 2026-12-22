@@ -1,6 +1,7 @@
 package dev.logcraft.web;
 
 import dev.logcraft.domain.*;
+import dev.logcraft.llm.LlmTask;
 import dev.logcraft.service.*;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -8,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 /** LLM 사용량과 자동 분석 한도 */
 @Controller
@@ -67,13 +69,6 @@ public class UsagePageController {
         });
     }
 
-    static final Map<String, String> TASK_LABELS = Map.of(
-            "COMMIT_ANALYSIS", "커밋 분석",
-            "WORK_GROUPING", "작업 묶기",
-            "WORK_SUMMARY", "작업 요약",
-            "DOCUMENT", "문서 생성",
-            "ASSISTANT", "AI 비서",
-            "SANITIZE", "내보내기 정제",
-            "SUGGEST", "설정 도우미",
-            "PING", "연결 테스트");
+    static final Map<String, String> TASK_LABELS = Arrays.stream(LlmTask.values())
+            .collect(Collectors.toUnmodifiableMap(LlmTask::name, LlmTask::label));
 }

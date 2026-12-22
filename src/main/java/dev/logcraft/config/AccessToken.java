@@ -8,6 +8,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 로컬 접근 토큰. 서버는 127.0.0.1 에만 열리지만, 이 주소는 같은 PC 의 다른 OS 사용자도 접속할 수 있다
@@ -43,9 +44,7 @@ public final class AccessToken {
             Files.createDirectories(home);
             String v = Files.exists(f) ? Files.readString(f, StandardCharsets.UTF_8).strip() : "";
             if (v.length() < 32) {
-                byte[] raw = new byte[32];
-                RANDOM.nextBytes(raw);
-                v = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+                v = random();
                 Files.writeString(f, v + "\n", StandardCharsets.UTF_8);
             }
             restrict(f);
@@ -69,6 +68,35 @@ public final class AccessToken {
     public boolean matches(String candidate) {
         if (candidate == null || candidate.isEmpty()) return false;
         return MessageDigest.isEqual(value, candidate.strip().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** 프로그램이 브라우저를 열 때만 쓰는 일회용 값과 만료 시각 */
+    private record Ticket(byte[] value, long expiresAt) {}
+
+    private static final long TICKET_MILLIS = 10 * 60_000L;
+    private final AtomicReference<Ticket> ticket = new AtomicReference<>();
+
+    /**
+     * 브라우저를 여는 주소에 토큰 대신 넣는 일회용 값 (한 번, 10분). 브라우저를 여는 명령줄은 작업 관리자·보안 프로그램
+     * 기록에 남을 수 있어, 계속 쓸 수 있는 토큰은 넣지 않는다.
+     */
+    public String issueTicket() {
+        String v = random();
+        ticket.set(new Ticket(v.getBytes(StandardCharsets.UTF_8), System.currentTimeMillis() + TICKET_MILLIS));
+        return v;
+    }
+
+    /** 일회용 값이 맞으면 써 버리고 true */
+    public boolean redeemTicket(String candidate) {
+        Ticket t = ticket.get();
+        if (t == null || candidate == null || !MessageDigest.isEqual(t.value(), candidate.strip().getBytes(StandardCharsets.UTF_8))) return false;
+        return ticket.compareAndSet(t, null) && System.currentTimeMillis() < t.expiresAt();
+    }
+
+    private static String random() {
+        byte[] raw = new byte[32];
+        RANDOM.nextBytes(raw);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
     }
 
     public String value() {

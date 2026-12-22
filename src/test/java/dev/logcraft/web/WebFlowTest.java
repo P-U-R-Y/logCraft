@@ -242,16 +242,23 @@ class WebFlowTest {
                     .andExpect(header().string("Set-Cookie", containsString("logcraft_token_" + port + "=" + token)))
                     .andExpect(header().string("Set-Cookie", containsString("HttpOnly")))
                     .andExpect(header().string("Set-Cookie", containsString("SameSite=Strict")));
+            // 브라우저를 여는 명령줄에는 일회용 값만: 한 번 쓰면 끝이고, 쿠키에는 진짜 토큰이 들어간다
+            String ticket = AppHome.accessToken().issueTicket();
+            mvc.perform(MockMvcRequestBuilders.get("/?token=" + ticket).header("Host", "127.0.0.1:" + port))
+                    .andExpect(status().isSeeOther())
+                    .andExpect(header().string("Set-Cookie", containsString("logcraft_token_" + port + "=" + token)));
+            mvc.perform(get("/?token=" + ticket)).andExpect(status().isSeeOther());   // 쿠키가 있으면 다시 열어도 막지 않는다
             // 훅·스크립트: 헤더
             mvc.perform(MockMvcRequestBuilders.post("/api/hooks/commit").header("Host", "127.0.0.1:" + port)
                     .header(AccessToken.HEADER, token).param("path", "/not/registered")).andExpect(status().isAccepted());
 
             long before = audit.sinceStart(SecurityAudit.Kind.TOKEN_REJECTED);
+            mvc.perform(MockMvcRequestBuilders.get("/?token=" + ticket).header("Host", "127.0.0.1:" + port)).andExpect(status().isUnauthorized());
             mvc.perform(MockMvcRequestBuilders.get("/?token=wrong").header("Host", "127.0.0.1:" + port)).andExpect(status().isUnauthorized());
             mvc.perform(MockMvcRequestBuilders.post("/api/hooks/commit").header("Host", "127.0.0.1:" + port)
                     .header(AccessToken.HEADER, "wrong").param("path", "/x")).andExpect(status().isUnauthorized());
             mvc.perform(plain.cookie(new jakarta.servlet.http.Cookie("logcraft_token_" + port, "old"))).andExpect(status().isUnauthorized());
-            assertEquals(before + 3, audit.sinceStart(SecurityAudit.Kind.TOKEN_REJECTED));
+            assertEquals(before + 4, audit.sinceStart(SecurityAudit.Kind.TOKEN_REJECTED));
             // 다른 포트(데모)의 쿠키로는 안 열린다
             mvc.perform(MockMvcRequestBuilders.get("/").header("Host", "127.0.0.1:" + port)
                     .cookie(new jakarta.servlet.http.Cookie("logcraft_token_1", token))).andExpect(status().isUnauthorized());

@@ -72,7 +72,7 @@ public class Jobs {
         // 토큰이 붙은 주소는 콘솔에만 (로그 파일에는 남기지 않는다). 처음 여는 브라우저는 이 주소로 쿠키를 받는다
         // 콘솔 로그와 같은 UTF-8 로 쓴다 (System.out 은 PC 의 기본 인코딩이라 한글이 깨질 수 있다)
         consoleUtf8(" 처음 여는 브라우저는 이 주소로: " + url + "/?" + AccessToken.PARAM + "=" + token.value());
-        openBrowser(url + "/?" + AccessToken.PARAM + "=" + token.value());
+        openBrowser(url + "/?" + AccessToken.PARAM + "=" + token.issueTicket());   // 명령줄에 남으므로 일회용으로
         int upgraded = repos.upgradeHooks();
         if (upgraded > 0) log.info("저장소 {}개의 커밋 훅을 접근 토큰을 보내는 새 버전으로 바꿨습니다", upgraded);
         autoSetup();

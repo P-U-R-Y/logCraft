@@ -39,6 +39,21 @@ class AccessTokenTest {
     }
 
     @Test
+    void 일회용_값은_한_번만_통과한다(@TempDir Path home) {
+        AccessToken a = AccessToken.load(home);
+        assertThat(a.redeemTicket(null)).isFalse();
+        String t = a.issueTicket();
+        assertThat(t).isNotEqualTo(a.value());
+        assertThat(a.matches(t)).isFalse();             // 헤더·쿠키로는 쓸 수 없다
+        assertThat(a.redeemTicket("다른 값")).isFalse();  // 틀린 값이 진짜를 써 버리지 않는다
+        assertThat(a.redeemTicket(t)).isTrue();
+        assertThat(a.redeemTicket(t)).isFalse();
+        String old = a.issueTicket();
+        a.issueTicket();
+        assertThat(a.redeemTicket(old)).isFalse();
+    }
+
+    @Test
     @DisabledOnOs(OS.WINDOWS)
     void 본인만_읽을_수_있다(@TempDir Path home) throws Exception {
         AccessToken a = AccessToken.load(home);

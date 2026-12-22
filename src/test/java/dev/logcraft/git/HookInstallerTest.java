@@ -39,9 +39,11 @@ class HookInstallerTest {
         Path home = Files.createDirectories(tmp.resolve("data $dir `q`"));
         HookInstaller h = installer("http://127.0.0.1:18080", home);
         String block = h.block();
-        assertThat(block).contains(AccessToken.HEADER + ": $(cat \"").contains("access-token")
+        assertThat(block).contains("$(cat \"").contains("access-token")
                 .doesNotContain(AccessToken.load(home).value())
                 .contains("data \\$dir \\`q\\`");
+        // 토큰이 curl 의 인자가 되면 다른 사용자가 프로세스 목록에서 읽을 수 있다
+        assertThat(block.substring(block.indexOf("curl "))).contains("-K -").doesNotContain("$(cat").doesNotContain(AccessToken.HEADER);
     }
 
     @Test
@@ -80,6 +82,11 @@ class HookInstallerTest {
             git(repo, "config", "user.name", "t");
             git(repo, "config", "user.email", "t@example.invalid");
             h.install(repo.toString());
+            // 실제 curl 앞에 끼어들어 받은 인자를 적어 둔다: 토큰이 명령줄에 없는지
+            Path bin = Files.createDirectories(tmp.resolve("bin")), args = tmp.resolve("args.txt");
+            Path hook = repo.resolve(".git/hooks/post-commit");
+            Files.writeString(bin.resolve("spy.sh"), "printf '%s\\n' \"$@\" > \"" + HookInstaller.shPath(args) + "\"\nexec curl \"$@\"\n");
+            Files.writeString(hook, Files.readString(hook).replace("  curl -s", "  sh \"" + HookInstaller.shPath(bin.resolve("spy.sh")) + "\" -s"));
             Files.writeString(repo.resolve("a.txt"), "a");
             git(repo, "add", "a.txt");
             git(repo, "commit", "-q", "-m", "a");
@@ -88,6 +95,7 @@ class HookInstallerTest {
             assertThat(req).as("훅 알림이 오지 않음").isNotNull();
             assertThat(req[0]).isEqualTo(AccessToken.load(home).value());
             assertThat(req[1]).startsWith("path=");
+            assertThat(Files.readString(args)).contains("-K").doesNotContain(AccessToken.load(home).value());
         } finally {
             server.stop(0);
         }

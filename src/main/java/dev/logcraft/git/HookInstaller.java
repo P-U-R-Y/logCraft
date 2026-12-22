@@ -39,9 +39,10 @@ public class HookInstaller {
     public String block() {
         return BEGIN + "\n"
                 + "# 커밋 후 logCraft에 알림 (서버가 꺼져 있어도 커밋에는 영향 없음). 접근 토큰은 데이터 폴더에서 읽는다\n"
-                + "curl -s -m 2 -X POST \"" + serverUrl + "/api/hooks/commit\" \\\n"
-                + "  -H \"" + AccessToken.HEADER + ": $(cat \"" + shPath(tokenFile) + "\" 2>/dev/null)\" \\\n"
-                + "  --data-urlencode \"path=$(git rev-parse --show-toplevel)\" >/dev/null 2>&1 &\n"
+                + "# 토큰은 명령줄에 넣지 않고 표준 입력으로 넘긴다 (명령줄은 같은 PC 의 다른 사용자도 볼 수 있다)\n"
+                + "{ printf 'header = \"" + AccessToken.HEADER + ": %s\"\\n' \"$(cat \"" + shPath(tokenFile) + "\")\" |\n"
+                + "  curl -s -m 2 -K - -X POST \"" + serverUrl + "/api/hooks/commit\" \\\n"
+                + "    --data-urlencode \"path=$(git rev-parse --show-toplevel)\"; } >/dev/null 2>&1 &\n"
                 + END + "\n";
     }
 
