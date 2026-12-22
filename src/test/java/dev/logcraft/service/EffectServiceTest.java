@@ -87,14 +87,13 @@ class EffectServiceTest {
         jdbc.update("INSERT INTO commit_log (hash, repository_id, committed_at, author_email, message, summary_status, analyzed_at) VALUES ('old', 1, ?, 'e', 'm', 'DONE', ?)", d, d);  // 이 버전 전의 기록
         commit(2, d, 5, true, "DONE");                                                  // 다른 저장소
 
-        EffectService.Metric l = metric("latency", 1L);
-        assertThat(l.raw()).containsEntry("commits", 6).containsEntry("medianSeconds", 80L).containsEntry("p90Seconds", 3600L);
-        assertThat(l.value()).isEqualTo("1분 20초");
-        assertThat(metric("automatic", 1L).raw()).containsEntry("count", 5L).containsEntry("total", 6L);
-        assertThat(metric("automatic", 1L).value()).isEqualTo("83.3%");
-        assertThat(metric("complete", 1L).raw()).containsEntry("count", 6L).containsEntry("total", 7L);
-        assertThat(metric("complete", 1L).value()).isEqualTo("85.7%");
-        assertThat(metric("latency").raw()).as("고르지 않으면 모든 저장소").containsEntry("commits", 7);
+        EffectService.Metric h = metric("handsFree", 1L);
+        // 7건 = 자동 5 + 직접 누름 1 + 빠뜨림 1. 직접 누른 것과 빠뜨린 것은 모두 실패로 센다
+        assertThat(h.raw()).containsEntry("count", 5L).containsEntry("total", 7L).containsEntry("manual", 1L).containsEntry("missed", 1L)
+                .containsEntry("medianSeconds", 80L).containsEntry("p90Seconds", 3600L);
+        assertThat(h.value()).isEqualTo("71.4%");
+        assertThat(h.basis()).isEqualTo("커밋 7 가운데 5 (가운데 값 1분 20초, 90%는 1시간 안에)");
+        assertThat(metric("handsFree").raw()).as("고르지 않으면 모든 저장소").containsEntry("total", 8L);
     }
 
     @Test
@@ -103,8 +102,7 @@ class EffectServiceTest {
         var c = commits.find("h0");
         c.firstAuto = false;
         commits.updateAnalysis(c);
-        assertThat(metric("latency", 1L).raw()).containsEntry("medianSeconds", 60L);
-        assertThat(metric("automatic", 1L).raw()).containsEntry("count", 1L);
+        assertThat(metric("handsFree", 1L).raw()).containsEntry("medianSeconds", 60L).containsEntry("count", 1L);
     }
 
     long item(String result) {
@@ -138,7 +136,48 @@ class EffectServiceTest {
         assertThat(k.raw()).containsEntry("count", 1L).containsEntry("total", 2L);
         assertThat(k.value()).isEqualTo("50%");
         assertThat(k.basis()).contains("열어 보지 않고 확정한 2개는 뺌");
+        assertThat(k.basis()).contains("고친 곳: 문제 0, 해결 0, 결과 1");
         assertThat(k.enough()).isFalse();
+    }
+
+    @Test
+    void 쓸_수_없어_지운_초안은_실패로_세고_프롬프트_버전별로_나눈다() {
+        EffectRecorder rec = new EffectRecorder(mapper);
+        long good = item("결과"), bad = item("결과"), old = item("결과"), confirmed = item("결과");
+        jdbc.update("UPDATE work_item SET prompt_version = 'v2' WHERE id = ?", old);
+        jdbc.update("UPDATE work_item SET prompt_version = 'v3' WHERE id <> ?", old);
+        for (long id : List.of(good, confirmed)) {
+            items.markReviewed(id);
+            items.setStatus(id, "CONFIRMED");
+        }
+        assertThat(metric("kept", 1L).value()).isEqualTo("100%");
+        for (long id : List.of(bad, old, confirmed)) {
+            rec.draftRemoved(id);      // 확정했던 것을 나중에 지운 것은 초안이 나빠서가 아니므로 남기지 않는다
+            items.delete(id);
+        }
+        EffectService.Metric k = metric("kept", 1L);
+        assertThat(k.raw()).containsEntry("count", 1L).containsEntry("total", 3L).containsEntry("removed", 2);
+        assertThat(k.value()).as("나쁜 초안을 지우면 비율이 내려간다").isEqualTo("33.3%");
+        assertThat(effect.report(List.of(1L), NOW).prompts()).extracting(p -> p.version() + " " + p.kept() + "/" + p.decided())
+                .containsExactly("v2 0/1", "v3 1/2");
+        assertThat(metric("kept", 2L).value()).isEqualTo("-");
+    }
+
+    @Test
+    void 분석만_하고_확정하지_않으면_기록이_된_비율이_낮다() {
+        OffsetDateTime old = NOW.minusDays(8);
+        for (int i = 0; i < 4; i++) commit(1, old, 60, true, "DONE");
+        commit(1, old, 60, true, "DONE");                       // h4: 기록할 것이 없다고 분석됨 → 뺌
+        commit(1, old, 60, true, "SUPERSEDED");                 // squash 로 없어짐 → 뺌
+        commit(1, NOW.minusDays(6), 60, true, "DONE");          // 아직 7일이 안 됨 → 확정했든 아니든 뺌
+        jdbc.update("UPDATE commit_log SET resume_value = '대상 아님' WHERE hash = 'h4'");
+        long done = item("결과"), draft = item("결과");
+        items.setStatus(done, "CONFIRMED");
+        jdbc.update("UPDATE commit_log SET work_item_id = ? WHERE hash IN ('h0', 'h6')", done);
+        jdbc.update("UPDATE commit_log SET work_item_id = ? WHERE hash = 'h1'", draft);
+        assertThat(metric("adopted", 1L).raw()).containsEntry("count", 1L).containsEntry("total", 4L);
+        assertThat(metric("adopted", 1L).value()).isEqualTo("25%");
+        assertThat(metric("adopted", 1L).basis()).as("어디서 멈췄는지").isEqualTo("7일 지난 커밋 4 가운데 1 (확인을 기다리는 초안에 1, 작업에 묶이지 않음 2, 기록할 것이 없어 뺀 커밋 1)");
     }
 
     @Test
@@ -156,6 +195,7 @@ class EffectServiceTest {
         rec.networkBack(false);                // 사람이 눌러서 돌아옴
         assertThat(metric("recovery").raw()).containsEntry("outages", 2).containsEntry("automatic", 1).containsEntry("waitingCommits", 2);
         assertThat(metric("recovery").value()).isEqualTo("1 / 2번");
+        assertThat(metric("recovery").enough()).as("한두 번으로 말하지 않는다").isFalse();
     }
 
     @Test
@@ -165,66 +205,80 @@ class EffectServiceTest {
         mapper.addRun(d, 0, true);
         mapper.addRun(d, 0, true);
         mapper.addRun(d.plusDays(1), 1, false);
-        assertThat(metric("used").raw()).containsEntry("days", 2).containsEntry("openedDays", 1).containsEntry("minutes", 91L);
+        assertThat(metric("used").raw()).containsEntry("runningDays", 2).containsEntry("openedDays", 1).containsEntry("runningMinutes", 91L);
+        assertThat(metric("used").value()).as("켜지기만 한 날은 쓴 날이 아니다").isEqualTo("1일");
         assertThat(effect.report(List.of(), NOW).since()).isEqualTo(d);
-        assertThat(metric("used").basis()).contains("1시간 31분");
+    }
+
+    /** 순서와 두 시간(분) */
+    void trial(boolean toolFirst, int commits, int manualMinutes, Integer toolMinutes) {
+        jdbc.update("INSERT INTO effect_trial (repository_id, period_from, period_to, commits, tool_first, manual_start, manual_end, tool_start, tool_end) VALUES (1, '2026-12-01', '2026-12-07', ?, ?, ?, ?, ?, ?)",
+                commits, toolFirst, T0, T0.plusMinutes(manualMinutes), toolMinutes == null ? null : T0.plusHours(5), toolMinutes == null ? null : T0.plusHours(5).plusMinutes(toolMinutes));
     }
 
     @Test
-    void 비용은_엔진이_알려_준_성공한_커밋_분석만() {
-        String sql = "INSERT INTO llm_usage (task, engine, success, cost_usd) VALUES (?, 'e', ?, ?)";
-        jdbc.update(sql, "COMMIT_ANALYSIS", true, 0.01);
-        jdbc.update(sql, "COMMIT_ANALYSIS", true, 0.02);
-        jdbc.update(sql, "COMMIT_ANALYSIS", true, null);
-        jdbc.update(sql, "COMMIT_ANALYSIS", false, 0.5);
-        jdbc.update(sql, "DOCUMENT", true, 0.9);
-        assertThat(metric("cost").value()).isEqualTo("$0.0150");
-        assertThat(metric("cost").raw()).containsEntry("calls", 2);
-    }
-
-    void trial(int commits, int manualMinutes, Integer toolMinutes) {
-        jdbc.update("INSERT INTO effect_trial (repository_id, period_from, period_to, commits, manual_start, manual_end, tool_start, tool_end) VALUES (1, '2026-12-01', '2026-12-07', ?, ?, ?, ?, ?)",
-                commits, T0, T0.plusMinutes(manualMinutes), toolMinutes == null ? null : T0.plusHours(5), toolMinutes == null ? null : T0.plusHours(5).plusMinutes(toolMinutes));
-    }
-
-    @Test
-    void 정리_시간은_끝까지_잰_쌍만_더하고_더_걸렸으면_그렇게_말한다() {
-        trial(20, 60, 12);
-        trial(10, 30, 6);
-        trial(10, 500, null);                  // 손으로만 재고 끝나지 않은 것
-        EffectService.Metric t = metric("time");
-        assertThat(t.value()).isEqualTo("80% 짧음");   // 90분 → 18분
-        assertThat(t.basis()).isEqualTo("2번 비교, 커밋 30건: 손으로 1시간 30분 → 18분");
-        assertThat(t.enough()).isFalse();
-        trial(10, 10, 82);
-        assertThat(metric("time").value()).isEqualTo("차이 없음");   // 100분 → 100분
-        trial(10, 0, 18);                    // 100분 → 118분
-        assertThat(metric("time").value()).isEqualTo("18% 김");
+    void 정리_시간은_양쪽_순서로_두_번씩_재야_말할_수_있다() {
+        trial(false, 20, 60, 12);
+        trial(false, 10, 30, 6);
+        trial(false, 10, 30, 6);
+        trial(false, 10, 500, null);           // 끝까지 재지 않은 것은 뺀다
+        assertThat(metric("time").raw()).containsEntry("trials", 3);
+        assertThat(metric("time").enough()).as("손으로 먼저만 재면 logCraft 가 유리하다").isFalse();
+        trial(true, 10, 15, 21);               // logCraft 를 먼저 하면 차이가 뒤집히기도 한다
+        trial(true, 10, 15, 15);
+        EffectService.Metric t = metric("time");   // 손 150분, logCraft 60분
+        assertThat(t.value()).isEqualTo("60% 짧음");
+        assertThat(t.basis()).isEqualTo("커밋 60건: 손으로 2시간 30분 → 1시간 (손으로 먼저 3번, logCraft 먼저 2번)");
+        assertThat(t.enough()).isTrue();
+        trial(true, 10, 0, 90);
+        assertThat(metric("time").value()).isEqualTo("차이 없음");
+        trial(true, 10, 0, 15);
+        assertThat(metric("time").value()).isEqualTo("10% 김");
         assertThat(metric("time").enough()).as("효과가 없으면 요약에 넣지 않는다").isFalse();
     }
 
     @Test
-    void 시간_재기는_손으로_먼저_한_번에_하나만() {
+    void 시간_재기는_순서를_번갈아_정하고_유리한_기간을_받지_않는다() {
         LocalDate from = LocalDate.of(2026, 12, 1), to = LocalDate.of(2026, 12, 7);
         for (int i = 0; i < 4; i++) commit(1, T0.plusDays(1), 60, true, "DONE");
         assertThatThrownBy(() -> effect.startTrial(1L, from, to)).hasMessageContaining("4건");
         commit(1, T0.plusDays(6), 60, true, "DONE");
         commit(1, T0.plusDays(8), 60, true, "DONE");   // 기간 밖
         assertThatThrownBy(() -> effect.startTrial(1L, to, from)).hasMessageContaining("늦습니다");
-        long id = effect.startTrial(1L, from, to);
-        assertThat(mapper.trial(id).commits).isEqualTo(5);
+
+        long first = effect.startTrial(1L, from, to);
+        assertThat(mapper.trial(first).commits).isEqualTo(5);
+        assertThat(mapper.trial(first).toolFirst).isFalse();
         assertThatThrownBy(() -> effect.startTrial(1L, from, to)).hasMessageContaining("이미 재고 있는");
-        effect.nextStep(id);
-        assertThat(mapper.trial(id).step()).isEqualTo("READY");
-        effect.nextStep(id);
-        assertThat(mapper.trial(id).step()).isEqualTo("TOOL");
+        assertThat(effect.nextStep(first)).contains("손으로 정리한 시간").contains("logCraft 로 정리하며");
+        assertThat(mapper.trial(first).step()).isEqualTo("READY");
+        effect.nextStep(first);
         jdbc.update("UPDATE effect_trial SET tool_start = DATEADD(HOUR, -5, CURRENT_TIMESTAMP)");
-        assertThat(effect.nextStep(id)).contains("버렸습니다");      // 끝내는 것을 잊은 값은 쓰지 않는다
-        assertThat(mapper.trial(id).step()).isEqualTo("READY");
-        effect.nextStep(id);
-        effect.nextStep(id);
-        assertThat(mapper.trial(id).step()).isEqualTo("DONE");
-        assertThatThrownBy(() -> effect.nextStep(id)).hasMessageContaining("이미 끝난");
+        assertThat(effect.nextStep(first)).contains("버렸습니다");      // 끝내는 것을 잊은 값은 쓰지 않는다
+        assertThat(mapper.trial(first).step()).isEqualTo("READY");
+        effect.nextStep(first);
+        effect.nextStep(first);
+        assertThat(mapper.trial(first).done()).isTrue();
+        assertThatThrownBy(() -> effect.nextStep(first)).hasMessageContaining("이미 끝난");
+
+        assertThatThrownBy(() -> effect.startTrial(null, to, to.plusDays(9))).hasMessageContaining("기간을 고르세요");
+        for (int i = 0; i < 5; i++) commit(1, T0.plusDays(20), 60, true, "DONE");
+        assertThatThrownBy(() -> effect.startTrial(null, to, to.plusDays(30))).as("이미 아는 커밋은 다시 재지 않는다").hasMessageContaining("이미 잰 기간");
+        long second = effect.startTrial(1L, to.plusDays(1), to.plusDays(30));
+        assertThat(mapper.trial(second).toolFirst).as("두 번째는 logCraft 먼저").isTrue();
+        assertThat(mapper.trial(second).manualStart).isNull();
+        assertThat(effect.nextStep(second)).contains("logCraft 로 정리한 시간").contains("손으로 정리하며");
+        effect.nextStep(second);
+        effect.nextStep(second);
+        assertThat(mapper.trial(second).done()).isTrue();
+
+        long done = item("결과");
+        items.setStatus(done, "CONFIRMED");
+        jdbc.update("UPDATE commit_log SET work_item_id = ? WHERE hash = 'h0'", done);
+        assertThatThrownBy(() -> effect.startTrial(1L, from, to)).hasMessageContaining("이미 확정한 작업의 커밋이 1건");
+        commit(1, T0.plusDays(2), 60, true, "DONE");
+        jdbc.update("UPDATE commit_log SET summary_status = 'SUPERSEDED' WHERE hash = 'h0'");
+        assertThat(mapper.confirmedIn(1L, from, to)).as("squash 로 사라진 커밋은 막지 않는다").isZero();
     }
 
     @Test
@@ -234,9 +288,8 @@ class EffectServiceTest {
         assertThat(effect.report(List.of(1L), NOW).line()).isEmpty();
         commit(1, T0.plusDays(1), 60, true, "DONE");
         EffectService.Report r = effect.report(List.of(1L), NOW);
-        assertThat(r.line()).isEqualTo("2026-12-02 ~ 2026-12-20: 커밋 후 가운데 값 1분 만에 기록 (커밋 30건), "
-                + "누르지 않고 자동 처리 100% (30/30), 빠짐없이 기록 100% (30/30)");
-        assertThat(r.markdown()).contains("| 커밋에서 기록까지 | 1분 |").contains("(표본이 아직 적음)");
+        assertThat(r.line()).isEqualTo("2026-12-02 ~ 2026-12-20: 커밋을 확정 기록으로 남긴 비율 0% (0/30), 누르지 않고 분석까지 완료 100% (30/30)");
+        assertThat(r.markdown()).contains("| 알아서 분석한 커밋 | 100% |").contains("(표본이 아직 적음)").doesNotContain("연결 끊김");
     }
 
     @Test

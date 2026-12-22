@@ -65,7 +65,7 @@ class KeepUserWorkTest {
         c.setMapUnderscoreToCamelCase(true);
         c.getTypeHandlerRegistry().register(LocalOffsetDateTimeTypeHandler.class);
         for (Class<?> m : List.of(CommitMapper.class, WorkItemMapper.class, NoteMapper.class, DocumentMapper.class,
-                RepoMapper.class, SettingsMapper.class)) c.addMapper(m);
+                RepoMapper.class, SettingsMapper.class, dev.logcraft.mapper.EffectMapper.class)) c.addMapper(m);
         session = new SqlSessionFactoryBuilder().build(c).openSession(true);
         commits = session.getMapper(CommitMapper.class);
         items = session.getMapper(WorkItemMapper.class);
@@ -77,7 +77,8 @@ class KeepUserWorkTest {
         AppProperties app = new AppProperties(null, null, new AppProperties.Diff(12000, 3000, List.of("**/*.lock")), null, null, null);
         scan = new ScanService(new CommitReplacement(commits, items), repos, commits, settings,
                 new GitScanner(new ExcludeMatcher(app), JsonMapper.builder().build(), app), null, app, null, null);
-        service = new WorkItemService(items, commits, notes, null, null, new DataSourceTransactionManager(ds));
+        service = new WorkItemService(items, commits, notes, null, null, new DataSourceTransactionManager(ds),
+                new EffectRecorder(session.getMapper(dev.logcraft.mapper.EffectMapper.class)));
 
         work = Files.createDirectories(tmp.resolve("work"));
         git("init", "-q", "-b", "main");
@@ -328,7 +329,8 @@ class KeepUserWorkTest {
             List<String> hashes = java.util.regex.Pattern.compile("\\[([0-9a-f]{40})]").matcher(user).results().map(m -> "\"" + m.group(1) + "\"").toList();
             return new dev.logcraft.llm.LlmRouter.Result("{\"groups\":[{\"work\":\"" + work + "\",\"title\":\"새 작업\",\"hashes\":" + hashes + "}]}", "m");
         });
-        return new WorkItemService(items, commits, notes, llm, JsonMapper.builder().build(), new DataSourceTransactionManager(ds));
+        return new WorkItemService(items, commits, notes, llm, JsonMapper.builder().build(), new DataSourceTransactionManager(ds),
+                new EffectRecorder(session.getMapper(dev.logcraft.mapper.EffectMapper.class)));
     }
 
     void analyzed(String... hashes) {

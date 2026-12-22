@@ -34,13 +34,16 @@ public class WorkItemService {
 
     private final WorkItemMapper items;
     private final CommitMapper commits;
+    private final EffectRecorder effect;
     private final NoteMapper notes;
     private final LlmRouter llm;
     private final ObjectMapper om;
     private final TransactionTemplate tx;
 
     public WorkItemService(WorkItemMapper items, CommitMapper commits, NoteMapper notes, LlmRouter llm, ObjectMapper om,
-                           PlatformTransactionManager txManager) {
+                           PlatformTransactionManager txManager,
+                           EffectRecorder effect) {
+        this.effect = effect;
         this.tx = new TransactionTemplate(txManager);
         this.items = items;
         this.commits = commits;
@@ -357,7 +360,10 @@ public class WorkItemService {
         else items.recomputePeriod(workItemId);
     }
 
+    /** 사용자가 지운다. AI 초안을 쓰지 못해 지운 것도 효과에 센다 */
+    @Transactional
     public void delete(long id) {
+        effect.draftRemoved(id);
         items.delete(id);
     }
 

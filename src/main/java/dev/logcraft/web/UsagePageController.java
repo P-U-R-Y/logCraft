@@ -38,7 +38,7 @@ public class UsagePageController {
         m.addAttribute("effectRepos", chosen);
         m.addAttribute("effectQuery", chosen.stream().map(r -> "repo=" + r).collect(Collectors.joining("&")));
         m.addAttribute("repos", repos.list());
-        m.addAttribute("trialFrom", LocalDate.now().minusMonths(1).plusDays(1));
+        m.addAttribute("trialFrom", LocalDate.now().minusDays(6));   // 손으로 한 번에 정리할 만한 한 주
         m.addAttribute("trialTo", LocalDate.now());
         UsageService.Report r = usage.report();
         m.addAttribute("r", r);
@@ -70,8 +70,9 @@ public class UsagePageController {
                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, RedirectAttributes ra) {
         return Flash.act(ra, "/usage#effect", () -> {
-            effect.startTrial(repoId, from, to);
-            return "재기 시작했습니다. logCraft 를 보지 말고 커밋 기록만으로 정리한 뒤 '끝'을 누르세요";
+            return effect.toolFirst(effect.startTrial(repoId, from, to))
+                    ? "이번에는 logCraft 로 먼저 합니다. 작업을 확인·확정해 정리를 마친 뒤 '끝'을 누르세요"
+                    : "이번에는 손으로 먼저 합니다. logCraft 를 보지 말고 커밋 기록만으로 정리한 뒤 '끝'을 누르세요";
         });
     }
 

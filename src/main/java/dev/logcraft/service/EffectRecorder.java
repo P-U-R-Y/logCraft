@@ -32,6 +32,11 @@ public class EffectRecorder {
         if (opened.compareAndSet(false, true)) quietly(() -> mapper.addRun(LocalDate.now(), 0, true));
     }
 
+    /** 확정하지 않은 AI 초안을 사용자가 지운다 (지우기 직전에 부른다) */
+    public void draftRemoved(long workItemId) {
+        quietly(() -> mapper.recordRemovedDraft(workItemId));
+    }
+
     public void networkLost() {
         quietly(mapper::openOutage);
     }

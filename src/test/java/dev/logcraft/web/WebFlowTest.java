@@ -119,12 +119,17 @@ class WebFlowTest {
         @Test
         void effectCardShowsBasisAndRunsAStopwatch() throws Exception {
             mvc.perform(get("/usage")).andExpect(status().isOk()).andExpect(content().string(containsString("id=\"effect\"")))
-                    .andExpect(content().string(containsString("AI 초안을 그대로 확정"))).andExpect(content().string(containsString("화면을 연 날 1일")));
-            mvc.perform(get("/api/effect?repo=1")).andExpect(jsonPath("$.metrics", hasSize(8))).andExpect(jsonPath("$.metrics[0].raw.trials").value(0))
+                    .andExpect(content().string(containsString("AI 글을 그대로 쓴 비율"))).andExpect(content().string(containsString("화면을 연 날")));
+            mvc.perform(get("/api/effect?repo=1")).andExpect(jsonPath("$.metrics", hasSize(6))).andExpect(jsonPath("$.metrics[0].raw.trials").value(0))
                     .andExpect(jsonPath("$.metrics[0].definition").isString()).andExpect(jsonPath("$.allRepositories").value(false));
             String from = java.time.LocalDate.now().minusYears(1).toString(), to = java.time.LocalDate.now().toString();
             errorFlash(form("/usage/trials", "from", to, "to", from), "/usage#effect", "늦습니다");
-            okFlash(form("/usage/trials", "repoId", "", "from", from, "to", to), "/usage#effect", "재기 시작했습니다");
+            // 이미 확정한 기간은 logCraft 로 할 일이 끝나 있어 비교가 되지 않는다
+            var confirmed = items.list(null, "CONFIRMED").stream().map(w -> w.id).toList();
+            items.setStatus(firstItem(), "CONFIRMED");
+            errorFlash(form("/usage/trials", "repoId", "", "from", from, "to", to), "/usage#effect", "이미 확정한 작업");
+            items.list(null, "CONFIRMED").forEach(w -> items.setStatus(w.id, "DRAFT"));
+            okFlash(form("/usage/trials", "repoId", "", "from", from, "to", to), "/usage#effect", "손으로 먼저");
             mvc.perform(get("/usage")).andExpect(content().string(containsString("재는 중 (")));
             long id = ((dev.logcraft.service.EffectService.Report) mvc.perform(get("/usage")).andReturn().getModelAndView().getModel().get("effect")).trials().get(0).id;
             okFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "이제 같은 기간을 logCraft 로");
@@ -132,6 +137,7 @@ class WebFlowTest {
             okFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "비교 한 번을 마쳤습니다");
             okFlash(form("/usage/trials/" + id + "/delete"), "/usage#effect", "지웠습니다");
             errorFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "");
+            confirmed.forEach(w -> items.setStatus(w, "CONFIRMED"));
         }
 
         @Test

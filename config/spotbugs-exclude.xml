@@ -42,7 +42,7 @@
     <!-- 효과 지표의 조회 결과: MyBatis 가 리플렉션으로 채운다 -->
     <Match>
         <Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/>
-        <Field name="~gitCreatedAt|firstAnalyzedAt|firstAuto|since"/>
+        <Field name="~gitCreatedAt|firstAnalyzedAt|firstAuto|resumeValue|replaced|confirmed|drafted|since"/>
         <Class name="~dev\.logcraft\.(service\.EffectService|mapper\.EffectMapper\$.*)"/>
     </Match>
 </FindBugsFilter>
