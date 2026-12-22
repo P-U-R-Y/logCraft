@@ -170,7 +170,11 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
             pg.locator("input[name=ids]").first.check()
             with pg.expect_navigation():
                 pg.click("button[value=summarize]")
-            ok("다시 요약", wait_until(jobs_idle, 30) and "완료" in (pg.goto(base + "/work-items") and pg.locator("#jobs").inner_text()))
+            # 작업이 줄에 들어가기 전에 '모두 끝남'으로 보일 수 있다: 화면에 완료가 보일 때까지 다시 연다
+            def summarized():
+                pg.goto(base + "/work-items")
+                return jobs_idle() and "완료" in pg.locator("#jobs").inner_text()
+            ok("다시 요약", wait_until(summarized, 40, every=1), pg.locator("#jobs").inner_text()[:200])
         step("작업 일괄 확정·다시 요약", _s2)
 
         def _s3():
@@ -187,7 +191,10 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
             pg.select_option("select[name=lang]", "en")
             with pg.expect_navigation():
                 pg.click("form[action='/documents'] button.primary")
-            ok("문서 만들기(English)", wait_until(jobs_idle, 30) and "English" in (pg.goto(base + "/documents") and pg.content()))
+            def written():
+                pg.goto(base + "/documents")
+                return jobs_idle() and "English" in pg.content()
+            ok("문서 만들기(English)", wait_until(written, 40, every=1))
         step("문서 만들기(English)", _s4)
 
         def _s5():
