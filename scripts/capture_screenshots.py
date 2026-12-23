@@ -27,11 +27,11 @@ VIEWPORT = {"width": 1280, "height": 820}
 # (파일 이름, 경로 또는 찾아갈 방법, 설명[, 색 구성])
 SHOTS = [
     ("01-assistant", "/", "AI 비서 — 기록을 근거로 대화형 정리"),
-    ("02-timeline", "/timeline?resumeValue=%EC%83%81", "타임라인 — 커밋마다 요약·중요도·성과 문장"),
+    ("02-timeline", "/timeline?resumeValue=%EC%83%81", "타임라인 — 커밋마다 요약·중요도·추천 문장"),
     ("03-work-item", "work:주문 목록 조회 성능 개선", "작업 — 커밋을 묶어 문제/해결/결과로 요약"),
     ("04-questions", "/questions", "보강 질문 — 코드에 없는 수치·배경만 묻기"),
     ("05-document", "doc:프로젝트 회고", "문서 — 근거 작업(W번호)이 붙은 문서"),
-    ("06-documents", "/documents", "문서 종류 — 직접 정의한 형식 추가"),
+    ("06-documents", "/documents#template", "문서 종류 — 직접 정의한 형식 추가"),
     ("07-dark", "/work-items", "어두운 테마 — 시스템 설정을 따름", "dark"),
 ]
 GIF_FRAMES = ["01-assistant", "02-timeline", "03-work-item", "04-questions", "05-document"]

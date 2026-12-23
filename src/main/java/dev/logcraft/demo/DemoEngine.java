@@ -125,7 +125,7 @@ public class DemoEngine implements LlmEngine {
     /** 입력에 있는 작업 요약만으로 문서를 만든다 (근거 표시 포함) */
     private String document(String system, String user) {
         if (system.contains("(문서 번역)")) {
-            return "> 데모 모드는 LLM 을 부르지 않아 원문을 그대로 보여 줍니다. 실제로는 " + line(system, "옮길 언어: ")
+            return "> 데모 모드는 AI를 부르지 않아 원문을 그대로 보여 줍니다. 실제로는 " + line(system, "옮길 언어: ")
                     + " 로 옮깁니다.\n\n" + user.strip();
         }
         String kind = line(system, "문서 종류: ");
@@ -135,7 +135,7 @@ public class DemoEngine implements LlmEngine {
                 .append(period.isBlank() ? "" : " (" + period + ")").append("\n\n");
         String lang = line(system, "작성 언어: ");
         if (!lang.isBlank() && !lang.startsWith("한국어")) {
-            sb.append("> 데모 모드는 LLM 을 부르지 않아 미리 만든 한국어 예시를 보여 줍니다. 실제로는 ").append(lang).append(" 로 씁니다.\n\n");
+            sb.append("> 데모 모드는 AI를 부르지 않아 미리 만든 한국어 예시를 보여 줍니다. 실제로는 ").append(lang).append(" 로 씁니다.\n\n");
         }
         if (system.contains("이번 달 한 일")) {
             sb.append("## 이번 달 한 일\n");

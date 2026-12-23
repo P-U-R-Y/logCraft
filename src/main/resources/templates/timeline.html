@@ -5,13 +5,12 @@
 <header th:replace="~{layout :: nav}"></header>
 <main>
     <div th:replace="~{layout :: flash}"></div>
-    <div class="row">
+    <div class="head">
         <div>
             <h1>타임라인</h1>
-            <p class="lead">커밋마다 요약과 성과 문장 초안이 붙습니다. 대괄호 [ ]는 아직 모르는 값이에요.</p>
+            <p class="lead">커밋마다 요약과 기록에 쓸 추천 문장이 붙습니다. 대괄호 [ ]는 아직 모르는 값이에요.</p>
         </div>
-        <span class="spacer"></span>
-        <form method="post" action="/analysis/retry-failed" style="margin-right:6px" th:if="${failed > 0}"><button type="submit" th:text="'실패한 커밋 ' + ${failed} + '개 다시 시도'"></button></form>
+        <form method="post" action="/analysis/retry-failed" th:if="${failed > 0}"><button type="submit" th:text="'실패한 커밋 ' + ${failed} + '개 다시 시도'"></button></form>
         <form method="post" action="/analysis/run" data-busy="분석 중…"><button type="submit" th:disabled="${running}" th:text="${running} ? '분석 진행 중' : '대기 커밋 지금 분석'"></button></form>
     </div>
 
@@ -60,7 +59,7 @@
             </div>
             <div class="title" th:text="${c.firstLine()}" style="margin-top:4px"></div>
             <div th:if="${c.summary}" th:text="${c.summary}" style="margin-top:4px"></div>
-            <div class="draft" th:if="${c.draft}"><span class="muted small">문장 초안</span><br><span th:text="${c.draft}"></span></div>
+            <div class="draft" th:if="${c.draft}"><span class="muted small">추천 문장</span><br><span th:text="${c.draft}"></span></div>
             <div th:unless="${#lists.isEmpty(@views.list(c.missing))}" style="margin-top:6px">
                 <span class="muted small">보강하면 좋은 정보:</span>
                 <span class="chip" th:each="x : ${@views.list(c.missing)}" th:text="${x}"></span>

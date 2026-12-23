@@ -35,13 +35,13 @@
                     <input type="text" data-filter="found" placeholder="이름·경로로 거르기" style="max-width:220px" aria-label="찾은 저장소 거르기" th:if="${#lists.size(found) > 10}">
                 </div>
                 <p class="small" style="color:var(--warn);margin:6px 0 0" th:if="${discovery.truncated()}">많아서 300개까지만 보여 줍니다. 더 안쪽 폴더를 골라 나눠서 찾으세요.</p>
-                <div class="scrollbox"><table id="found">
+                <div class="scrollbox"><table id="found" class="stack">
                     <thead><tr><th style="width:32px"><input type="checkbox" data-check-all="paths" aria-label="보이는 것 모두 고르기" th:disabled="${discovery.selectable() == 0}"></th><th>저장소</th><th>위치</th><th class="r nowrap">내 커밋</th><th></th></tr></thead>
                     <tbody><tr th:each="f, st : ${found}">
-                        <td><input type="checkbox" name="paths" th:id="'p' + ${st.index}" th:value="${f.path()}" th:disabled="${!f.selectable()}" th:checked="${f.suggested()}"></td>
-                        <td><label th:for="'p' + ${st.index}" class="pick" th:text="${f.name()}"></label></td>
+                        <td class="pickcell"><input type="checkbox" name="paths" th:id="'p' + ${st.index}" th:value="${f.path()}" th:disabled="${!f.selectable()}" th:checked="${f.suggested()}"></td>
+                        <td class="main"><label th:for="'p' + ${st.index}" class="pick" th:text="${f.name()}"></label></td>
                         <td class="small wrap-any"><code th:text="${f.folder()}" th:title="${f.path()}"></code></td>
-                        <td class="r small" th:text="${f.selectable()} ? (${f.mine() >= 300} ? '300+' : ${f.mine()}) : ''"></td>
+                        <td class="r small" data-label="내 커밋" th:classappend="${f.selectable()} ? '' : 'none'" th:text="${f.selectable()} ? (${f.mine() >= 300} ? '300+' : ${f.mine()}) : ''"></td>
                         <td>
                             <span class="badge good" th:if="${f.registered()}">등록됨</span>
                             <span class="badge" th:if="${f.isExportRepo()}">내보내기 저장소 (등록 불가)</span>
@@ -88,8 +88,8 @@
                 <button type="submit" name="action" value="hook-on" data-min-selected="1" title="커밋하면 바로 분석하게 합니다">훅 설치</button>
                 <button type="submit" name="action" value="hook-off" data-min-selected="1">훅 제거</button></span>
             <span class="group">
-                <button type="submit" name="action" value="deactivate" data-min-selected="1" title="기록은 두고 새 커밋을 더 모으지 않습니다">비활성</button>
-                <button type="submit" name="action" value="activate" data-min-selected="1">활성</button></span>
+                <button type="submit" name="action" value="deactivate" data-min-selected="1" title="기록은 두고 새 커밋을 더 모으지 않습니다">비활성화</button>
+                <button type="submit" name="action" value="activate" data-min-selected="1">활성화</button></span>
         </form>
         <div class="empty" th:if="${#lists.isEmpty(repos)}">조건에 맞는 저장소가 없습니다. <a href="/repos#list">조건 지우기</a></div>
 
@@ -116,7 +116,7 @@
                         <form class="inline" method="post" th:action="@{/repos/{id}/scan(id=${r.id})}" data-busy="스캔 중…"><button type="submit" class="small">스캔</button></form>
                         <form class="inline" method="post" th:action="@{/repos/{id}/hook(id=${r.id})}" th:unless="${r.hookInstalled}"><button type="submit" class="small">훅 설치</button></form>
                         <form class="inline" method="post" th:action="@{/repos/{id}/unhook(id=${r.id})}" th:if="${r.hookInstalled}"><button type="submit" class="small">훅 제거</button></form>
-                        <form class="inline" method="post" th:action="@{/repos/{id}/toggle(id=${r.id})}"><button type="submit" class="small" th:text="${r.active} ? '비활성으로' : '다시 활성'"></button></form>
+                        <form class="inline" method="post" th:action="@{/repos/{id}/toggle(id=${r.id})}"><button type="submit" class="small" th:text="${r.active} ? '비활성화' : '활성화'"></button></form>
                     </div>
                     <form method="post" th:action="@{/repos/{id}/update(id=${r.id})}" style="margin-top:12px">
                         <div class="form-grid">
@@ -193,10 +193,10 @@
                 <div><label>고객사명 (내보낼 때 '고객사'로 바뀜)</label><input type="text" name="clientName" maxlength="200"></div>
                 <div><label>외부용 이름 (비우면 폴더 이름) — 예: shop-api</label><input type="text" name="exportName" maxlength="100"></div>
                 <div><label>내 역할</label><input type="text" name="myRole" maxlength="500" placeholder="예: 백엔드 개발, 주문 모듈 담당"></div>
-                <div><label>이 날짜 이후 커밋만 백필 (비우면 전체)</label><input type="date" name="backfillFrom" th:value="${defaultBackfill}"></div>
+                <div><label>이 날짜 이후 커밋만 (비우면 전체)</label><input type="date" name="backfillFrom" th:value="${defaultBackfill}"></div>
                 <div><label>참여 시작</label><input type="date" name="periodStart"></div>
                 <div><label>참여 종료</label><input type="date" name="periodEnd"></div>
-                <div class="check"><input type="checkbox" name="installHook" id="ih" checked><label for="ih" style="margin:0">post-commit 훅 바로 설치</label></div>
+                <div class="check"><input type="checkbox" name="installHook" id="ih" checked><label for="ih" style="margin:0">커밋하면 바로 분석 (훅 설치)</label></div>
             </div>
             <p class="muted small" th:if="${exportPath}">내보내기 저장소(<code th:text="${exportPath}"></code>)는 등록할 수 없습니다. 등록하면 내보내기 커밋이 다시 분석돼 무한 반복됩니다.</p>
             <button type="submit" class="primary">등록하고 스캔 시작</button>

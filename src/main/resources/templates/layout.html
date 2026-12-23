@@ -41,11 +41,11 @@
 </header>
 <div th:fragment="flash">
     <div class="flash demo" th:if="${demoMode}">
-        <b>데모 모드</b> — 가상의 예시 저장소(shop-api)와 미리 만든 분석 결과로 둘러보는 중입니다. LLM 을 부르지 않고, 실제 기록과 섞이지 않으며, 다시 실행하면 처음 상태로 돌아갑니다.
+        <b>데모 모드</b> — 가상의 예시 저장소(shop-api)와 미리 만든 분석 결과로 둘러보는 중입니다. AI를 부르지 않고, 실제 기록과 섞이지 않으며, 다시 실행하면 처음 상태로 돌아갑니다.
     </div>
     <div id="jobs" class="jobs"></div>
     <div class="flash error" th:if="${engineError}">
-        <b>커밋 분석이 멈춰 있습니다.</b> LLM을 부를 수 없어요: <span th:text="${engineError}"></span>
+        <b>커밋 분석이 멈춰 있습니다.</b> AI를 부를 수 없어요: <span th:text="${engineError}"></span>
         <br><span class="small">고치면 1분 안에 알아서 이어갑니다. <a href="/settings">설정 → 연결 테스트</a>로 바로 확인할 수도 있습니다. 대기 중인 커밋은 그대로 남아 있습니다.</span>
     </div>
     <div class="flash error" th:if="${dataWarning}">

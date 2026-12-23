@@ -100,7 +100,7 @@ public final class ClaudeCliEngine implements LlmEngine {
                         throw new LlmRateLimitException(msg);
                     }
                     if (looksLikeAuthProblem(msg)) {
-                        throw new LlmUnavailableException(msg + " — PowerShell에서 claude 를 실행해 로그인하세요");
+                        throw new LlmUnavailableException(msg + " — PowerShell에서 claude를 실행해 로그인하세요");
                     }
                     throw new LlmException(msg);
                 }

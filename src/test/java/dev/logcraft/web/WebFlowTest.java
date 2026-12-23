@@ -132,7 +132,7 @@ class WebFlowTest {
                     .andExpect(jsonPath("$.metrics[0].definition").isString()).andExpect(jsonPath("$.allRepositories").value(false));
             String from = java.time.LocalDate.now().minusYears(1).toString(), to = java.time.LocalDate.now().toString();
             errorFlash(form("/usage/trials", "from", to, "to", from), "/usage#effect", "늦습니다");
-            // 이미 확정한 기간은 logCraft 로 할 일이 끝나 있어 비교가 되지 않는다
+            // 이미 확정한 기간은 logCraft로 할 일이 끝나 있어 비교가 되지 않는다
             var confirmed = items.list(null, "CONFIRMED").stream().map(w -> w.id).toList();
             items.setStatus(firstItem(), "CONFIRMED");
             errorFlash(form("/usage/trials", "repoId", "", "from", from, "to", to), "/usage#effect", "이미 확정한 작업");
@@ -140,7 +140,7 @@ class WebFlowTest {
             okFlash(form("/usage/trials", "repoId", "", "from", from, "to", to), "/usage#effect", "손으로 먼저");
             mvc.perform(get("/usage")).andExpect(content().string(containsString("재는 중 (")));
             long id = ((dev.logcraft.service.EffectService.Report) mvc.perform(get("/usage")).andReturn().getModelAndView().getModel().get("effect")).trials().get(0).id;
-            okFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "이제 같은 기간을 logCraft 로");
+            okFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "이제 같은 기간을 logCraft로");
             okFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "재기 시작했습니다");
             okFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "비교 한 번을 마쳤습니다");
             okFlash(form("/usage/trials/" + id + "/delete"), "/usage#effect", "지웠습니다");
@@ -432,7 +432,7 @@ class WebFlowTest {
         @Test
         void aiConnection() throws Exception {
             okFlash(form("/settings/ai/detect"), "/settings#ai", "");
-            okFlash(form("/settings/llm-test"), "/settings", "LLM 응답");
+            okFlash(form("/settings/llm-test"), "/settings", "AI 응답");
         }
 
         @Test
@@ -458,11 +458,11 @@ class WebFlowTest {
             String url = "/documents/" + doc;
             mvc.perform(get("/export/preview")).andExpect(content().string(containsString("내보낼 것이 없습니다")));
             // 내보내기를 쓰지 않는 사람에게는 버튼을 보여 주지 않는다
-            mvc.perform(get(url)).andExpect(content().string(not(containsString("내보내기에 포함"))));
-            okFlash(form(url + "/exportable", "value", "true"), url, "내보내기에 넣었습니다");
-            mvc.perform(get(url)).andExpect(content().string(containsString("내보내기에서 빼기")));
+            mvc.perform(get(url)).andExpect(content().string(not(containsString("내보내기 포함"))));
+            okFlash(form(url + "/exportable", "value", "true"), url, "내보내기에 포함했습니다");
+            mvc.perform(get(url)).andExpect(content().string(containsString("내보내기 제외")));
             mvc.perform(get("/export/preview")).andExpect(content().string(containsString("documents/")));
-            okFlash(form(url + "/exportable", "value", "false"), url, "내보내기에서 뺐습니다");
+            okFlash(form(url + "/exportable", "value", "false"), url, "내보내기에서 제외했습니다");
             errorFlash(form("/documents/9999/exportable", "value", "true"), "/documents/9999", "");
         }
     }

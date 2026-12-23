@@ -65,7 +65,7 @@ public class StatusService {
     public AutoState autoState(Snapshot s) {
         if (s.repoCount() == 0) return new AutoState("wait", "저장소 없음", "저장소를 등록하면 알아서 시작합니다");
         String error = analysis.lastEngineError();
-        if (error != null) return new AutoState("stop", "멈춤", "AI 를 부를 수 없습니다. 고치면 1분 안에 알아서 이어갑니다");
+        if (error != null) return new AutoState("stop", "멈춤", "AI를 부를 수 없습니다. 고치면 1분 안에 알아서 이어갑니다");
         if (s.paused()) return new AutoState("wait", "오늘은 쉼", "내일 0시에 알아서 다시 시작합니다");
         if (s.autoBlocked() != null) return new AutoState("wait", "쉬는 중", s.autoBlocked());
         Instant retry = analysis.waitingForNetworkUntil();

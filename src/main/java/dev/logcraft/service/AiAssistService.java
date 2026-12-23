@@ -54,7 +54,7 @@ public class AiAssistService {
         JsonNode j = JsonExtractor.extract(om, llm.complete(LlmTask.SUGGEST, Prompts.SUGGEST_DOC_TEMPLATE.text(), "# 설명\n" + d).text());
         String name = clip(JsonExtractor.textOrNull(j, "name"), 100);
         String instruction = clip(JsonExtractor.textOrNull(j, "instruction"), 4000);
-        if (name == null || instruction == null) throw new IllegalStateException("AI 가 초안을 만들지 못했습니다. 설명을 조금 더 구체적으로 적어 보세요");
+        if (name == null || instruction == null) throw new IllegalStateException("AI가 초안을 만들지 못했습니다. 설명을 조금 더 구체적으로 적어 보세요");
         return new TemplateDraft(name, instruction, j.path("external").asBoolean(false));
     }
 

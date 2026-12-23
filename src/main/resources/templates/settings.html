@@ -17,7 +17,7 @@
         <div class="row">
             <div>
                 <h2 style="margin:0">AI 연결</h2>
-                <p class="muted small" style="margin:4px 0 0">이 PC 에 설치·로그인된 AI 도구를 찾아 자동으로 설정합니다. 바꿀 것이 없다면 그대로 두면 됩니다.</p>
+                <p class="muted small" style="margin:4px 0 0">이 PC에 설치·로그인된 AI 도구를 찾아 자동으로 설정합니다. 바꿀 것이 없다면 그대로 두면 됩니다.</p>
             </div>
             <span class="spacer"></span>
             <form class="inline" method="post" action="/settings/ai/detect" data-busy="찾는 중…"><button type="submit">다시 감지</button></form>
@@ -29,13 +29,13 @@
             <span class="muted small" th:if="${cfg.commitEngine() != cfg.writerEngine()}"
                   th:text="'(커밋 분석) · ' + (${engineLabels[cfg.writerEngine()] ?: cfg.writerEngine()}) + ' (나머지)'"></span>
             <span class="badge good" th:if="${claudeIsolated and (cfg.commitEngine() == 'claude-cli' or cfg.writerEngine() == 'claude-cli')}"
-                  title="claude 를 도구·MCP 서버 없이, 세션을 저장하지 않고 실행합니다">도구·MCP 차단 적용</span>
+                  title="claude를 도구·MCP 서버 없이, 세션을 저장하지 않고 실행합니다">도구·MCP 차단 적용</span>
         </p>
 
-        <table th:if="${probe}">
+        <table th:if="${probe}" class="stack">
             <tr><th>도구</th><th>상태</th><th>찾은 내용</th><th>안내</th></tr>
             <tr th:each="t : ${probe.tools()}">
-                <td><b th:text="${t.label()}"></b><span class="badge" th:if="${t.engine() == probe.recommended()}" style="margin-left:6px">추천</span></td>
+                <td class="main"><b th:text="${t.label()}"></b><span class="badge" th:if="${t.engine() == probe.recommended()}" style="margin-left:6px">추천</span></td>
                 <td><span class="badge" th:classappend="${t.available()} ? 'good' : ''" th:text="${t.available()} ? '사용 가능' : '없음'"></span></td>
                 <td class="small" th:text="${t.detail()}"></td>
                 <td class="small muted" th:text="${t.hint()}"></td>
@@ -45,11 +45,11 @@
         <form method="post" action="/settings/ai/apply" class="row" style="margin-top:12px" th:if="${probe != null and probe.recommended() != null}">
             <button type="submit" class="primary" th:text="'추천 설정 적용 (' + ${probe.recommendedLabel()} + ')'"></button>
             <label class="check" style="margin:0"><input type="checkbox" name="localOnly" value="true">
-                코드는 내 PC 밖으로 보내지 않기 (커밋 분석만 Ollama 로)</label>
+                코드는 내 PC 밖으로 보내지 않기 (커밋 분석만 Ollama로)</label>
         </form>
         <p class="small" style="color:var(--warn)" th:if="${probe != null and probe.recommended() == null}">
             쓸 수 있는 AI 도구를 찾지 못했습니다. 위 안내대로 하나를 설치·로그인한 뒤 '다시 감지'를 누르세요.
-            설치 없이 화면만 보려면 <code>run.bat --demo</code> 로 데모를 실행할 수 있습니다.</p>
+            설치 없이 화면만 보려면 <code>run.bat --demo</code>로 데모를 실행할 수 있습니다.</p>
     </div>
 
     <div class="grid">
@@ -64,18 +64,18 @@
                 <div class="flash error" th:unless="${#maps.isEmpty(ruleProblems)}">
                     동작하지 않는 규칙이 있어 내보내기가 멈춥니다. 아래 표시된 규칙을 지우고 다시 추가하세요.
                 </div>
-                <table th:unless="${#lists.isEmpty(rules)}">
+                <table th:unless="${#lists.isEmpty(rules)}" class="stack">
                     <tr><th>찾을 말</th><th>바꿀 말</th><th>정규식</th><th></th></tr>
                     <tr th:each="r : ${rules}">
-                        <td><code th:text="${r.pattern}"></code>
+                        <td class="main"><code th:text="${r.pattern}"></code>
                             <div class="small bad-text" th:if="${ruleProblems.containsKey(r.id)}" th:text="${ruleProblems.get(r.id)}"></div></td>
-                        <td th:text="${r.replacement}"></td>
-                        <td th:text="${r.isRegex} ? '예' : ''"></td>
+                        <td data-label="바꿀 말" th:text="${r.replacement}"></td>
+                        <td data-label="정규식" th:classappend="${r.isRegex} ? '' : 'none'" th:text="${r.isRegex} ? '예' : ''"></td>
                         <td><form class="inline" method="post" th:action="@{/settings/masks/{id}/delete(id=${r.id})}" th:attr="data-confirm=${r.pattern} + ' 규칙을 지울까요?'"><button type="submit" class="link small">삭제</button></form></td>
                     </tr>
                 </table>
-                <form method="post" action="/settings/masks/suggest" class="row" style="margin-top:8px" data-busy="AI 가 기록을 살펴보는 중…">
-                    <button type="submit">AI 로 지울 이름 찾기</button>
+                <form method="post" action="/settings/masks/suggest" class="row" style="margin-top:8px" data-busy="AI가 기록을 살펴보는 중…">
+                    <button type="submit">AI로 지울 이름 찾기</button>
                     <span class="muted small">저장소·커밋·작업 제목에서 회사·고객사·사내 시스템 이름을 찾아 후보로 보여 줍니다</span>
                 </form>
                 <form method="post" action="/settings/masks/bulk" th:unless="${#lists.isEmpty(maskSuggestions)}" class="highlight" style="margin-top:8px">
@@ -101,7 +101,7 @@
             <div class="card" id="autostart" th:if="${autoStart.available()}">
                 <div class="row">
                     <div>
-                        <h2>PC 를 켤 때 자동 시작 <span class="badge" th:classappend="${autoStart.enabled()} ? 'good'" th:text="${autoStart.enabled()} ? '켜짐' : '꺼짐'"></span></h2>
+                        <h2>PC를 켤 때 자동 시작 <span class="badge" th:classappend="${autoStart.enabled()} ? 'good'" th:text="${autoStart.enabled()} ? '켜짐' : '꺼짐'"></span></h2>
                         <p class="muted small">로그인하면 작은 창으로 켜집니다. 내 계정의 시작프로그램 폴더에 파일 하나만 두며, 끄면 지웁니다.</p>
                     </div>
                     <span class="spacer"></span>
@@ -117,7 +117,7 @@
                     쓰려면 저장소를 클론한 뒤 <a href="#runtime">고급 설정</a>의 '내보내기 저장소 위치'에 그 폴더를 적으세요.
                 </p>
                 <p class="muted small" th:if="${cfg.exportConfigured()}">
-                    '확정'했고 '내보내기 가능'으로 표시한 작업과 최근 문서를 정제해서
+                    확정하고 '내보내기 포함'으로 표시한 작업과 문서를 정제해서
                     <code th:text="${cfg.exportPath()}"></code>에 쓰고 커밋한 뒤
                     <span th:text="${cfg.exportPush()} ? 'push 합니다' : '커밋만 합니다 (push 꺼짐)'"></span>.
                     자동 실행: 매일 <b th:text="${cfg.exportTime()}"></b>
@@ -129,56 +129,26 @@
                         <button type="submit" class="primary">지금 내보내기</button>
                     </form>
                 </div>
-                <table style="margin-top:12px" th:unless="${#lists.isEmpty(exports)}">
+                <table style="margin-top:12px" th:unless="${#lists.isEmpty(exports)}" class="stack">
                     <tr><th>시각</th><th>결과</th><th>내용</th></tr>
                     <tr th:each="x : ${exports}">
-                        <td class="small muted" th:text="${@views.fmt(x.exportedAt, 'MM-dd HH:mm')}"></td>
-                        <td><span class="badge" th:classappend="${x.status == 'FAILED'} ? 'bad' : (${x.status == 'PUSHED'} ? 'good' : '')" th:text="${x.status}"></span></td>
-                        <td class="small" th:text="${x.message}"></td>
+                        <td class="small muted nowrap" th:text="${@views.fmt(x.exportedAt, 'MM-dd HH:mm')}"></td>
+                        <td><span class="badge" th:classappend="${x.status == 'FAILED'} ? 'bad' : (${x.status == 'PUSHED'} ? 'good' : '')" th:text="${@views.exportLabel(x.status)}"></span></td>
+                        <td class="small main" th:text="${x.message}"></td>
                     </tr>
                 </table>
-            </div>
-        </section>
-
-        <aside>
-            <div class="card" id="data">
-                <h2>데이터 폴더</h2>
-                <p class="small">원본 커밋 기록과 분석 결과가 들어 있는 곳입니다. 내보내기 저장소에는 정제한 내용만 올라갑니다.</p>
-                <table class="small kv">
-                    <tr><th>위치</th><td><code th:text="${dataHome}"></code></td></tr>
-                    <tr><th>접근</th><td><span class="badge" th:classappend="${dataAccessState == 'good'} ? 'good' : (${dataAccessState == 'bad'} ? 'bad' : '')" th:text="${dataAccessState == 'good'} ? '본인만' : (${dataAccessState == 'bad'} ? '확인 필요' : '모름')"></span> <span th:text="${dataAccess}"></span></td></tr>
-                    <tr><th>접근 토큰</th><td><code th:text="${dataTokenFile}"></code> <span class="muted">— 이 PC 의 다른 사용자가 화면을 열지 못하게 하는 값. 다른 브라우저에서 처음 열 때 내용을 붙여 넣습니다 (지우고 다시 켜면 새로 만듦)</span></td></tr>
-                    <tr><th>로그</th><td><code th:text="${dataLogFile}"></code> <span class="muted">— 화면의 오류 번호로 원인을 찾는 곳 (7일 보관)</span></td></tr>
-                    <tr><th>동기화</th><td><span class="badge" th:classappend="${dataSync} != null ? 'bad' : 'good'" th:text="${dataSync} != null ? '확인 필요' : '안전'"></span> <span th:text="${dataSync} != null ? ${dataSync} + ' 동기화 폴더 안 — 동기화되지 않는 곳으로 옮기세요' : '클라우드 동기화 폴더 밖'"></span></td></tr>
-                </table>
-                <details class="small"><summary>폴더를 옮기는 방법</summary>
-                    <p>프로그램을 끄고 폴더를 통째로 옮긴 뒤 <code>run.bat --logcraft.home=옮긴폴더</code> 로 실행합니다. 실행할 때마다 권한을 확인하고, 다른 사용자에게 열려 있으면 본인만 열 수 있게 좁힙니다.</p>
-                </details>
-
-                <h2>DB 백업</h2>
-                <p class="muted small">매일 처음 켜질 때 자동으로 하나 만들고 최근 14개를 남깁니다. 위치: <code th:text="${backupDir}"></code></p>
-                <form method="post" action="/backups"><button type="submit">지금 백업</button></form>
-                <ul class="small" style="padding-left:18px">
-                    <li th:each="b : ${backups}">
-                        <a th:href="@{/backups/{n}(n=${b.name()})}" th:text="${b.name()}"></a>
-                        <span class="muted" th:text="${@views.num(b.bytes() / 1024)} + ' KB'"></span>
-                    </li>
-                </ul>
-                <details class="small"><summary>복원하는 방법</summary>
-                    <p>프로그램을 끄고, <code th:text="${dataDbDir}"></code> 폴더 안 파일을 다른 곳으로 옮긴 뒤, 백업 zip 의 내용을 그 폴더에 풀고 다시 켭니다.</p>
-                </details>
             </div>
 
             <div class="card" id="security">
                 <h2>보안 기록 <span class="muted small">최근 30일</span></h2>
                 <p class="muted small">이 프로그램이 막거나 가린 일입니다. 하루·종류별로 모아 180일 보관하고, 데이터 폴더의 로그에도 남깁니다.</p>
                 <p class="small" th:if="${#lists.isEmpty(security)}"><span class="badge good">조용함</span> 기록된 일이 없습니다.</p>
-                <table class="small" th:unless="${#lists.isEmpty(security)}">
+                <table class="small stack" th:unless="${#lists.isEmpty(security)}">
                     <tr><th>무엇</th><th class="nowrap">건수</th><th>마지막</th></tr>
                     <tr th:each="e : ${security}">
-                        <td><span class="badge" th:classappend="${e.kind().attention} ? 'bad' : ''" th:text="${e.kind().label}"></span>
+                        <td class="main"><span class="badge" th:classappend="${e.kind().attention} ? 'bad' : ''" th:text="${e.kind().label}"></span>
                             <div class="muted" th:text="${e.kind().help}"></div></td>
-                        <td th:text="${@views.num(e.count())}"></td>
+                        <td data-label="건수" th:text="${@views.num(e.count())}"></td>
                         <td class="wrap-any"><span class="nowrap" th:text="${@views.fmt(e.lastAt(), 'MM-dd HH:mm')}"></span>
                             <div class="muted" th:text="${e.lastDetail()}"></div></td>
                     </tr>
@@ -197,29 +167,59 @@
                     <button type="submit">다시 분석 대기로</button>
                 </form>
             </div>
+        </section>
+
+        <aside>
+            <div class="card" id="data">
+                <h2>데이터 폴더</h2>
+                <p class="small">원본 커밋 기록과 분석 결과가 들어 있는 곳입니다. 내보내기 저장소에는 정제한 내용만 올라갑니다.</p>
+                <table class="small kv">
+                    <tr><th>위치</th><td><code th:text="${dataHome}"></code></td></tr>
+                    <tr><th>접근</th><td><span class="badge" th:classappend="${dataAccessState == 'good'} ? 'good' : (${dataAccessState == 'bad'} ? 'bad' : '')" th:text="${dataAccessState == 'good'} ? '본인만' : (${dataAccessState == 'bad'} ? '확인 필요' : '모름')"></span> <span th:text="${dataAccess}"></span></td></tr>
+                    <tr><th>접근 토큰</th><td><code th:text="${dataTokenFile}"></code> <span class="muted">— 이 PC의 다른 사용자가 화면을 열지 못하게 하는 값. 다른 브라우저에서 처음 열 때 내용을 붙여 넣습니다 (지우고 다시 켜면 새로 만듦)</span></td></tr>
+                    <tr><th>로그</th><td><code th:text="${dataLogFile}"></code> <span class="muted">— 화면의 오류 번호로 원인을 찾는 곳 (7일 보관)</span></td></tr>
+                    <tr><th>동기화</th><td><span class="badge" th:classappend="${dataSync} != null ? 'bad' : 'good'" th:text="${dataSync} != null ? '확인 필요' : '안전'"></span> <span th:text="${dataSync} != null ? ${dataSync} + ' 동기화 폴더 안 — 동기화되지 않는 곳으로 옮기세요' : '클라우드 동기화 폴더 밖'"></span></td></tr>
+                </table>
+                <details class="small"><summary>폴더를 옮기는 방법</summary>
+                    <p>프로그램을 끄고 폴더를 통째로 옮긴 뒤 <code>run.bat --logcraft.home=옮긴폴더</code>로 실행합니다. 실행할 때마다 권한을 확인하고, 다른 사용자에게 열려 있으면 본인만 열 수 있게 좁힙니다.</p>
+                </details>
+
+                <h2>DB 백업</h2>
+                <p class="muted small">매일 처음 켜질 때 자동으로 하나 만들고 최근 14개를 남깁니다. 위치: <code th:text="${backupDir}"></code></p>
+                <form method="post" action="/backups"><button type="submit">지금 백업</button></form>
+                <ul class="small" style="padding-left:18px">
+                    <li th:each="b : ${backups}">
+                        <a th:href="@{/backups/{n}(n=${b.name()})}" th:text="${b.name()}"></a>
+                        <span class="muted" th:text="${@views.num(b.bytes() / 1024)} + ' KB'"></span>
+                    </li>
+                </ul>
+                <details class="small"><summary>복원하는 방법</summary>
+                    <p>프로그램을 끄고, <code th:text="${dataDbDir}"></code> 폴더 안 파일을 다른 곳으로 옮긴 뒤, 백업 zip의 내용을 그 폴더에 풀고 다시 켭니다.</p>
+                </details>
+            </div>
         </aside>
     </div>
 
     <details class="card" id="runtime">
         <summary><b>고급 설정</b> <span class="muted small">— 엔진·모델·경로를 직접 정하거나, 내보내기·강조 관점·빠른 질문을 바꿀 때</span></summary>
         <p class="muted small">저장하면 다시 켜지 않아도 바로 적용됩니다. 비워 둔 칸은 자동(기본값)입니다.
-            API 키는 보안을 위해 화면·DB 에 두지 않고 환경 변수 <code>ANTHROPIC_API_KEY</code> 로만 받습니다.</p>
+            API 키는 보안을 위해 화면·DB에 두지 않고 환경 변수 <code>ANTHROPIC_API_KEY</code>로만 받습니다.</p>
         <form method="post" action="/settings/runtime">
-            <h3 style="margin-top:8px">LLM</h3>
+            <h3 style="margin-top:8px">AI 엔진·모델</h3>
             <div class="form-grid">
                 <div><label>커밋 분석 엔진 (코드를 읽음)</label>
-                    <select name="commit-engine"><option th:each="e : ${engines}" th:value="${e}" th:text="${engineLabels[e] ?: e}" th:selected="${e == cfg.commitEngine()}"></option></select></div>
-                <div><label>작성·비서 엔진 (요약 텍스트만 다룸)</label>
-                    <select name="writer-engine"><option th:each="e : ${engines}" th:value="${e}" th:text="${engineLabels[e] ?: e}" th:selected="${e == cfg.writerEngine()}"></option></select></div>
-                <div><label>claude 경로 (비우면 자동으로 찾기)</label>
+                    <select name="commit-engine"><option th:each="e : ${engines}" th:value="${e}" th:text="${engineLabels.get(e) ?: e}" th:selected="${e == cfg.commitEngine()}"></option></select></div>
+                <div><label>그 밖의 엔진 (요약·문서·AI 비서, 요약된 글만 읽음)</label>
+                    <select name="writer-engine"><option th:each="e : ${engines}" th:value="${e}" th:text="${engineLabels.get(e) ?: e}" th:selected="${e == cfg.writerEngine()}"></option></select></div>
+                <div><label>Claude Code 경로 (비우면 자동으로 찾기)</label>
                     <input type="text" name="claude-path" th:value="${cfg.claudePath()}" placeholder="예: C:/Users/me/AppData/Roaming/npm/claude.cmd"></div>
-                <div><label>claude 모델 (비우면 Claude Code 기본)</label>
+                <div><label>Claude Code 모델 (비우면 기본)</label>
                     <input type="text" name="claude-model" th:value="${cfg.claudeModel()}" placeholder="예: sonnet"></div>
-                <div><label>커밋 분석에만 쓸 claude 모델 (가볍게)</label>
+                <div><label>커밋 분석에만 쓸 Claude Code 모델 (가볍게)</label>
                     <input type="text" name="claude-commit-model" th:value="${cfg.claudeCommitModel()}" placeholder="예: haiku"></div>
-                <div><label>codex 경로 (비우면 자동으로 찾기)</label>
+                <div><label>Codex 경로 (비우면 자동으로 찾기)</label>
                     <input type="text" name="codex-path" th:value="${cfg.codexPath()}" placeholder="예: C:/Users/me/AppData/Roaming/npm/codex.cmd"></div>
-                <div><label>codex 모델 (비우면 Codex 기본)</label>
+                <div><label>Codex 모델 (비우면 기본)</label>
                     <input type="text" name="codex-model" th:value="${cfg.codexModel()}"></div>
                 <div><label>한 번에 분석할 커밋 수 (1분마다)</label>
                     <input type="text" name="batch-size" th:value="${cfg.batchSize()}"></div>
@@ -238,7 +238,7 @@
                 <div>
                     <label class="check"><input type="checkbox" name="export-enabled" value="true" th:checked="${cfg.exportEnabled()}"> 자동 내보내기 켜기</label>
                     <label class="check"><input type="checkbox" name="export-push" value="true" th:checked="${cfg.exportPush()}"> 커밋 뒤 push</label>
-                    <label class="check"><input type="checkbox" name="export-llm-rewrite" value="true" th:checked="${cfg.exportLlmRewrite()}"> LLM으로 한 번 더 일반화</label>
+                    <label class="check"><input type="checkbox" name="export-llm-rewrite" value="true" th:checked="${cfg.exportLlmRewrite()}"> AI로 한 번 더 일반화</label>
                 </div>
             </div>
 

@@ -105,7 +105,7 @@ public class AnalysisService {
     private void onNetworkFailure(String message) {
         effect.networkLost();
         long minutes = Math.min(30, 1L << Math.min(5, networkFailures.getAndIncrement()));
-        if (retryAt == null) log.warn("LLM 에 연결하지 못했습니다. 대기 커밋은 그대로 두고 알아서 다시 시도합니다: {}", message);
+        if (retryAt == null) log.warn("LLM에 연결하지 못했습니다. 대기 커밋은 그대로 두고 알아서 다시 시도합니다: {}", message);
         retryAt = Instant.now().plusSeconds(minutes * 60);
     }
 

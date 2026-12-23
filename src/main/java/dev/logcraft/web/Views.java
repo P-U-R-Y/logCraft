@@ -1,5 +1,6 @@
 package dev.logcraft.web;
 
+import dev.logcraft.llm.LlmRouter;
 import dev.logcraft.service.EffectService;
 import dev.logcraft.domain.Status;
 import tools.jackson.databind.JsonNode;
@@ -80,14 +81,33 @@ public class Views {
         return String.join(", ", list(json));
     }
 
+    /** 기록에 남은 모델 이름: 모델을 정하지 않으면 엔진 코드가 남는다. claude-cli:sonnet → Claude Code · sonnet */
+    public String model(String m) {
+        if (m == null) return "";
+        int i = m.indexOf(':');
+        String engine = LlmRouter.LABELS.get(i < 0 ? m : m.substring(0, i));
+        return engine == null ? m : engine + (i < 0 ? "" : " · " + m.substring(i + 1));
+    }
+
+    /** 내보내기 결과 */
+    public String exportLabel(String s) {
+        return switch (s == null ? "" : s) {
+            case Status.Export.PUSHED -> "올림";
+            case Status.Export.COMMITTED -> "커밋만 함";
+            case Status.Export.NO_CHANGE -> "바뀐 것 없음";
+            case Status.Export.FAILED -> "실패";
+            default -> s;
+        };
+    }
+
     public String statusLabel(String s) {
         if (s == null) return "";
         return switch (s) {
             case Status.Commit.PENDING -> "분석 대기";
             case Status.Commit.DONE -> "분석 완료";
             case Status.Commit.SKIPPED -> "분석 제외";
-            case Status.Commit.FAILED -> "실패";
-            case "SUPERSEDED" -> "대체됨";
+            case Status.Commit.FAILED -> "분석 실패";
+            case "SUPERSEDED" -> "사라진 커밋";
             case Status.Work.DRAFT -> "초안";
             case Status.Work.CONFIRMED -> "확정";
             default -> s;

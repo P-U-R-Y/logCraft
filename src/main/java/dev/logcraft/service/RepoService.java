@@ -166,7 +166,7 @@ public class RepoService {
             throw new IllegalArgumentException("참여 시작(" + r.periodStart + ")이 참여 종료(" + r.periodEnd + ")보다 늦습니다");
         }
         if (r.backfillFrom != null && r.backfillFrom.isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException("백필 시작일은 오늘이나 그 이전이어야 합니다");
+            throw new IllegalArgumentException("모으기 시작할 날짜는 오늘이나 그 이전이어야 합니다");
         }
         r.exportName = exportName(r.exportName, fallbackExportName, r.name);
     }

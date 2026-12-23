@@ -149,7 +149,7 @@ public class EffectService {
         List<Long> s = done.stream().map(r -> Math.max(0, Duration.between(r.gitCreatedAt, r.firstAnalyzedAt).toSeconds())).sorted().toList();
         long median = s.isEmpty() ? 0 : percentile(s, 50), p90 = s.isEmpty() ? 0 : percentile(s, 90);
         return noted(ratio("handsFree", "알아서 분석한 커밋", auto, done.size() + missed, "커밋", MIN_COMMITS,
-                "저장소를 등록한 뒤의 커밋이 버튼을 누르지 않고 분석까지 끝난 비율. 직접 눌렀거나 하루 넘게 끝나지 않은 것은 실패로 셈. 걸린 시간에는 PC 가 꺼져 있던 시간도 포함",
+                "저장소를 등록한 뒤의 커밋이 버튼을 누르지 않고 분석까지 끝난 비율. 직접 눌렀거나 하루 넘게 끝나지 않은 것은 실패로 셈. 걸린 시간에는 PC가 꺼져 있던 시간도 포함",
                 "누르지 않고 분석까지 완료", raw("manual", done.size() - auto, "missed", missed, "medianSeconds", median, "p90Seconds", p90)),
                 s.isEmpty() ? List.of() : List.of("가운데 값 " + span(median), "90%는 " + span(p90) + " 안에"));
     }
@@ -230,7 +230,7 @@ public class EffectService {
     /** 다음 단계로: 첫 번째 끝 → 두 번째 시작 → 두 번째 끝. @return 알릴 말 */
     public String nextStep(long id) {
         EffectTrial t = NotFoundException.require(mapper.trial(id), "시간 재기");
-        String side = t.toolTurn() ? "tool" : "manual", name = t.toolTurn() ? "logCraft 로" : "손으로";
+        String side = t.toolTurn() ? "tool" : "manual", name = t.toolTurn() ? "logCraft로" : "손으로";
         if (t.running() && Duration.between(t.toolTurn() ? t.toolStart : t.manualStart, OffsetDateTime.now()).compareTo(MAX_TRIAL) > 0) {
             // 끝내는 것을 잊은 값은 쓰지 않는다
             if ("FIRST".equals(t.step())) mapper.deleteTrial(id);
@@ -240,7 +240,7 @@ public class EffectService {
         switch (t.step()) {
             case "FIRST" -> {
                 mapper.stamp(id, side + "_end");
-                return name + " 정리한 시간을 적었습니다. 이제 같은 기간을 " + (t.toolFirst ? "손으로" : "logCraft 로") + " 정리하며 재세요";
+                return name + " 정리한 시간을 적었습니다. 이제 같은 기간을 " + (t.toolFirst ? "손으로" : "logCraft로") + " 정리하며 재세요";
             }
             case "READY" -> {
                 if (mapper.runningTrials() > 0) throw new IllegalStateException("이미 재고 있는 것이 있습니다. 먼저 끝내거나 지우세요");

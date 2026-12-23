@@ -68,6 +68,12 @@ function openHashTarget() {
 window.addEventListener('hashchange', openHashTarget);
 openHashTarget();
 
+// 좁은 화면에서는 메뉴를 옆으로 민다: 지금 메뉴가 가려져 있으면 보이는 곳까지 민다
+(function () {
+    const on = document.querySelector('.topbar nav a.on');
+    if (on) on.parentElement.scrollLeft = on.offsetLeft - on.parentElement.offsetLeft - 40;
+})();
+
 // 화면 테마 (시스템·밝게·어둡게): 서버 설정에 저장해 모든 화면·브라우저에 같게. 새로고침 없이 바꾸고 색이 부드럽게 넘어간다
 (function () {
     const form = document.querySelector('form.theme-switch');

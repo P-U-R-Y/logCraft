@@ -78,7 +78,7 @@ public class EnvironmentProbe {
         boolean claudeOk = cv != null && cv.matches("(?s).*\\d+\\.\\d+.*");
         tools.add(new Tool("claude-cli", "Claude Code", claudeOk,
                 claudeOk ? cv + " · " + safely("claude", claude::describeCommand) : "찾지 못함",
-                claudeOk ? "로그인 여부는 '연결 테스트'로 확인합니다" : "Claude Code 를 설치하고 터미널에서 claude 를 한 번 실행해 로그인하세요"));
+                claudeOk ? "로그인 여부는 '연결 테스트'로 확인합니다" : "Claude Code를 설치하고 터미널에서 claude를 한 번 실행해 로그인하세요"));
 
         String xv = safely("codex", codex::version);
         boolean codexInstalled = xv != null && xv.matches("(?s).*\\d+\\.\\d+.*");
@@ -86,19 +86,19 @@ public class EnvironmentProbe {
         boolean codexOk = codexInstalled && !Boolean.FALSE.equals(codexLogin);
         tools.add(new Tool("codex-cli", "Codex", codexOk,
                 !codexInstalled ? "찾지 못함" : xv + (Boolean.FALSE.equals(codexLogin) ? " · 로그인 안 됨" : " · 로그인됨"),
-                !codexInstalled ? "Codex CLI 를 설치하면 자동으로 찾습니다" : (codexOk ? "" : "터미널에서 codex login 으로 로그인하세요")));
+                !codexInstalled ? "Codex CLI를 설치하면 자동으로 찾습니다" : (codexOk ? "" : "터미널에서 codex login 으로 로그인하세요")));
 
         String key = app.llm().anthropic() == null ? null : app.llm().anthropic().apiKey();
         boolean keyOk = key != null && !key.isBlank();
         tools.add(new Tool("anthropic", "Anthropic API", keyOk,
                 keyOk ? "환경 변수 ANTHROPIC_API_KEY 있음 (값은 읽지 않음)" : "환경 변수 없음",
-                keyOk ? "API 사용량만큼 과금됩니다" : "API 키로 쓰려면 환경 변수 ANTHROPIC_API_KEY 를 지정하고 다시 실행하세요"));
+                keyOk ? "API 사용량만큼 과금됩니다" : "API 키로 쓰려면 환경 변수 ANTHROPIC_API_KEY를 지정하고 다시 실행하세요"));
 
         List<String> models = ollamaModels();
         boolean ollamaOk = !models.isEmpty();
         tools.add(new Tool("ollama", "Ollama (내 PC 모델)", ollamaOk,
                 ollamaOk ? "모델 " + String.join(", ", models.subList(0, Math.min(3, models.size()))) : "실행 중이 아님",
-                ollamaOk ? "코드가 PC 밖으로 나가지 않습니다" : "코드를 밖으로 보낼 수 없다면 Ollama 를 설치하고 모델을 받아 두세요"));
+                ollamaOk ? "코드가 PC 밖으로 나가지 않습니다" : "코드를 밖으로 보낼 수 없다면 Ollama를 설치하고 모델을 받아 두세요"));
 
         String rec = null;
         for (String e : PRIORITY) {
@@ -154,7 +154,7 @@ public class EnvironmentProbe {
         String commit = r.recommended();
         if (localOnlyForCode) {
             if (r.tool("ollama").map(Tool::available).orElse(false)) commit = "ollama";
-            else throw new IllegalStateException("코드를 PC 밖으로 보내지 않으려면 Ollama 가 필요합니다. Ollama 를 실행한 뒤 다시 시도하세요");
+            else throw new IllegalStateException("코드를 PC 밖으로 보내지 않으려면 Ollama가 필요합니다. Ollama를 실행한 뒤 다시 시도하세요");
         }
         v.put(RuntimeConfig.Keys.COMMIT_ENGINE, commit);
         if ("ollama".equals(commit) || "ollama".equals(r.recommended())) {

@@ -17,13 +17,13 @@
             <li><b>확정</b> — 내용이 맞으면 확정합니다. 확정한 작업만 문서의 '확정한 작업만' 옵션과 내보내기에 쓰입니다.</li>
             <li>필요하면 <b>주요 성과</b>나 <b>내보내기</b> 표시를 붙입니다.</li>
         </ol>
-        <table class="small" style="margin-top:8px">
-            <tr><th style="width:150px">버튼</th><th>하는 일</th><th>어디에 영향</th><th style="width:150px">되돌리기</th></tr>
-            <tr><td>확정 / 초안으로</td><td>내용을 검토했는지 표시합니다</td><td>문서 만들기의 '확정한 작업만', 내보내기(확정한 작업만 나감)</td><td>반대 버튼</td></tr>
-            <tr><td>주요 성과 표시 / 해제</td><td>내세울 만한 작업에 '주요 성과' 배지를 붙입니다</td><td>문서 만들기의 '주요 성과만', 문서를 쓸 때 AI가 더 비중 있게 다룸</td><td>해제</td></tr>
-            <tr><td>내보내기 포함 / 제외</td><td>정제본(회사명·주소 등 제거)을 내보내기 저장소에 올릴지 정합니다</td><td>내보내기 — <b>확정 + 포함</b>인 작업만 나갑니다</td><td>제외하면 다음 내보내기 때 그 파일도 지웁니다</td></tr>
-            <tr><td>다시 요약</td><td>커밋 분석과 질문의 답으로 문제·해결·결과·기술·영향을 AI가 다시 씁니다</td><td><b>직접 고친 문제·해결·결과는 새 요약으로 바뀝니다</b>. 작업당 LLM 1회</td><td>없음</td></tr>
-            <tr><td>합치기</td><td>같은 일로 나뉜 작업을 하나로 모읍니다. 커밋과 질문을 한 작업으로 옮기고 나머지는 지웁니다. 확정했거나 직접 고친 작업이 있으면 그 작업을, 없으면 맨 위 작업을 남깁니다</td><td>합친 뒤 '다시 요약'을 누르면 내용이 정리됩니다</td><td><b>되돌릴 수 없음</b></td></tr>
+        <table class="small stack" style="margin-top:8px">
+            <tr><th style="width:150px">버튼</th><th>하는 일</th><th>쓰이는 곳</th><th style="width:150px">되돌리기</th></tr>
+            <tr><td class="main">확정 / 초안으로</td><td>내용을 검토했는지 표시합니다</td><td data-label="쓰이는 곳">문서 만들기의 '확정한 작업만', 내보내기(확정한 작업만 나감)</td><td data-label="되돌리기">반대 버튼</td></tr>
+            <tr><td class="main">주요 성과 표시 / 해제</td><td>내세울 만한 작업에 '주요 성과' 배지를 붙입니다</td><td data-label="쓰이는 곳">문서 만들기의 '주요 성과만', 문서를 쓸 때 AI가 더 비중 있게 다룸</td><td data-label="되돌리기">해제</td></tr>
+            <tr><td class="main">내보내기 포함 / 제외</td><td>정제본(회사명·주소 등 제거)을 내보내기 저장소에 올릴지 정합니다</td><td data-label="쓰이는 곳">내보내기 — <b>확정 + 포함</b>인 작업만 나갑니다</td><td data-label="되돌리기">제외하면 다음 내보내기 때 그 파일도 지웁니다</td></tr>
+            <tr><td class="main">다시 요약</td><td>커밋 분석과 질문의 답으로 문제·해결·결과·기술·영향도를 AI가 다시 씁니다</td><td data-label="쓰이는 곳"><b>직접 고친 문제·해결·결과는 새 요약으로 바뀝니다</b>. 작업당 AI 호출 1회</td><td data-label="되돌리기">없음</td></tr>
+            <tr><td class="main">합치기</td><td>같은 일로 나뉜 작업을 하나로 모읍니다. 커밋과 질문을 한 작업으로 옮기고 나머지는 지웁니다. 확정했거나 직접 고친 작업이 있으면 그 작업을, 없으면 맨 위 작업을 남깁니다</td><td data-label="쓰이는 곳">합친 뒤 '다시 요약'을 누르면 내용이 정리됩니다</td><td data-label="되돌리기"><b>되돌릴 수 없음</b></td></tr>
         </table>
     </details>
 
@@ -34,7 +34,7 @@
 
     <details class="card" th:open="${!autoGroup}">
         <summary><b>지금 바로 묶기</b> <span class="muted small" th:if="${autoGroup}">— 누르지 않아도 커밋이 두 시간 잠잠하면 알아서 묶습니다</span></summary>
-        <p class="muted small">분석이 끝났고 아직 작업에 묶이지 않은 커밋을 AI 가 작업 단위로 묶고, 작업마다 요약과 보강 질문을 만듭니다. 다른 화면을 봐도 계속됩니다.</p>
+        <p class="muted small">분석이 끝났고 아직 작업에 묶이지 않은 커밋을 AI가 작업 단위로 묶고, 작업마다 요약과 보강 질문을 만듭니다. 다른 화면을 봐도 계속됩니다.</p>
         <form method="post" action="/work-items/suggest" class="row">
             <select name="repoId" style="width:auto" aria-label="묶을 저장소">
                 <option value="">모든 저장소</option>
@@ -79,30 +79,30 @@
                 <span class="group"><span class="muted small">AI</span>
                     <button type="submit" formaction="/work-items/bulk" name="action" value="summarize" data-min-selected="1"
                             data-confirm="고른 작업의 문제·해결·결과를 AI가 다시 씁니다. 직접 고친 내용은 새 요약으로 바뀝니다. 계속할까요?"
-                            title="커밋 분석과 질문의 답으로 요약을 다시 만듭니다 (작업당 LLM 1회)">다시 요약</button></span>
+                            title="커밋 분석과 질문의 답으로 요약을 다시 만듭니다 (작업당 AI 호출 1회)">다시 요약</button></span>
                 <span class="group"><span class="muted small">정리</span>
                     <button type="submit" data-min-selected="2"
                             data-confirm="고른 작업을 하나로 합칩니다. 확정했거나 직접 고친 작업(없으면 맨 위 작업)만 남고 나머지는 지워지며, 되돌릴 수 없습니다. 계속할까요?"
                             title="두 개 이상 고르면 확정했거나 직접 고친 작업(없으면 맨 위 작업)으로 커밋과 질문을 모읍니다">합치기</button></span>
             </div>
             <div class="empty" th:if="${#lists.isEmpty(items)}"><span th:if="${repoId != null or status != '' or q != ''}">조건에 맞는 작업이 없습니다. <a href="/work-items">조건 지우기</a></span><span th:unless="${repoId != null or status != '' or q != ''}">아직 작업이 없습니다. 분석이 끝난 커밋이 쌓이면 알아서 묶습니다.</span></div>
-            <table th:unless="${#lists.isEmpty(items)}">
-                <tr><th style="width:32px"><input type="checkbox" data-check-all="ids"></th><th>작업</th><th>저장소</th><th>기간</th><th>커밋</th><th>영향</th><th>상태</th><th>질문</th></tr>
+            <table th:unless="${#lists.isEmpty(items)}" class="stack">
+                <tr><th style="width:32px"><input type="checkbox" data-check-all="ids"></th><th>작업</th><th>저장소</th><th>기간</th><th>커밋</th><th>영향도</th><th>상태</th><th>질문</th></tr>
                 <tr th:each="w : ${items}">
-                    <td><input type="checkbox" name="ids" th:value="${w.id}"></td>
-                    <td>
+                    <td class="pickcell"><input type="checkbox" name="ids" th:value="${w.id}"></td>
+                    <td class="main">
                         <a th:href="@{/work-items/{id}(id=${w.id})}" th:text="${w.title}"></a>
                         <span class="muted small" th:text="'W' + ${w.id}"></span>
                         <span class="badge good" th:if="${w.resumeCandidate}">주요 성과</span>
                         <span class="badge" th:if="${w.exportable}">내보내기</span>
                         <span class="badge" th:if="${w.replacedCommits > 0}" title="커밋이 rebase·squash 병합 등으로 바뀌었습니다. 직접 남긴 내용은 그대로 보관합니다">커밋 바뀜</span>
                     </td>
-                    <td th:text="${w.repoName}"></td>
-                    <td class="small muted" th:text="${w.startedAt != null} ? ${@views.fmt(w.startedAt, 'yy.MM.dd')} + ' ~ ' + ${@views.fmt(w.endedAt, 'yy.MM.dd')} : '-'"></td>
-                    <td th:text="${w.commitCount}"></td>
-                    <td><span class="badge" th:if="${w.impact}" th:classappend="${w.impact}" th:text="${w.impact}"></span></td>
+                    <td class="name" th:text="${w.repoName}"></td>
+                    <td class="small muted nowrap" th:text="${w.startedAt != null} ? ${@views.fmt(w.startedAt, 'yy.MM.dd')} + ' ~ ' + ${@views.fmt(w.endedAt, 'yy.MM.dd')} : '-'"></td>
+                    <td data-label="커밋" th:text="${w.commitCount}"></td>
+                    <td data-label="영향도" th:classappend="${w.impact} ? '' : 'none'"><span class="badge" th:if="${w.impact}" th:classappend="${w.impact}" th:text="${w.impact}"></span></td>
                     <td><span class="badge" th:classappend="${w.status}" th:text="${@views.statusLabel(w.status)}"></span></td>
-                    <td><span class="chip" th:if="${w.openQuestions > 0}" th:text="${w.openQuestions} + '개'"></span></td>
+                    <td data-label="질문" th:classappend="${w.openQuestions > 0} ? '' : 'none'"><span class="chip" th:if="${w.openQuestions > 0}" th:text="${w.openQuestions} + '개'"></span></td>
                 </tr>
             </table>
             <div th:replace="~{layout :: pager(${pg}, '')}"></div>

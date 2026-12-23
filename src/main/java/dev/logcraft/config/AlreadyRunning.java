@@ -56,12 +56,12 @@ public final class AlreadyRunning implements ApplicationListener<ApplicationEnvi
             HttpResponse<String> open = send(http, port, token, "/api/open", HttpRequest.BodyPublishers.noBody());
             String theirs = group(VERSION, open.body());
             if (open.statusCode() == 200 && mine.equals(theirs)) {
-                return "logCraft 가 이미 켜져 있어 그 화면을 엽니다. 열리지 않으면 이 주소로 여세요 (한 번만 쓸 수 있음):\n  " + group(URL, open.body());
+                return "logCraft가 이미 켜져 있어 그 화면을 엽니다. 열리지 않으면 이 주소로 여세요 (한 번만 쓸 수 있음):\n  " + group(URL, open.body());
             }
             // /api/open 이 없는 1.13 이전 버전이거나, 업데이트했는데 예전 것이 아직 켜져 있음
             boolean logcraft = open.statusCode() == 200
                     || (open.statusCode() == 404 || open.statusCode() == 405) && send(http, port, token, "/api/status", null).body().contains("\"autoToday\"");
-            return logcraft ? OLD + "(" + (theirs == null ? "1.13 이전" : theirs) + ")의 logCraft 가 켜져 있습니다. 그 실행 창을 닫고 다시 실행하세요" : null;
+            return logcraft ? OLD + "(" + (theirs == null ? "1.13 이전" : theirs) + ")의 logCraft가 켜져 있습니다. 그 실행 창을 닫고 다시 실행하세요" : null;
         } catch (IOException e) {
             return null;   // 아무도 듣고 있지 않다
         } catch (InterruptedException e) {

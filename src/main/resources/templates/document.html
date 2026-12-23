@@ -6,25 +6,24 @@
 <main>
     <div th:replace="~{layout :: flash}"></div>
     <a href="/documents" class="small no-print">← 문서 목록</a>
-    <div class="row">
+    <div class="head">
         <h1 th:text="${d.title}"></h1>
-        <span class="spacer"></span>
         <form method="post" th:action="@{/documents/{id}/translate(id=${d.id})}" class="inline no-print" data-busy="옮기는 중…"
               title="지금 문서(직접 고친 내용 포함)를 그 언어로 옮긴 새 문서를 만듭니다. 원본은 그대로 둡니다">
-            <label class="sr-only" for="tr-lang">옮길 언어</label>
+            <label class="sr-only" for="tr-lang">번역할 언어</label>
             <select id="tr-lang" name="lang" style="width:auto">
                 <option th:each="l : ${languages}" th:if="${l.key != (d.lang ?: 'ko')}" th:value="${l.key}" th:text="${l.value}"></option>
             </select>
-            <button type="submit">로 옮기기</button>
+            <button type="submit">번역본 만들기</button>
         </form>
         <button type="button" data-copy="content" class="no-print">Markdown 복사</button>
     </div>
     <p class="lead no-print">
         <span th:text="${d.typeLabel()}"></span> ·
         <span th:text="${d.langLabel()}"></span> ·
-        <span th:text="${roleLabel}"></span> ·
-        <span th:text="${d.periodFrom != null} ? ${d.periodFrom} + ' ~ ' + ${d.periodTo} : '전체 기간'"></span> ·
-        <span class="small" th:text="${d.model}"></span>
+        <th:block th:unless="${#strings.isEmpty(roleLabel)}"><span th:text="'관점: ' + ${roleLabel}"></span> · </th:block>
+        <span th:text="${d.periodFrom != null} ? ${d.periodFrom} + ' ~ ' + ${d.periodTo} : '전체 기간'"></span>
+        <span class="small" th:if="${d.model}" th:text="'· ' + ${@views.model(d.model)}"></span>
     </p>
 
     <div class="grid">
@@ -46,7 +45,8 @@
             <div class="card">
                 <h2>근거 작업</h2>
                 <p class="muted small">문장 끝의 (근거: W번호)가 아래 작업입니다. 각 문장을 직접 설명할 수 있는지 확인하세요.</p>
-                <ul>
+                <p class="muted small" th:if="${#lists.isEmpty(sources)}">연결된 작업이 없습니다. 근거 작업을 지웠을 수 있습니다.</p>
+                <ul class="sources" th:unless="${#lists.isEmpty(sources)}">
                     <li th:each="w : ${sources}">
                         <a th:href="@{/work-items/{id}(id=${w.id})}" th:text="'W' + ${w.id} + ' ' + ${w.title}"></a>
                         <span class="badge" th:classappend="${w.status}" th:text="${@views.statusLabel(w.status)}"></span>
@@ -55,12 +55,12 @@
             </div>
             <!-- 내보내기를 쓰지 않으면 보이지 않는다 (표시만 남아 있으면 뺄 수 있게 보여 준다) -->
             <div class="card" id="export" th:if="${exportConfigured or d.exportable}">
-                <h2>내보내기 <span class="badge" th:classappend="${d.exportable} ? 'good'" th:text="${d.exportable} ? '포함' : '안 함'"></span></h2>
+                <h2>내보내기 <span class="badge" th:classappend="${d.exportable} ? 'good'" th:text="${d.exportable} ? '포함' : '제외'"></span></h2>
                 <p class="muted small" th:text="${d.exportable} ? '다음 내보내기 때 정제본이 내보내기 저장소에 올라갑니다.' : '표시한 문서만 정제해서 내보내기 저장소에 올립니다.'"></p>
                 <p class="small" th:if="${!d.exportable and draftSources > 0}">근거 작업 가운데 <b th:text="${draftSources}"></b>개가 아직 초안입니다. 내용을 먼저 확인하세요.</p>
                 <form method="post" th:action="@{/documents/{id}/exportable(id=${d.id})}">
                     <input type="hidden" name="value" th:value="${!d.exportable}">
-                    <button type="submit" th:text="${d.exportable} ? '내보내기에서 빼기' : '내보내기에 포함'"></button>
+                    <button type="submit" th:text="${d.exportable} ? '내보내기 제외' : '내보내기 포함'"></button>
                 </form>
             </div>
             <div class="card">

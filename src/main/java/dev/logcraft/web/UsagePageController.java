@@ -70,8 +70,8 @@ public class UsagePageController {
                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, RedirectAttributes ra) {
         return Flash.act(ra, "/usage#effect", () -> {
             return effect.toolFirst(effect.startTrial(repoId, from, to))
-                    ? "이번에는 logCraft 로 먼저 합니다. 작업을 확인·확정해 정리를 마친 뒤 '끝'을 누르세요"
-                    : "이번에는 손으로 먼저 합니다. logCraft 를 보지 말고 커밋 기록만으로 정리한 뒤 '끝'을 누르세요";
+                    ? "이번에는 logCraft로 먼저 합니다. 작업을 확인·확정해 정리를 마친 뒤 '끝'을 누르세요"
+                    : "이번에는 손으로 먼저 합니다. logCraft를 보지 말고 커밋 기록만으로 정리한 뒤 '끝'을 누르세요";
         });
     }
 

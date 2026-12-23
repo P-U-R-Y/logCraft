@@ -57,7 +57,7 @@ public class NoticeService {
             }
         }
         if (backup.lastError() != null) {
-            out.add(new Notice("DB 를 백업하지 못했습니다", backup.lastError() + " (30분마다 다시 시도합니다)", "/settings"));
+            out.add(new Notice("DB를 백업하지 못했습니다", backup.lastError() + " (30분마다 다시 시도합니다)", "/settings"));
         }
         return out;
     }

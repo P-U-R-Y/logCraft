@@ -497,7 +497,7 @@ public class ExportService {
                     + where + " 에서 git pull 로 직접 맞춘 뒤 다시 내보내세요. (원문: " + clip(msg) + ")";
         }
         if (isBehind(msg)) {
-            return "원격 저장소에 이 PC에 없는 커밋이 있어 push 가 거절됐습니다. " + where
+            return "원격 저장소에 이 PC에 없는 커밋이 있어 push가 거절됐습니다. " + where
                     + " 에서 git pull --rebase 후 다시 내보내세요. (원문: " + clip(msg) + ")";
         }
         if (msg.contains("has no upstream branch") || msg.contains("No configured push destination")) {
@@ -510,15 +510,15 @@ public class ExportService {
                     + " 로 가서 git fetch 를 한 번 실행해 'yes' 로 등록한 뒤 다시 내보내세요. (원문: " + clip(msg) + ")";
         }
         if (msg.contains("could not read Username") || msg.contains("terminal prompts disabled") || msg.contains("Authentication failed")) {
-            return "원격 저장소가 로그인을 요구합니다. logCraft 는 로그인 창을 띄우지 않으므로, PowerShell 에서 " + where
-                    + " 로 가서 git push 를 한 번 해 로그인 정보를 저장하거나 SSH 주소(git@github.com:…)를 쓰세요. (원문: " + clip(msg) + ")";
+            return "원격 저장소가 로그인을 요구합니다. logCraft는 로그인 창을 띄우지 않으므로, PowerShell 에서 " + where
+                    + " 로 가서 git push를 한 번 해 로그인 정보를 저장하거나 SSH 주소(git@github.com:…)를 쓰세요. (원문: " + clip(msg) + ")";
         }
         if (msg.contains("Permission denied") || msg.contains("denied to") || msg.contains("publickey") || msg.contains("write access") || msg.contains("403")) {
             return "GitHub 이 push 권한을 거절했습니다. 배포 키(deploy key)라면 'Allow write access' 로 등록했는지, SSH 키가 맞는지 확인하세요. (원문: "
                     + clip(msg) + ")";
         }
         if (msg.contains("Could not resolve host") || msg.contains("Connection timed out") || msg.contains("unable to access")) {
-            return "GitHub 에 연결하지 못했습니다. 네트워크(회사 방화벽·VPN)를 확인하세요. 커밋은 PC에 남아 있어 다음 내보내기 때 함께 올라갑니다. (원문: "
+            return "GitHub에 연결하지 못했습니다. 네트워크(회사 방화벽·VPN)를 확인하세요. 커밋은 PC에 남아 있어 다음 내보내기 때 함께 올라갑니다. (원문: "
                     + clip(msg) + ")";
         }
         return msg;
@@ -556,7 +556,7 @@ public class ExportService {
             throw new IOException("git " + args[0] + " 이(가) " + timeout + "초 안에 끝나지 않아 멈췄습니다. "
                     + (network ? "네트워크나 인증(SSH 키·로그인)이 응답하지 않았을 수 있습니다" : "저장소가 다른 작업에 잠겨 있을 수 있습니다"), e);
         } catch (CliProcess.StartFailed e) {
-            throw new IOException("git 을 실행하지 못했습니다. Git 이 설치돼 있고 PATH 에 있는지 확인하세요", e);
+            throw new IOException("git을 실행하지 못했습니다. Git 이 설치돼 있고 PATH에 있는지 확인하세요", e);
         }
         if (!r.ok()) {
             String detail = (r.stderr() + "\n" + r.stdout()).trim();

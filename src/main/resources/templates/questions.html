@@ -28,7 +28,7 @@
                 <label class="check small" style="margin:2px 0 0"><input type="checkbox" name="skip" th:value="${n.id}"> 모름 — 다시 묻지 않기</label>
             </div>
         </div>
-        <div class="card row" style="position:sticky;bottom:12px">
+        <div class="card row savebar" style="position:sticky;bottom:12px">
             <label class="check" style="margin:0"><input type="checkbox" name="resummarize" value="true" checked> 답한 작업은 바로 다시 요약 (백그라운드)</label>
             <span class="spacer"></span>
             <span class="muted small" th:text="'남은 질문 ' + ${count} + '개'"></span>

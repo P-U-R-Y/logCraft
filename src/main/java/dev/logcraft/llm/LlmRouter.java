@@ -106,8 +106,18 @@ public class LlmRouter {
         }
     }
 
+    /** 화면에 보이는 엔진 이름 */
+    public static final Map<String, String> LABELS = Map.of(
+            "claude-cli", "Claude Code", "codex-cli", "Codex", "anthropic", "Anthropic API",
+            "ollama", "Ollama (내 PC 모델)", "mock", "mock (테스트용 가짜 응답)", "demo", "데모 엔진");
+
+    private static String label(String engine) {
+        return LABELS.getOrDefault(engine, engine);
+    }
+
     public String describe() {
-        return "커밋 분석: " + cfg.commitEngine() + " / 작성·비서: " + cfg.writerEngine();
+        String commit = label(cfg.commitEngine()), writer = label(cfg.writerEngine());
+        return commit.equals(writer) ? commit : commit + " (커밋 분석), " + writer + " (나머지)";
     }
 
     public record Result(String text, String model) {}

@@ -135,8 +135,8 @@ public class DocumentPageController {
     public String setExportable(@PathVariable long id, @RequestParam boolean value, RedirectAttributes ra) {
         return Flash.act(ra, "/documents/" + id, () -> {
             int replaced = documents.setExportable(id, value);
-            if (!value) return "내보내기에서 뺐습니다. 이미 올라간 파일은 다음 내보내기 때 지웁니다";
-            return "내보내기에 넣었습니다. 다음 내보내기 때 정제해서 올립니다"
+            if (!value) return "내보내기에서 제외했습니다. 이미 올라간 파일은 다음 내보내기 때 지웁니다";
+            return "내보내기에 포함했습니다. 다음 내보내기 때 정제해서 올립니다"
                     + (replaced > 0 ? " (같은 종류·기간의 예전 문서 대신 이 문서가 나갑니다)" : "");
         });
     }

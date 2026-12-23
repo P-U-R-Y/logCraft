@@ -5,7 +5,7 @@ public enum LlmTask {
     COMMIT_ANALYSIS(true, "커밋 분석"),
     WORK_GROUPING(false, "작업 묶기"),
     WORK_SUMMARY(false, "작업 요약"),
-    DOCUMENT(false, "문서 생성"),
+    DOCUMENT(false, "문서 만들기"),
     ASSISTANT(false, "AI 비서"),
     SANITIZE(false, "내보내기 정제"),
     /** 설정 도우미: 문서 종류 초안, 정제할 이름 찾기 */

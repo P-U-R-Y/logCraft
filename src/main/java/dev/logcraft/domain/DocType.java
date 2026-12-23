@@ -45,6 +45,6 @@ public final class DocType {
 
     /** 문서에 저장된 '강조할 관점'을 화면용으로 */
     public static String focusLabel(String focus) {
-        return focus == null || focus.isBlank() ? "관점 지정 없음" : focus;
+        return focus == null || focus.isBlank() ? "" : focus;
     }
 }

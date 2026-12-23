@@ -72,7 +72,7 @@ public final class H2VersionGuard {
                                 + "새 버전에서 열리지 않으면, H2 " + previous + " 를 쓰는 logCraft 버전으로 되돌려 실행하세요.\n",
                         StandardCharsets.UTF_8);
             }
-            log.warn("H2 버전이 {} → {} 로 바뀌었습니다. DB 를 열기 전에 원본을 복사해 두었습니다: {}", previous, current, target);
+            log.warn("H2 버전이 {} → {} 로 바뀌었습니다. DB를 열기 전에 원본을 복사해 두었습니다: {}", previous, current, target);
             return new Result(previous, current, target);
         } catch (IOException e) {
             // 복사하지 못한 채 열면 되돌릴 방법이 없다: 여기서 멈춘다

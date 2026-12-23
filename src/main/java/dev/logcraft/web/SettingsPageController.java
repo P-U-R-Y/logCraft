@@ -27,11 +27,6 @@ import java.util.Map;
 @Controller
 public class SettingsPageController {
 
-    /** 화면에 보이는 엔진 이름 */
-    static final Map<String, String> ENGINE_LABELS = Map.of(
-            "claude-cli", "Claude Code", "codex-cli", "Codex", "anthropic", "Anthropic API",
-            "ollama", "Ollama (내 PC 모델)", "mock", "mock (테스트용 가짜 응답)", "demo", "데모 엔진");
-
     private final SettingsService settings;
     private final AiAssistService assist;
     private final EnvironmentProbe probe;
@@ -65,7 +60,7 @@ public class SettingsPageController {
         m.addAttribute("security", v.security());
         m.addAttribute("cfg", cfg);
         m.addAttribute("engines", cfg.engines());
-        m.addAttribute("engineLabels", ENGINE_LABELS);
+        m.addAttribute("engineLabels", LlmRouter.LABELS);
         m.addAttribute("probe", probe.report(false));
         m.addAttribute("backups", backup.list());
         m.addAttribute("backupDir", backup.directory().toString());
@@ -153,7 +148,7 @@ public class SettingsPageController {
     public String llmTest(RedirectAttributes ra) {
         return Flash.act(ra, "/settings", () -> {
             LlmRouter.Result r = settings.testConnection();
-            return "LLM 응답: " + (r.text().length() > 100 ? r.text().substring(0, 100) : r.text()) + " (" + r.model() + ")";
+            return "AI 응답: " + (r.text().length() > 100 ? r.text().substring(0, 100) : r.text()) + " (" + r.model() + ")";
         });
     }
 
@@ -164,7 +159,7 @@ public class SettingsPageController {
             cfg.save(Map.of(RuntimeConfig.Keys.AUTOSTART_ASKED, "true"));   // 다시 묻지 않는다
             if (!on && !autoStart.enabled()) return "알겠습니다. 필요하면 설정 화면에서 켤 수 있습니다";
             autoStart.set(on);
-            return on ? "이제 PC 에 로그인하면 logCraft 가 작은 창으로 켜집니다. 화면은 run.bat 이나 즐겨찾기로 여세요" : "자동 시작을 껐습니다";
+            return on ? "이제 PC에 로그인하면 logCraft가 작은 창으로 켜집니다. 화면은 run.bat 이나 즐겨찾기로 여세요" : "자동 시작을 껐습니다";
         });
     }
 

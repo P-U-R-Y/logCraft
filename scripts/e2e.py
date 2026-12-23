@@ -216,9 +216,9 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
             pg.select_option("#tr-lang", "ja")
             with pg.expect_navigation():
                 pg.click("form[action$='/translate'] button")
-            ok("문서 옮기기", wait_until(lambda: jobs_idle() and (pg.reload() or True)
+            ok("문서 번역본 만들기", wait_until(lambda: jobs_idle() and (pg.reload() or True)
                                          and pg.locator(".job a:has-text('결과 보기')").count() > 0, 30))
-        step("문서 옮기기", _s5)
+        step("문서 번역본 만들기", _s5)
 
         def _s6():
             pg.goto(base + "/work-items")
@@ -239,14 +239,14 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
             pg.wait_for_selector("#export")
             with pg.expect_navigation():
                 pg.click("#export button")
-            ok("문서 내보내기 표시", "빼기" in pg.locator("#export button").inner_text(), pg.locator("#export").inner_text())
+            ok("문서 내보내기 표시", "제외" in pg.locator("#export button").inner_text(), pg.locator("#export").inner_text())
             pg.goto(base + "/settings")
             with pg.expect_navigation():
                 pg.click("button:has-text('지금 내보내기')")
 
             def pushed():
                 pg.goto(base + "/settings")
-                return pg.locator(".badge", has_text="PUSHED").count() > 0
+                return pg.locator(".badge", has_text="올림").count() > 0
             ok("내보내기 + push", wait_until(pushed, 60))
             if remote is not None:
                 files = git("--git-dir", str(remote), "ls-tree", "-r", "--name-only", "main")
@@ -313,11 +313,35 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
             pg.goto(base + "/repos?page=2")
             pg.locator(".repo summary").first.click()
             with pg.expect_navigation():
-                pg.click(".repo details[open] button:has-text('비활성으로')")
+                pg.click(".repo details[open] button:has-text('비활성화')")
             ok("저장소 목록 쪽 나누기·보던 쪽 유지", pg.url.endswith("/repos?page=2") and pg.locator(".repo").count() == 6, pg.url)
             pg.check("#selected [data-check-all]")
             ok("고른 개수 표시", pg.locator("#selected [data-selected-count]").inner_text() == "6개 고름")
         step("저장소 한 번에 등록", _bulk)
+
+        def _layout():
+            # 띄어쓰기 없는 긴 이름이 칸을 밀어내면 화면이 옆으로 넘친다 (넓은 화면에서도 생겼다)
+            long = "OrderSearchConditionRepositoryImplementationWithCoveringIndexAndPagination"
+            pg.goto(base + "/work-items/1")
+            pg.fill("input[name=title]", long)
+            with pg.expect_navigation():
+                pg.click("form[data-guard] button.primary")
+            pg.goto(base + "/documents/1")
+            pg.evaluate("document.querySelectorAll('main details').forEach(d => d.open = true)")
+            pg.fill("textarea[name=contentMd]", f"## {long}\n\n`{long}.{long}`\n\n| 항목 | 값 |\n| --- | --- |\n| {long} | {long} |")
+            with pg.expect_navigation():
+                pg.click("form:has(textarea[name=contentMd]) button.primary")
+            wide = []
+            for w in (1280, 1024, 768, 390):
+                pg.set_viewport_size({"width": w, "height": 900})
+                for path in ["/", "/repos", "/timeline", "/work-items", "/work-items/1", "/questions", "/documents", "/documents/1", "/usage", "/settings"]:
+                    pg.goto(base + path)
+                    over = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                    if over > 0:
+                        wide.append(f"{path} {w}px +{over}")
+            pg.set_viewport_size({"width": 1280, "height": 720})
+            ok("긴 이름에도 화면이 옆으로 넘치지 않음", not wide, wide[:4])
+        step("화면 넘침", _layout)
         browser.close()
 
     ok("콘솔 오류 없음", not errs, errs[:2])

@@ -24,7 +24,7 @@ public class DataFolderService {
                     + "run.bat --logcraft.home=옮긴폴더 로 실행하세요.";
         }
         if (r.access() == Access.OPEN) {
-            return "데이터 폴더를 이 PC 의 다른 사용자도 열 수 있습니다 (" + String.join(", ", r.others()) + "). "
+            return "데이터 폴더를 이 PC의 다른 사용자도 열 수 있습니다 (" + String.join(", ", r.others()) + "). "
                     + "설정 → 데이터 폴더에서 확인하세요.";
         }
         return null;

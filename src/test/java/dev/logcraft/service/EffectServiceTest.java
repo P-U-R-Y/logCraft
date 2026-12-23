@@ -250,7 +250,7 @@ class EffectServiceTest {
         assertThat(mapper.trial(first).commits).isEqualTo(5);
         assertThat(mapper.trial(first).toolFirst).isFalse();
         assertThatThrownBy(() -> effect.startTrial(1L, from, to)).hasMessageContaining("이미 재고 있는");
-        assertThat(effect.nextStep(first)).contains("손으로 정리한 시간").contains("logCraft 로 정리하며");
+        assertThat(effect.nextStep(first)).contains("손으로 정리한 시간").contains("logCraft로 정리하며");
         assertThat(mapper.trial(first).step()).isEqualTo("READY");
         effect.nextStep(first);
         jdbc.update("UPDATE effect_trial SET tool_start = DATEADD(HOUR, -5, CURRENT_TIMESTAMP)");
@@ -267,7 +267,7 @@ class EffectServiceTest {
         long second = effect.startTrial(1L, to.plusDays(1), to.plusDays(30));
         assertThat(mapper.trial(second).toolFirst).as("두 번째는 logCraft 먼저").isTrue();
         assertThat(mapper.trial(second).manualStart).isNull();
-        assertThat(effect.nextStep(second)).contains("logCraft 로 정리한 시간").contains("손으로 정리하며");
+        assertThat(effect.nextStep(second)).contains("logCraft로 정리한 시간").contains("손으로 정리하며");
         effect.nextStep(second);
         effect.nextStep(second);
         assertThat(mapper.trial(second).done()).isTrue();

@@ -25,7 +25,7 @@ public class H2VersionFailureAnalyzer implements FailureAnalyzer, Ordered {
         String last = dbBase == null ? null : H2VersionGuard.lastOpened(dbBase);
         String now = H2VersionGuard.current();
         String description = "DB 파일을 지금 H2 버전(" + now + ")으로 열 수 없습니다"
-                + (last != null && !last.equals(now) ? ". 이 DB 는 H2 " + last + " 로 만들어졌습니다" : "")
+                + (last != null && !last.equals(now) ? ". 이 DB는 H2 " + last + " 로 만들어졌습니다" : "")
                 + (dbBase != null ? " (" + dbBase + ".mv.db)" : "") + ".\n원인: " + firstLine(cause.getMessage());
         String home = System.getProperty("logcraft.home");
         String copy = home != null && last != null && !last.equals(now)

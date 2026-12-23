@@ -5,7 +5,7 @@
 <header th:replace="~{layout :: nav}"></header>
 <main>
     <div th:replace="~{layout :: flash}"></div>
-    <div class="row">
+    <div class="head">
         <div>
             <a href="/work-items" class="small">← 작업 목록</a>
             <h1 th:text="${w.title}"></h1>
@@ -16,14 +16,15 @@
                 <span class="badge" th:classappend="${w.status}" th:text="${@views.statusLabel(w.status)}"></span>
             </p>
         </div>
-        <span class="spacer"></span>
-        <form class="inline" method="post" th:action="@{/work-items/{id}/summarize(id=${w.id})}" data-confirm="문제·해결·결과를 AI가 다시 씁니다. 직접 고친 내용은 새 요약으로 바뀝니다. 계속할까요?"><button type="submit" title="커밋 분석과 질문의 답으로 요약을 다시 만듭니다 (LLM 1회)">다시 요약</button></form>
+        <div class="row">
+        <form class="inline" method="post" th:action="@{/work-items/{id}/summarize(id=${w.id})}" data-confirm="문제·해결·결과를 AI가 다시 씁니다. 직접 고친 내용은 새 요약으로 바뀝니다. 계속할까요?"><button type="submit" title="커밋 분석과 질문의 답으로 요약을 다시 만듭니다 (AI 호출 1회)">다시 요약</button></form>
         <a class="btn" th:if="${nextDraft != null}" th:href="@{/work-items/{id}(id=${nextDraft})}" title="확정하지 않고 다음 초안을 봅니다">건너뛰기</a>
-        <form class="inline" method="post" th:action="@{/work-items/{id}/confirm(id=${w.id})}">
+        <form class="row" method="post" th:action="@{/work-items/{id}/confirm(id=${w.id})}">
             <input type="hidden" name="value" th:value="${!w.confirmed}">
             <button type="submit" th:classappend="${!w.confirmed and nextDraft == null} ? 'primary'" th:text="${w.confirmed} ? '초안으로 되돌리기' : '확정'"></button>
             <button type="submit" class="primary" name="next" value="true" th:if="${nextDraft != null}" title="확정하고 이어서 확인할 초안을 엽니다">확정하고 다음 초안 →</button>
         </form>
+        </div>
     </div>
 
     <div class="card" th:if="${w.replacedCommits > 0}">
@@ -44,14 +45,14 @@
                     <label style="margin-top:10px">결과 (수치는 실제 측정값만)</label><textarea name="result" th:text="${w.result}"></textarea>
                     <div class="form-grid" style="margin-top:10px">
                         <div><label>기술 (쉼표로 구분)</label><input type="text" name="techStack" th:value="${@views.csv(w.techStack)}"></div>
-                        <div><label>영향</label>
+                        <div><label>영향도</label>
                             <select name="impact">
                                 <option value="">-</option>
                                 <option th:each="x : ${ {'상','중','하'} }" th:value="${x}" th:text="${x}" th:selected="${x == w.impact}"></option>
                             </select></div>
                         <div>
                             <div class="check"><input type="checkbox" name="resumeCandidate" id="rc" th:checked="${w.resumeCandidate}"><label for="rc" style="margin:0" title="문서 만들기의 '주요 성과만'으로 골라 쓸 수 있습니다">주요 성과</label></div>
-                            <div class="check"><input type="checkbox" name="exportable" id="ex" th:checked="${w.exportable}"><label for="ex" style="margin:0" title="정제본을 내보내기 저장소에 올립니다">내보내기에 포함 (확정한 작업만 나감)</label></div>
+                            <div class="check"><input type="checkbox" name="exportable" id="ex" th:checked="${w.exportable}"><label for="ex" style="margin:0" title="정제본을 내보내기 저장소에 올립니다">내보내기 포함 (확정한 작업만 나감)</label></div>
                         </div>
                     </div>
                     <button type="submit" class="primary" style="margin-top:10px">저장</button>
@@ -65,7 +66,7 @@
                         <span class="muted small" th:text="${@views.fmt(c.committedAt, 'yyyy-MM-dd')}"></span>
                         <code class="muted" th:text="${c.shortHash()}"></code>
                         <span class="title" th:text="${c.firstLine()}"></span>
-                        <span class="badge" th:if="${c.summaryStatus == 'SUPERSEDED'}">대체됨</span>
+                        <span class="badge" th:if="${c.summaryStatus == 'SUPERSEDED'}" title="rebase·squash 병합 등으로 브랜치에서 사라졌습니다">사라진 커밋</span>
                         <span class="spacer"></span>
                         <form class="inline" method="post" th:action="@{/work-items/{id}/detach(id=${w.id})}">
                             <input type="hidden" name="hash" th:value="${c.hash}">
@@ -81,7 +82,7 @@
         <aside>
             <div class="card">
                 <h2>보강 질문</h2>
-                <p class="muted small">한두 줄로 답하면 '다시 요약' 때 결과와 문서 문장에 반영됩니다. 모르면 비워 두세요.</p>
+                <p class="muted small">한두 줄로 답하면 '다시 요약' 때 결과와 문서 문장에 반영됩니다. 모르면 비워 두거나 지우세요.</p>
                 <div th:if="${#lists.isEmpty(notes)}" class="muted small">질문이 없습니다.</div>
                 <div th:each="n : ${notes}" style="margin-bottom:14px">
                     <div style="font-weight:600"><span th:text="${n.question}"></span> <span class="badge" th:if="${n.dismissedAt != null and !n.answered}">모름</span></div>

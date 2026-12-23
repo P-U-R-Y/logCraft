@@ -10,7 +10,7 @@
         같은 내용이 두 번 올라가지는 않습니다. 아래 표시로 이번에 실제로 바뀌는 파일을 확인하세요.</p>
 
     <div class="empty card" th:if="${#lists.isEmpty(files)}">
-        내보낼 것이 없습니다. 작업을 '확정'하고 '내보내기 포함'으로 표시하거나, 문서를 열어 '내보내기에 포함'을 누르세요.
+        내보낼 것이 없습니다. 작업을 '확정'하고 '내보내기 포함'으로 표시하거나, 문서를 열어 '내보내기 포함'을 누르세요.
     </div>
 
     <div class="card" th:unless="${#lists.isEmpty(files)}">
@@ -25,12 +25,12 @@
             <p th:if="${changes == 0}" class="flash ok" style="margin:8px 0 0">
                 바뀐 내용이 없습니다. 지금 내보내도 <b>새 커밋을 만들지 않습니다</b> (같은 내용이 중복으로 올라가지 않음).</p>
             <p th:if="${changes > 0}" style="margin:8px 0 0">
-                <span th:text="${changes}">0</span>개 파일만 바뀐 채로 <code th:text="${exportPath}"></code> 에 커밋됩니다. 나머지는 손대지 않습니다.</p>
+                <span th:text="${changes}">0</span>개 파일만 바뀐 채로 <code th:text="${exportPath}"></code>에 커밋됩니다. 나머지는 손대지 않습니다.</p>
         </th:block>
         <p th:unless="${compared}" class="muted">
             내보내기 저장소를 아직 정하지 않았거나 git 저장소가 아니어서, 무엇이 바뀌는지 비교하지 못했습니다.
             <a href="/settings#runtime">설정 → 고급 설정</a>에서 내보내기 저장소 위치를 정하면 비교해 보여 줍니다.</p>
-        <p class="muted small" style="margin-top:8px">규칙 정제까지 적용한 결과입니다. 설정에서 'LLM 으로 한 번 더 일반화'를 켰다면 실제 문장은 조금 달라질 수 있습니다.
+        <p class="muted small" style="margin-top:8px">규칙 정제까지 적용한 결과입니다. 설정에서 'AI로 한 번 더 일반화'를 켰다면 실제 문장은 조금 달라질 수 있습니다.
             회사 정보가 남아 있으면 정제 규칙을 추가하세요.</p>
     </div>
 
@@ -48,7 +48,7 @@
         <p th:if="${f.status().name() == 'DELETE'}" class="muted small" style="margin-top:8px">
             내보내기를 끄거나 지운 작업·문서의 파일이라 저장소에서도 지웁니다.</p>
         <div th:unless="${#lists.isEmpty(f.diff())}" style="margin-top:8px">
-            <p class="small muted" style="margin:0 0 4px" th:text="${llmRewrite} ? '원본(정제 후)에서 바뀐 줄 — LLM 이 다시 쓰므로 실제 문장은 조금 다를 수 있습니다' : '이번에 바뀌는 줄'">이번에 바뀌는 줄</p>
+            <p class="small muted" style="margin:0 0 4px" th:text="${llmRewrite} ? '원본(정제 후)에서 바뀐 줄 — AI가 다시 쓰므로 실제 문장은 조금 다를 수 있습니다' : '이번에 바뀌는 줄'">이번에 바뀌는 줄</p>
             <pre class="diff"><span th:each="l : ${f.diff()}" th:class="${l.startsWith('+')} ? 'add' : 'del'" th:text="${l} + '&#10;'"></span></pre>
         </div>
         <p th:if="${f.status().name() == 'CHANGED' and #lists.isEmpty(f.diff())}" class="muted small" style="margin-top:8px">
