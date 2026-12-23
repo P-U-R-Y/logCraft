@@ -1,7 +1,11 @@
 package dev.logcraft.web;
 
 import dev.logcraft.support.UserMessages;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.net.URI;
 
 /**
  * 화면 컨트롤러의 '처리하고 결과 알리기' 도우미.
@@ -25,7 +29,25 @@ public final class Flash {
         } catch (Exception e) {
             ra.addFlashAttribute("error", UserMessages.of(e));
         }
-        return "redirect:" + redirect;
+        return "redirect:" + keepView(redirect);
+    }
+
+    /**
+     * 목록에서 버튼을 눌렀을 때 보던 조건(검색·필터·쪽)을 그대로 두고 돌아간다.
+     * 같은 화면에서 온 요청일 때만 Referer 의 질의 부분을 붙인다 (이 서버가 아닌 주소로는 가지 않는다)
+     */
+    public static String keepView(String redirect) {
+        if (redirect.contains("?") || !(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes a)) return redirect;
+        String referer = a.getRequest().getHeader("Referer");
+        if (referer == null) return redirect;
+        try {
+            URI u = URI.create(referer);
+            int hash = redirect.indexOf('#');
+            String path = hash < 0 ? redirect : redirect.substring(0, hash), anchor = hash < 0 ? "" : redirect.substring(hash);
+            return u.getRawQuery() != null && path.equals(u.getRawPath()) ? path + "?" + u.getRawQuery() + anchor : redirect;
+        } catch (IllegalArgumentException e) {
+            return redirect;
+        }
     }
 
     /** 다른 사이트로 가는 redirect 를 막는다: 이 서버 안 경로(/...)만, 아니면 fallback */

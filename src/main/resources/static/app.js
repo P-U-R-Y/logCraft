@@ -33,7 +33,8 @@ document.addEventListener('submit', (e) => {
 });
 
 // 뒤로 가기로 돌아왔을 때 잠긴 버튼을 풀어 둔다
-window.addEventListener('pageshow', () => {
+window.addEventListener('pageshow', unlockForms);
+function unlockForms() {
     document.querySelectorAll('form[data-sending]').forEach((f) => {
         delete f.dataset.sending;
         f.querySelectorAll('button[disabled]').forEach((b) => {
@@ -42,7 +43,7 @@ window.addEventListener('pageshow', () => {
         });
     });
     document.querySelectorAll('form[data-selection]').forEach(updateSelection);
-});
+}
 
 document.addEventListener('keydown', (e) => {
     const t = e.target;
@@ -184,29 +185,60 @@ document.querySelectorAll('[data-copy]').forEach((b) => {
     });
 });
 
-// 표 머리의 '모두 선택' 체크박스: data-check-all="paths" → name=paths 인 체크박스 전체
+// 체크박스는 form 속성으로 다른 곳의 폼에 붙을 수 있어, 폼 안쪽이 아니라 form.elements 에서 찾는다
+function boxesOf(form, name) {
+    return [...form.elements].filter((c) => c.type === 'checkbox' && c.name === name);
+}
+
+// '모두 선택' 체크박스: data-check-all="paths" → 같은 폼의 name=paths 체크박스 중 지금 보이는 것
 document.querySelectorAll('[data-check-all]').forEach((all) => {
     all.addEventListener('change', () => {
-        const name = all.getAttribute('data-check-all');
-        all.closest('form').querySelectorAll('input[type=checkbox][name="' + name + '"]').forEach((c) => {
-            if (!c.disabled) c.checked = all.checked;
+        boxesOf(all.form, all.getAttribute('data-check-all')).forEach((c) => {
+            if (!c.disabled && c.offsetParent) c.checked = all.checked;
         });
-        all.closest('form').dispatchEvent(new Event('change'));
+        updateSelection(all.form);
     });
 });
 
-// 고른 개수에 따라 버튼을 켜고 끈다: <form data-selection="ids"> 안의 data-min-selected="2" 버튼, data-selected-count 표시
+// 고른 개수에 따라 버튼을 켜고 끈다: <form data-selection="ids"> 와 data-min-selected="2" 버튼, data-selected-count 표시
 function updateSelection(form) {
-    const name = form.getAttribute('data-selection');
-    const n = form.querySelectorAll('input[type=checkbox][name="' + name + '"]:checked').length;
-    form.querySelectorAll('[data-selected-count]').forEach((el) => (el.textContent = n ? n + '개 고름' : '작업을 고르세요'));
+    const boxes = boxesOf(form, form.getAttribute('data-selection'));
+    const n = boxes.filter((c) => c.checked).length;
+    form.querySelectorAll('[data-selected-count]').forEach((el) => (el.textContent = n ? n + '개 고름' : form.getAttribute('data-selection-empty')));
     form.querySelectorAll('[data-min-selected]').forEach((b) => {
         b.disabled = n < Number(b.getAttribute('data-min-selected'));
     });
+    form.querySelectorAll('[data-check-all]').forEach((all) => {
+        const usable = boxes.filter((c) => !c.disabled && c.offsetParent), on = usable.filter((c) => c.checked).length;
+        all.checked = usable.length > 0 && on === usable.length;
+        all.indeterminate = on > 0 && on < usable.length;
+    });
 }
-document.querySelectorAll('form[data-selection]').forEach((form) => {
-    form.addEventListener('change', () => updateSelection(form));
-    updateSelection(form);
+document.querySelectorAll('form[data-selection]').forEach(updateSelection);
+document.addEventListener('change', (e) => {
+    if (e.target.form && e.target.form.hasAttribute('data-selection')) updateSelection(e.target.form);
+});
+
+// 표를 바로 거르기: data-filter="표 id" 입력칸. 고른 것은 거르는 동안에도 그대로 남는다
+document.querySelectorAll('[data-filter]').forEach((input) => {
+    input.addEventListener('input', () => {
+        const q = input.value.trim().toLowerCase();
+        document.querySelectorAll('#' + input.getAttribute('data-filter') + ' tbody tr').forEach((tr) => {
+            tr.hidden = !tr.textContent.toLowerCase().includes(q);
+        });
+        if (input.form) updateSelection(input.form);
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); }); // 거르다가 등록되지 않게
+});
+
+// 적던 내용을 저장하지 않고 다른 화면으로 넘어가면 브라우저가 한 번 묻는다
+document.querySelectorAll('form[data-guard]').forEach((form) => {
+    window.addEventListener('beforeunload', (e) => {
+        if (!form.dataset.sending && [...form.querySelectorAll('textarea, input[type=text]')].some((t) => t.value.trim() !== t.defaultValue.trim())) {
+            e.preventDefault();
+            setTimeout(unlockForms, 300); // '머무르기'를 골랐을 때만 실행된다: 누른 버튼을 다시 쓸 수 있게
+        }
+    });
 });
 
 // 화면 위쪽 진행 표시 + '지금 상태' 숫자 실시간 갱신 (모든 화면 공통)
@@ -308,6 +340,12 @@ document.querySelectorAll('form[data-selection]').forEach((form) => {
             lastStatus[j.id] = j.status;
         });
         if (justFinished && ['/work-items', '/documents', '/timeline', '/usage'].includes(location.pathname)) {
+            location.reload();
+            return;
+        }
+        // 저장소 목록은 펼쳐서 고치는 중이거나 고르는 중이면 그대로 둔다
+        if (justFinished && location.pathname === '/repos' && !location.search.includes('discover=') &&
+            !document.querySelector('.repo details[open], .repo input:checked')) {
             location.reload();
             return;
         }

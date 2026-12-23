@@ -25,6 +25,7 @@ import org.springframework.stereotype.Component;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -82,28 +83,45 @@ public class GitScanner {
     private static final Set<String> SKIP_DIRS = Set.of("node_modules", "target", "build", "dist", "out", "bin",
             "obj", ".idea", ".gradle", ".vscode", "vendor", "__pycache__");
 
-    /** 상위 폴더 아래의 git 저장소를 찾는다 (최대 depth 단계, 최대 limit 개). 저장소 안쪽은 더 내려가지 않는다. */
+    /**
+     * 상위 폴더 아래의 git 저장소를 찾는다 (최대 depth 단계, 최대 limit 개).
+     * 저장소 안도 내려간다: 프로젝트를 모아 둔 폴더 자체가 저장소인 경우가 흔하고, 거기서 멈추면 하나만 나온다
+     */
     public static List<File> findRepositories(File root, int depth, int limit) {
         List<File> out = new ArrayList<>();
-        findRepositories(root, depth, limit, out);
-        out.sort(Comparator.comparing(f -> f.getName().toLowerCase(Locale.ROOT)));
+        findRepositories(root, depth, limit, false, out);
+        out.sort(Comparator.comparing((File f) -> f.getName().toLowerCase(Locale.ROOT)).thenComparing(File::getPath));
         return out;
     }
 
-    private static void findRepositories(File dir, int depth, int limit, List<File> out) {
+    private static void findRepositories(File dir, int depth, int limit, boolean inside, List<File> out) {
         if (out.size() >= limit || dir == null || !dir.isDirectory()) return;
-        if (new File(dir, ".git").exists()) {
-            out.add(dir);
-            return;
-        }
+        boolean repo = new File(dir, ".git").exists();
+        if (repo) out.add(dir);
         if (depth <= 0) return;
         File[] children = dir.listFiles(File::isDirectory);
         if (children == null) return;
         for (File c : children) {
             String n = c.getName();
             if (n.startsWith(".") || n.startsWith("$") || SKIP_DIRS.contains(n.toLowerCase(Locale.ROOT))) continue;
-            findRepositories(c, depth - 1, limit, out);
+            if ((repo || inside) && "src".equals(n)) continue; // 소스 폴더 안에는 저장소가 없다
+            findRepositories(c, depth - 1, limit, repo || inside, out);
             if (out.size() >= limit) return;
+        }
+    }
+
+    /** 저장소 폴더의 종류: 보통 저장소 / 다른 저장소의 서브모듈 / 같은 저장소의 다른 작업 폴더(git worktree) */
+    public enum Kind { NORMAL, SUBMODULE, WORKTREE }
+
+    /** 서브모듈·worktree 는 .git 이 폴더가 아니라 진짜 위치를 적은 파일이다 */
+    public static Kind kindOf(File dir) {
+        File git = new File(dir, ".git");
+        if (!git.isFile()) return Kind.NORMAL;
+        try {
+            String link = Files.readString(git.toPath(), StandardCharsets.UTF_8).replace('\\', '/');
+            return link.contains("/worktrees/") ? Kind.WORKTREE : link.contains("/modules/") ? Kind.SUBMODULE : Kind.NORMAL;
+        } catch (IOException e) {
+            return Kind.NORMAL;
         }
     }
 

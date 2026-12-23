@@ -18,9 +18,11 @@
         </div>
         <span class="spacer"></span>
         <form class="inline" method="post" th:action="@{/work-items/{id}/summarize(id=${w.id})}" data-confirm="문제·해결·결과를 AI가 다시 씁니다. 직접 고친 내용은 새 요약으로 바뀝니다. 계속할까요?"><button type="submit" title="커밋 분석과 질문의 답으로 요약을 다시 만듭니다 (LLM 1회)">다시 요약</button></form>
+        <a class="btn" th:if="${nextDraft != null}" th:href="@{/work-items/{id}(id=${nextDraft})}" title="확정하지 않고 다음 초안을 봅니다">건너뛰기</a>
         <form class="inline" method="post" th:action="@{/work-items/{id}/confirm(id=${w.id})}">
             <input type="hidden" name="value" th:value="${!w.confirmed}">
-            <button type="submit" th:classappend="${!w.confirmed} ? 'primary'" th:text="${w.confirmed} ? '초안으로 되돌리기' : '확정'"></button>
+            <button type="submit" th:classappend="${!w.confirmed and nextDraft == null} ? 'primary'" th:text="${w.confirmed} ? '초안으로 되돌리기' : '확정'"></button>
+            <button type="submit" class="primary" name="next" value="true" th:if="${nextDraft != null}" title="확정하고 이어서 확인할 초안을 엽니다">확정하고 다음 초안 →</button>
         </form>
     </div>
 
@@ -35,7 +37,7 @@
         <section>
             <div class="card">
                 <h2>작업 내용</h2>
-                <form method="post" th:action="@{/work-items/{id}(id=${w.id})}">
+                <form method="post" th:action="@{/work-items/{id}(id=${w.id})}" data-guard>
                     <label>제목</label><input type="text" name="title" th:value="${w.title}" required>
                     <label style="margin-top:10px">문제 (왜 했나)</label><textarea name="problem" th:text="${w.problem}"></textarea>
                     <label style="margin-top:10px">해결 (무엇을 어떻게)</label><textarea name="solution" th:text="${w.solution}"></textarea>
@@ -82,7 +84,7 @@
                 <p class="muted small">한두 줄로 답하면 '다시 요약' 때 결과와 문서 문장에 반영됩니다. 모르면 비워 두세요.</p>
                 <div th:if="${#lists.isEmpty(notes)}" class="muted small">질문이 없습니다.</div>
                 <div th:each="n : ${notes}" style="margin-bottom:14px">
-                    <div th:text="${n.question}" style="font-weight:600"></div>
+                    <div style="font-weight:600"><span th:text="${n.question}"></span> <span class="badge" th:if="${n.dismissedAt != null and !n.answered}">모름</span></div>
                     <form method="post" th:action="@{/notes/{nid}/answer(nid=${n.id})}">
                         <input type="hidden" name="workItemId" th:value="${w.id}">
                         <textarea name="answer" th:text="${n.answer}" style="min-height:50px" placeholder="예: 조회 2.1초 → 0.4초 (운영 DB, 월말 기준)"></textarea>

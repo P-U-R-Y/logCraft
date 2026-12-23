@@ -18,6 +18,26 @@ public interface RepoMapper {
             """)
     List<Repo> findAll();
 
+    String FILTER = """
+             WHERE 1 = 1
+             <if test="q != null"> AND (LOWER(r.name) LIKE #{q} OR LOWER(r.local_path) LIKE #{q} OR LOWER(r.project_name) LIKE #{q})</if>
+             <if test="state == 'pending'"> AND EXISTS (SELECT 1 FROM commit_log c WHERE c.repository_id = r.id AND c.summary_status IN ('PENDING','FAILED'))</if>
+             <if test="state == 'nohook'"> AND r.hook_installed = FALSE AND r.active = TRUE</if>
+             <if test="state == 'inactive'"> AND r.active = FALSE</if>
+            """;
+
+    @Select("<script>" + """
+            SELECT r.*,
+                   (SELECT count(*) FROM commit_log c WHERE c.repository_id = r.id) AS commit_count,
+                   (SELECT count(*) FROM commit_log c WHERE c.repository_id = r.id
+                      AND c.summary_status IN ('PENDING','FAILED')) AS pending_count
+              FROM repository r
+            """ + FILTER + " ORDER BY r.active DESC, LOWER(r.name), r.id LIMIT #{limit} OFFSET #{offset}</script>")
+    List<Repo> findPage(@Param("q") String q, @Param("state") String state, @Param("limit") int limit, @Param("offset") int offset);
+
+    @Select("<script>SELECT count(*) FROM repository r" + FILTER + "</script>")
+    long count(@Param("q") String q, @Param("state") String state);
+
     @Select("SELECT * FROM repository WHERE active = TRUE ORDER BY id")
     List<Repo> findActive();
 

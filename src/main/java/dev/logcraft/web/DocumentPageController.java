@@ -40,8 +40,10 @@ public class DocumentPageController {
     }
 
     @GetMapping("/documents")
-    public String documents(Model m) {
-        m.addAttribute("docs", documents.list());
+    public String documents(@RequestParam(required = false) Integer page, Model m) {
+        Page<Document> pg = Page.load(page, 20, documents.count(), documents::page);
+        m.addAttribute("pg", pg);
+        m.addAttribute("docs", pg.items());
         m.addAttribute("types", types.list());
         m.addAttribute("focusPresets", cfg.focusPresets());
         m.addAttribute("languages", Document.LANGUAGES);

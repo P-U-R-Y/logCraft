@@ -73,7 +73,7 @@ public class AiAssistService {
         in.append("\n## 커밋 제목 (최근)\n");
         for (CommitLog c : commits.search(null, null, null, null, null, null, null, 80, 0)) in.append("- ").append(c.firstLine()).append('\n');
         in.append("\n## 작업 제목\n");
-        for (WorkItem w : items.listPage(null, null, 60, 0)) in.append("- ").append(w.title).append('\n');
+        for (WorkItem w : items.listPage(null, null, null, 60, 0)) in.append("- ").append(w.title).append('\n');
         in.append("\n## 문서 제목\n");
         for (Document d : docs.findAll().stream().limit(20).toList()) in.append("- ").append(d.title).append('\n');
         in.append("\n## 이미 있는 정제 규칙\n");

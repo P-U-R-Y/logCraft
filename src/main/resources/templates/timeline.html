@@ -11,12 +11,12 @@
             <p class="lead">커밋마다 요약과 성과 문장 초안이 붙습니다. 대괄호 [ ]는 아직 모르는 값이에요.</p>
         </div>
         <span class="spacer"></span>
-        <form method="post" action="/analysis/retry-failed" style="margin-right:6px"><button type="submit">실패한 커밋 다시 시도</button></form>
+        <form method="post" action="/analysis/retry-failed" style="margin-right:6px" th:if="${failed > 0}"><button type="submit" th:text="'실패한 커밋 ' + ${failed} + '개 다시 시도'"></button></form>
         <form method="post" action="/analysis/run" data-busy="분석 중…"><button type="submit" th:disabled="${running}" th:text="${running} ? '분석 진행 중' : '대기 커밋 지금 분석'"></button></form>
     </div>
 
     <div class="card">
-        <form method="get" action="/timeline" class="form-grid" style="grid-template-columns: repeat(7, 1fr)">
+        <form method="get" action="/timeline" class="form-grid filters">
             <div><label>저장소</label>
                 <select name="repoId">
                     <option value="">전체</option>
@@ -40,13 +40,13 @@
                     <option th:each="c : ${ {'PENDING','DONE','SKIPPED','FAILED'} }" th:value="${c}" th:text="${@views.statusLabel(c)}" th:selected="${c == f.status}"></option>
                 </select></div>
             <div><label>검색</label><input type="text" name="q" th:value="${f.q}"></div>
-            <div class="wide" style="grid-column: span 7"><button type="submit">적용</button> <a href="/timeline" class="small">초기화</a></div>
+            <div class="all"><button type="submit">적용</button> <a href="/timeline" class="small">초기화</a></div>
         </form>
     </div>
 
     <div class="card">
         <div th:replace="~{layout :: pager(${pg}, '')}"></div>
-        <div class="empty" th:if="${#lists.isEmpty(commits)}">커밋이 없습니다. 저장소를 등록하고 스캔하세요.</div>
+        <div class="empty" th:if="${#lists.isEmpty(commits)}">조건에 맞는 커밋이 없습니다. <a href="/timeline">조건 지우기</a> · <a href="/repos">저장소 등록</a></div>
         <div class="commit" th:each="c : ${commits}">
             <div class="row">
                 <span class="muted small" th:text="${@views.fmt(c.committedAt, 'yyyy-MM-dd HH:mm')}"></span>

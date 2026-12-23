@@ -138,7 +138,7 @@ public class DemoSeeder implements ApplicationRunner {
 
     /** 몇몇 보강 질문에 답하고, 시나리오대로 작업을 확정한다 */
     private void applyAnswersAndStatus(DemoScenario s) {
-        for (WorkItem w : items.listPage(null, null, 100, 0)) {
+        for (WorkItem w : items.listPage(null, null, null, 100, 0)) {
             Optional<JsonNode> work = s.workByTitle(w.title);
             if (work.isEmpty()) continue;
             JsonNode answers = work.get().path("answers");

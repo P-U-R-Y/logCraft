@@ -54,6 +54,6 @@ public class RepoApiController extends ApiSupport {
                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                    @RequestParam(required = false) String category) {
-        return analysis.search(repo, from, to, category, null, null, null, 500, 0).commits();
+        return analysis.search(repo, from, to, category, null, null, null, 500, 0);
     }
 }

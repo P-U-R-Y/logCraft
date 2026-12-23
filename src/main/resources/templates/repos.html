@@ -6,7 +6,150 @@
 <main>
     <div th:replace="~{layout :: flash}"></div>
     <h1>저장소</h1>
-    <p class="lead">분석할 프로젝트의 로컬 경로를 등록하세요. 훅을 설치하면 커밋할 때마다 자동으로 분석됩니다.</p>
+    <p class="lead">등록하면 커밋할 때마다 알아서 분석합니다. 여러 개를 한 번에 등록할 수 있습니다.</p>
+
+    <div class="card" id="find">
+        <h2>폴더에서 찾아 등록</h2>
+        <p class="muted small">프로젝트가 모여 있는 폴더를 넣으면 그 아래 git 저장소를 모두 찾습니다 (3단계 깊이까지, 폴더 자체가 저장소여도 안쪽까지).</p>
+        <form method="get" action="/repos#find" class="row" data-busy="찾는 중…">
+            <input type="text" name="discover" th:value="${discover}" placeholder="예: C:/workspace — 탐색기 주소를 그대로 붙여 넣어도 됩니다" style="max-width:420px" required aria-label="저장소를 찾을 폴더">
+            <button type="submit" th:classappend="${repoCount == 0} ? 'primary'">찾기</button>
+        </form>
+        <p class="small" style="margin:8px 0 0" th:unless="${#lists.isEmpty(commonParents)}"><span class="muted">바로 찾기:</span>
+            <a th:each="c : ${commonParents}" th:href="@{/repos(discover=${c})} + '#find'" th:text="${c}" style="margin-right:10px"></a></p>
+
+        <div class="nearby" th:each="n : ${nearby}">
+            <span><b th:text="'아직 등록하지 않은 저장소 ' + ${#lists.size(n.names())} + '개'"></b>
+                <span class="muted small" th:text="${n.parent()} + ' — ' + ${#strings.abbreviate(#strings.listJoin(n.names(), ', '), 80)}"></span></span>
+            <span class="spacer"></span>
+            <a class="btn small" th:href="@{/repos(discover=${n.parent()})} + '#find'">보고 등록하기</a>
+        </div>
+
+        <form th:if="${discovery != null}" method="post" action="/repos/bulk" data-busy="등록 중…" data-selection="paths" data-selection-empty="고른 저장소 없음" style="margin-top:14px"
+              th:with="found=${discovery.found()}">
+            <div class="empty" th:if="${#lists.isEmpty(found)}">이 폴더에서 git 저장소를 찾지 못했습니다. 한 단계 위나 아래 폴더로 다시 찾아 보세요.</div>
+            <th:block th:unless="${#lists.isEmpty(found)}">
+                <div class="row">
+                    <b class="small" th:text="${#lists.size(found)} + '개 찾음 · 등록할 수 있는 것 ' + ${discovery.selectable()} + '개'"></b>
+                    <span class="spacer"></span>
+                    <input type="text" data-filter="found" placeholder="이름·경로로 거르기" style="max-width:220px" aria-label="찾은 저장소 거르기" th:if="${#lists.size(found) > 10}">
+                </div>
+                <p class="small" style="color:var(--warn);margin:6px 0 0" th:if="${discovery.truncated()}">많아서 300개까지만 보여 줍니다. 더 안쪽 폴더를 골라 나눠서 찾으세요.</p>
+                <div class="scrollbox"><table id="found">
+                    <thead><tr><th style="width:32px"><input type="checkbox" data-check-all="paths" aria-label="보이는 것 모두 고르기" th:disabled="${discovery.selectable() == 0}"></th><th>저장소</th><th>위치</th><th class="r nowrap">내 커밋</th><th></th></tr></thead>
+                    <tbody><tr th:each="f, st : ${found}">
+                        <td><input type="checkbox" name="paths" th:id="'p' + ${st.index}" th:value="${f.path()}" th:disabled="${!f.selectable()}" th:checked="${f.suggested()}"></td>
+                        <td><label th:for="'p' + ${st.index}" class="pick" th:text="${f.name()}"></label></td>
+                        <td class="small wrap-any"><code th:text="${f.folder()}" th:title="${f.path()}"></code></td>
+                        <td class="r small" th:text="${f.selectable()} ? (${f.mine() >= 300} ? '300+' : ${f.mine()}) : ''"></td>
+                        <td>
+                            <span class="badge good" th:if="${f.registered()}">등록됨</span>
+                            <span class="badge" th:if="${f.isExportRepo()}">내보내기 저장소 (등록 불가)</span>
+                            <span class="badge" th:if="${f.kind().name() == 'SUBMODULE'}" title="다른 저장소 안에 들어 있는 저장소입니다. 직접 커밋한다면 등록하세요">서브모듈</span>
+                            <span class="badge" th:if="${f.kind().name() == 'WORKTREE' and !f.registered()}" title="git worktree 로 만든 폴더입니다. 커밋이 원래 저장소와 같아 따로 등록할 필요가 없습니다">같은 저장소의 작업 폴더</span>
+                        </td>
+                    </tr></tbody>
+                </table></div>
+                <div class="row" style="margin-top:10px" th:if="${discovery.selectable() > 0}">
+                    <label class="check" style="margin:0" title="커밋하면 바로 알려 주는 git 훅입니다. 없어도 30분마다 확인합니다"><input type="checkbox" name="installHook" value="true" checked> 커밋하면 바로 분석 (훅 설치)</label>
+                    <label class="small" style="margin:0 0 0 12px" for="bf">이 날짜 이후 커밋만 (비우면 전체)</label>
+                    <input type="date" name="backfillFrom" id="bf" style="width:auto" th:value="${defaultBackfill}">
+                    <span class="spacer"></span>
+                    <span class="muted small" data-selected-count></span>
+                    <button type="submit" class="primary" data-min-selected="1">한 번에 등록</button>
+                </div>
+                <p class="muted small" th:if="${discovery.selectable() > 0}">내 커밋이 있는 저장소를 미리 골라 두었습니다. 고객사명·역할은 등록한 뒤 '관리'에서 채우면 됩니다.</p>
+            </th:block>
+        </form>
+    </div>
+
+    <div class="card" id="list" th:if="${repoCount > 0}">
+        <div class="row">
+            <h2 style="margin:0" th:text="'등록한 저장소 ' + ${repoCount} + '개'"></h2>
+            <span class="spacer"></span>
+            <form method="get" action="/repos#list" class="row" role="search">
+                <input type="text" name="q" th:value="${q}" placeholder="이름·경로·프로젝트명" style="width:200px" aria-label="저장소 검색">
+                <select name="state" style="width:auto" aria-label="상태">
+                    <option value="">모든 상태</option>
+                    <option value="pending" th:selected="${state == 'pending'}">분석 대기 있음</option>
+                    <option value="nohook" th:selected="${state == 'nohook'}">훅 없음</option>
+                    <option value="inactive" th:selected="${state == 'inactive'}">비활성</option>
+                </select>
+                <button type="submit">적용</button>
+                <a href="/repos#list" class="small" th:if="${q != '' or state != ''}">초기화</a>
+            </form>
+        </div>
+
+        <!-- 줄마다 자기 폼이 있어 체크박스는 form 속성으로 이 폼에 붙인다 (폼 안에 폼을 둘 수 없다) -->
+        <form id="selected" method="post" action="/repos/selected" data-selection="ids" data-selection-empty="저장소를 고르세요" class="bulkbar" th:unless="${#lists.isEmpty(repos)}">
+            <label class="check" style="margin:0"><input type="checkbox" data-check-all="ids"> <b class="small" data-selected-count></b></label>
+            <span class="group">
+                <button type="submit" name="action" value="scan" data-min-selected="1" title="새 커밋을 지금 모읍니다. 누르지 않아도 30분마다 합니다">스캔</button>
+                <button type="submit" name="action" value="hook-on" data-min-selected="1" title="커밋하면 바로 분석하게 합니다">훅 설치</button>
+                <button type="submit" name="action" value="hook-off" data-min-selected="1">훅 제거</button></span>
+            <span class="group">
+                <button type="submit" name="action" value="deactivate" data-min-selected="1" title="기록은 두고 새 커밋을 더 모으지 않습니다">비활성</button>
+                <button type="submit" name="action" value="activate" data-min-selected="1">활성</button></span>
+        </form>
+        <div class="empty" th:if="${#lists.isEmpty(repos)}">조건에 맞는 저장소가 없습니다. <a href="/repos#list">조건 지우기</a></div>
+
+        <div class="repo" th:each="r : ${repos}" th:id="'repo-' + ${r.id}">
+            <input type="checkbox" name="ids" form="selected" th:value="${r.id}" th:attr="aria-label=${r.name} + ' 고르기'">
+            <details>
+                <summary>
+                    <span class="who"><b th:text="${r.name}"></b>
+                        <span class="muted" th:if="${r.projectName}" th:text="${r.projectName}"></span>
+                        <code class="muted" th:text="${r.localPath}"></code></span>
+                    <span class="facts">
+                        <span class="badge bad" th:unless="${r.active}">비활성</span>
+                        <span class="badge PENDING" th:if="${r.pendingCount > 0}" th:text="'대기 ' + ${r.pendingCount}"></span>
+                        <span class="badge" th:if="${r.active and !r.hookInstalled}" title="커밋해도 바로 알지 못하고 30분마다 확인합니다">훅 없음</span>
+                        <span class="muted" th:text="'커밋 ' + ${@views.num(r.commitCount)}"></span>
+                        <span class="muted nowrap" th:text="${r.lastScannedAt != null} ? '스캔 ' + ${@views.fmt(r.lastScannedAt, 'MM-dd HH:mm')} : '스캔 전'"></span>
+                        <span class="more">관리</span>
+                    </span>
+                </summary>
+                <div class="body">
+                    <div class="row">
+                        <a class="btn small" th:href="@{/timeline(repoId=${r.id})}">커밋 보기</a>
+                        <a class="btn small" th:href="@{/work-items(repoId=${r.id})}">작업 보기</a>
+                        <form class="inline" method="post" th:action="@{/repos/{id}/scan(id=${r.id})}" data-busy="스캔 중…"><button type="submit" class="small">스캔</button></form>
+                        <form class="inline" method="post" th:action="@{/repos/{id}/hook(id=${r.id})}" th:unless="${r.hookInstalled}"><button type="submit" class="small">훅 설치</button></form>
+                        <form class="inline" method="post" th:action="@{/repos/{id}/unhook(id=${r.id})}" th:if="${r.hookInstalled}"><button type="submit" class="small">훅 제거</button></form>
+                        <form class="inline" method="post" th:action="@{/repos/{id}/toggle(id=${r.id})}"><button type="submit" class="small" th:text="${r.active} ? '비활성으로' : '다시 활성'"></button></form>
+                    </div>
+                    <form method="post" th:action="@{/repos/{id}/update(id=${r.id})}" style="margin-top:12px">
+                        <div class="form-grid">
+                            <div><label>표시 이름</label><input type="text" name="name" th:value="${r.name}" maxlength="200"></div>
+                            <div><label>프로젝트명</label><input type="text" name="projectName" th:value="${r.projectName}" maxlength="200"></div>
+                            <div><label>고객사명 (내보낼 때 '고객사'로 바뀜)</label><input type="text" name="clientName" th:value="${r.clientName}" maxlength="200"></div>
+                            <div><label>외부용 이름</label><input type="text" name="exportName" th:value="${r.exportName}" required maxlength="100"></div>
+                            <div><label>내 역할</label><input type="text" name="myRole" th:value="${r.myRole}" maxlength="500"></div>
+                            <div><label>이 날짜 이후 커밋만 모으기</label><input type="date" name="backfillFrom" th:value="${r.backfillFrom}"></div>
+                            <div><label>참여 시작</label><input type="date" name="periodStart" th:value="${r.periodStart}"></div>
+                            <div><label>참여 종료</label><input type="date" name="periodEnd" th:value="${r.periodEnd}"></div>
+                        </div>
+                        <button type="submit" class="primary" style="margin-top:8px">저장</button>
+                    </form>
+                    <div class="row foot">
+                        <form method="post" th:action="@{/repos/{id}/skip(id=${r.id})}" class="row">
+                            <label class="small" style="margin:0">대기 커밋 줄이기 — 이 날짜 이전은 분석하지 않음</label>
+                            <input type="date" name="before" required style="width:auto" aria-label="이 날짜 이전 건너뛰기">
+                            <button type="submit" class="small">건너뛰기</button>
+                        </form>
+                        <form method="post" th:action="@{/repos/{id}/unskip(id=${r.id})}" th:if="${skipped[r.id] > 0}">
+                            <button type="submit" class="link small" th:text="'건너뛴 커밋 ' + ${skipped[r.id]} + '개를 다시 분석 대기로'"></button>
+                        </form>
+                        <span class="spacer"></span>
+                        <form method="post" th:action="@{/repos/{id}/delete(id=${r.id})}" th:attr="data-confirm=${r.name} + ' 저장소와 분석 기록을 모두 지울까요? 되돌릴 수 없습니다.'">
+                            <button type="submit" class="danger small">저장소 삭제</button>
+                        </form>
+                    </div>
+                </div>
+            </details>
+        </div>
+        <div th:replace="~{layout :: pager(${pg}, 'list')}"></div>
+    </div>
 
     <div class="card" id="emails">
         <h2>본인 커밋 이메일</h2>
@@ -37,41 +180,6 @@
         </form>
     </div>
 
-    <div class="card">
-        <h2>폴더에서 찾아 등록</h2>
-        <p class="muted small">프로젝트들이 모여 있는 상위 폴더를 고르면, 그 아래 git 저장소를 찾아 보여 줍니다 (3단계 깊이까지).</p>
-        <form method="get" action="/repos" class="row">
-            <input type="text" name="discover" th:value="${discover}" placeholder="예: C:/workspace" style="max-width:420px" required>
-            <button type="submit">찾기</button>
-            <span class="muted small" th:unless="${#lists.isEmpty(commonParents)}">바로 찾기:</span>
-            <a th:each="c : ${commonParents}" th:href="@{/repos(discover=${c})}" class="small" th:text="${c}" style="margin-right:6px"></a>
-        </form>
-
-        <form th:if="${found != null}" method="post" action="/repos/bulk" data-busy="등록 중…" style="margin-top:14px">
-            <div class="empty" th:if="${#lists.isEmpty(found)}">git 저장소를 찾지 못했습니다.</div>
-            <table th:unless="${#lists.isEmpty(found)}">
-                <tr><th style="width:32px"><input type="checkbox" data-check-all="paths"></th><th>저장소</th><th>경로</th><th></th></tr>
-                <tr th:each="f : ${found}">
-                    <td><input type="checkbox" name="paths" th:value="${f.path()}" th:disabled="${f.registered() or f.isExportRepo()}"></td>
-                    <td><b th:text="${f.name()}"></b></td>
-                    <td class="small"><code th:text="${f.path()}"></code></td>
-                    <td>
-                        <span class="badge good" th:if="${f.registered()}">등록됨</span>
-                        <span class="badge" th:if="${f.isExportRepo()}">내보내기 저장소 (등록 불가)</span>
-                    </td>
-                </tr>
-            </table>
-            <div class="row" style="margin-top:10px" th:unless="${#lists.isEmpty(found)}">
-                <label class="check" style="margin:0"><input type="checkbox" name="installHook" value="true" checked> 훅 바로 설치</label>
-                <label class="small" style="margin:0 0 0 12px">이 날짜 이후 커밋만 (비우면 전체)</label>
-                <input type="date" name="backfillFrom" style="width:auto">
-                <span class="spacer"></span>
-                <button type="submit" class="primary">고른 저장소 등록</button>
-            </div>
-            <p class="muted small" th:unless="${#lists.isEmpty(found)}">처음에는 최근 1~2개월로 날짜를 잡아 분석 품질을 확인하는 걸 권합니다. 고객사명·역할 같은 세부 정보는 등록 뒤 '수정'에서 채우면 됩니다.</p>
-        </form>
-    </div>
-
     <details class="card">
         <summary><b>경로를 직접 입력해서 등록</b></summary>
         <form method="post" action="/repos" data-busy="등록 중…" style="margin-top:12px">
@@ -85,7 +193,7 @@
                 <div><label>고객사명 (내보낼 때 '고객사'로 바뀜)</label><input type="text" name="clientName" maxlength="200"></div>
                 <div><label>외부용 이름 (비우면 폴더 이름) — 예: shop-api</label><input type="text" name="exportName" maxlength="100"></div>
                 <div><label>내 역할</label><input type="text" name="myRole" maxlength="500" placeholder="예: 백엔드 개발, 주문 모듈 담당"></div>
-                <div><label>이 날짜 이후 커밋만 백필 (비우면 전체)</label><input type="date" name="backfillFrom"></div>
+                <div><label>이 날짜 이후 커밋만 백필 (비우면 전체)</label><input type="date" name="backfillFrom" th:value="${defaultBackfill}"></div>
                 <div><label>참여 시작</label><input type="date" name="periodStart"></div>
                 <div><label>참여 종료</label><input type="date" name="periodEnd"></div>
                 <div class="check"><input type="checkbox" name="installHook" id="ih" checked><label for="ih" style="margin:0">post-commit 훅 바로 설치</label></div>
@@ -95,65 +203,6 @@
         </form>
     </details>
 
-    <div class="card">
-        <h2>등록된 저장소</h2>
-        <div class="empty" th:if="${#lists.isEmpty(repos)}">아직 없습니다.</div>
-        <table th:unless="${#lists.isEmpty(repos)}">
-            <tr><th>이름</th><th>경로</th><th>외부용 이름</th><th>커밋</th><th>훅</th><th>마지막 스캔</th><th></th></tr>
-            <tr th:each="r : ${repos}">
-                <td>
-                    <b th:text="${r.name}"></b>
-                    <span class="badge bad" th:unless="${r.active}">비활성</span>
-                    <div class="muted small" th:text="${r.projectName}"></div>
-                </td>
-                <td class="small"><code th:text="${r.localPath}"></code></td>
-                <td th:text="${r.exportName}"></td>
-                <td>
-                    <span th:text="${r.commitCount}"></span>
-                    <span class="badge PENDING" th:if="${r.pendingCount > 0}" th:text="'대기 ' + ${r.pendingCount}"></span>
-                </td>
-                <td><span class="badge" th:classappend="${r.hookInstalled} ? 'good'" th:text="${r.hookInstalled} ? '설치됨' : '없음'"></span></td>
-                <td class="small muted" th:text="${r.lastScannedAt != null} ? ${@views.fmt(r.lastScannedAt, 'MM-dd HH:mm')} : '-'"></td>
-                <td>
-                    <div class="row">
-                        <form class="inline" method="post" th:action="@{/repos/{id}/scan(id=${r.id})}" data-busy="스캔 중…"><button type="submit">스캔</button></form>
-                        <form class="inline" method="post" th:action="@{/repos/{id}/hook(id=${r.id})}" th:unless="${r.hookInstalled}"><button type="submit">훅 설치</button></form>
-                        <form class="inline" method="post" th:action="@{/repos/{id}/unhook(id=${r.id})}" th:if="${r.hookInstalled}"><button type="submit">훅 제거</button></form>
-                        <form class="inline" method="post" th:action="@{/repos/{id}/toggle(id=${r.id})}"><button type="submit" th:text="${r.active} ? '비활성' : '활성'"></button></form>
-                    </div>
-                    <details style="margin-top:6px">
-                        <summary>수정 · 삭제</summary>
-                        <form method="post" th:action="@{/repos/{id}/update(id=${r.id})}" style="margin-top:8px">
-                            <div class="form-grid">
-                                <div><label>표시 이름</label><input type="text" name="name" th:value="${r.name}" maxlength="200"></div>
-                                <div><label>프로젝트명</label><input type="text" name="projectName" th:value="${r.projectName}" maxlength="200"></div>
-                                <div><label>고객사명</label><input type="text" name="clientName" th:value="${r.clientName}" maxlength="200"></div>
-                                <div><label>외부용 이름</label><input type="text" name="exportName" th:value="${r.exportName}" required maxlength="100"></div>
-                                <div><label>내 역할</label><input type="text" name="myRole" th:value="${r.myRole}" maxlength="500"></div>
-                                <div><label>백필 시작일</label><input type="date" name="backfillFrom" th:value="${r.backfillFrom}"></div>
-                                <div><label>참여 시작</label><input type="date" name="periodStart" th:value="${r.periodStart}"></div>
-                                <div><label>참여 종료</label><input type="date" name="periodEnd" th:value="${r.periodEnd}"></div>
-                            </div>
-                            <button type="submit" style="margin-top:8px">저장</button>
-                        </form>
-                        <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
-                            <label>대기 커밋 줄이기 — 이 날짜 이전의 대기·실패 커밋은 분석하지 않음</label>
-                            <form method="post" th:action="@{/repos/{id}/skip(id=${r.id})}" class="row">
-                                <input type="date" name="before" required style="width:auto">
-                                <button type="submit">건너뛰기</button>
-                            </form>
-                            <form method="post" th:action="@{/repos/{id}/unskip(id=${r.id})}" th:if="${skipped[r.id] > 0}" style="margin-top:6px">
-                                <button type="submit" class="link small" th:text="'건너뛴 커밋 ' + ${skipped[r.id]} + '개를 다시 분석 대기로'"></button>
-                            </form>
-                        </div>
-                        <form method="post" th:action="@{/repos/{id}/delete(id=${r.id})}" data-confirm="이 저장소와 분석 기록을 모두 지울까요? 되돌릴 수 없습니다." style="margin-top:8px">
-                            <button type="submit" class="danger">저장소 삭제</button>
-                        </form>
-                    </details>
-                </td>
-            </tr>
-        </table>
-    </div>
 </main>
 </body>
 </html>

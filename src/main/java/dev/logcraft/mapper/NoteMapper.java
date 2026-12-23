@@ -21,12 +21,26 @@ public interface NoteMapper {
               FROM work_item_note n
               JOIN work_item w ON w.id = n.work_item_id
               JOIN repository r ON r.id = w.repository_id
-             WHERE n.answer IS NULL OR n.answer = ''
+             WHERE (n.answer IS NULL OR n.answer = '') AND n.dismissed_at IS NULL
              ORDER BY w.ended_at DESC NULLS LAST, w.id, n.id
             """)
     List<WorkItemNote> findOpen();
 
-    @Update("UPDATE work_item_note SET answer = #{answer}, answered_at = CURRENT_TIMESTAMP WHERE id = #{id}")
+    /** 답할 질문이 남은 작업 (최근 작업부터) */
+    @Select("""
+            SELECT w.id FROM work_item w WHERE EXISTS (SELECT 1 FROM work_item_note n WHERE n.work_item_id = w.id
+               AND (n.answer IS NULL OR n.answer = '') AND n.dismissed_at IS NULL)
+             ORDER BY w.ended_at DESC NULLS LAST, w.id LIMIT #{limit} OFFSET #{offset}
+            """)
+    List<Long> itemsWithOpen(@Param("limit") int limit, @Param("offset") int offset);
+
+    @Select("SELECT count(DISTINCT n.work_item_id) FROM work_item_note n WHERE (n.answer IS NULL OR n.answer = '') AND n.dismissed_at IS NULL")
+    long countItemsWithOpen();
+
+    @Update("UPDATE work_item_note SET dismissed_at = CURRENT_TIMESTAMP WHERE id = #{id} AND (answer IS NULL OR answer = '')")
+    int dismiss(long id);
+
+    @Update("UPDATE work_item_note SET answer = #{answer}, answered_at = CURRENT_TIMESTAMP, dismissed_at = NULL WHERE id = #{id}")
     void answer(@Param("id") long id, @Param("answer") String answer);
 
     @Delete("DELETE FROM work_item_note WHERE id = #{id}")

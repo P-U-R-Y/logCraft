@@ -24,6 +24,9 @@ public interface DocumentMapper {
     @Select("SELECT * FROM document ORDER BY created_at DESC")
     List<Document> findAll();
 
+    @Select("SELECT * FROM document ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}")
+    List<Document> findPage(@Param("limit") int limit, @Param("offset") int offset);
+
     @Select("SELECT * FROM document WHERE id = #{id}")
     Document find(long id);
 

@@ -291,6 +291,33 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
             pg.goto(base + "/usage")
             ok("활용 요약", "저장소 1개의 커밋 14건" in pg.locator("#activity").inner_text())
         step("활용 요약", _activity)
+
+        def _bulk():
+            # 모아 둔 폴더 자체가 저장소인 경우: 예전에는 그 하나만 찾았다
+            work = Path(tempfile.mkdtemp(prefix="logcraft-ws-"))
+            for i, d in enumerate([work] + [work / f"svc-{n:02d}" for n in range(1, 25)]):
+                d.mkdir(exist_ok=True)
+                git("init", "-q", cwd=d)
+                git("config", "user.email", "e2e@example.com", cwd=d)
+                (d / "a.txt").write_text(str(i), encoding="utf-8")
+                git("add", "a.txt", cwd=d)
+                git("-c", "user.name=e2e", "commit", "-q", "-m", "feat: first", cwd=d)
+            pg.goto(base + "/repos")
+            pg.fill("input[name=discover]", str(work))
+            with pg.expect_navigation():
+                pg.click("#find button:has-text('찾기')")
+            ok("폴더에서 모두 찾아 미리 고르기", pg.locator("input[name=paths]:checked").count() == 25, pg.locator("#find").inner_text()[:200])
+            with pg.expect_navigation():
+                pg.click("button:has-text('한 번에 등록')")
+            ok("저장소 한 번에 등록", "저장소 25개를 등록했습니다" in pg.locator(".flash.ok").all_inner_texts()[-1])
+            pg.goto(base + "/repos?page=2")
+            pg.locator(".repo summary").first.click()
+            with pg.expect_navigation():
+                pg.click(".repo details[open] button:has-text('비활성으로')")
+            ok("저장소 목록 쪽 나누기·보던 쪽 유지", pg.url.endswith("/repos?page=2") and pg.locator(".repo").count() == 6, pg.url)
+            pg.check("#selected [data-check-all]")
+            ok("고른 개수 표시", pg.locator("#selected [data-selected-count]").inner_text() == "6개 고름")
+        step("저장소 한 번에 등록", _bulk)
         browser.close()
 
     ok("콘솔 오류 없음", not errs, errs[:2])

@@ -101,12 +101,14 @@
                     <span th:text="${e.since()} ? '측정 기간: ' + ${e.since()} + ' ~ ' + ${e.today()} : '지금부터 재기 시작합니다'"></span></p>
             </div>
             <span class="spacer"></span>
-            <form method="get" action="/usage#effect" class="row" th:if="${#lists.size(repos) > 1}">
-                <span class="small muted">저장소</span>
-                <label class="check small" style="margin:0" th:each="r : ${repos}"><input type="checkbox" name="repo" th:value="${r.id}"
-                       th:checked="${effectRepos.contains(r.id)}"> <span th:text="${r.name}"></span></label>
-                <button type="submit" class="small">적용</button>
-            </form>
+            <details class="pickrepo" th:if="${#lists.size(repos) > 1}">
+                <summary th:text="${#lists.isEmpty(effectRepos)} ? '저장소: 전체' : '저장소: ' + ${#lists.size(effectRepos)} + '개 고름'"></summary>
+                <form method="get" action="/usage#effect">
+                    <label class="check small" th:each="r : ${repos}"><input type="checkbox" name="repo" th:value="${r.id}"
+                           th:checked="${effectRepos.contains(r.id)}"> <span th:text="${r.name}"></span></label>
+                    <div class="row"><button type="submit" class="small primary">적용</button> <a class="small" href="/usage#effect">전체</a></div>
+                </form>
+            </details>
         </div>
         <div class="effects">
             <div class="effect" th:each="m : ${e.metrics()}" th:if="${m.core()}" th:attr="data-metric=${m.key()}">

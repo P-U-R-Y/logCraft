@@ -4,7 +4,10 @@ import dev.logcraft.config.AccessToken;
 import dev.logcraft.config.AppHome;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.mapper.DocumentMapper;
+import dev.logcraft.domain.Repo;
 import dev.logcraft.mapper.NoteMapper;
+import dev.logcraft.mapper.RepoMapper;
+import dev.logcraft.service.SetupService;
 import dev.logcraft.domain.MaskRule;
 import dev.logcraft.service.SecurityAudit;
 import dev.logcraft.mapper.SettingsMapper;
@@ -13,6 +16,7 @@ import dev.logcraft.mapper.WorkItemMapper;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.eclipse.jgit.api.Git;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -24,6 +28,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
 
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -55,6 +62,7 @@ class WebFlowTest {
     @Autowired SettingsMapper settings;
     @Autowired UsageMapper usageStore;
     @Autowired WorkItemMapper items;
+    @Autowired RepoMapper repos;
     @Autowired NoteMapper notes;
     @Autowired DocumentMapper docs;
     @Autowired SecurityAudit audit;
@@ -91,7 +99,7 @@ class WebFlowTest {
     }
 
     private long firstItem() {
-        return items.listPage(null, null, 1, 0).get(0).id;
+        return items.listPage(null, null, null, 1, 0).get(0).id;
     }
 
     // ------------------------------------------------------------------ 화면
@@ -463,6 +471,42 @@ class WebFlowTest {
     @Nested
     class WorkItems {
         @Test
+        void confirmAndGoToTheNextDraft() throws Exception {
+            List<Long> all = items.list(null, null).stream().map(w -> w.id).toList();
+            all.forEach(id -> items.setStatus(id, "DRAFT"));
+            okFlash(form("/work-items/" + all.get(0) + "/confirm", "value", "true", "next", "true"), "/work-items/" + all.get(1), "다음 초안");
+            // 건너뛰기를 거듭하면 모든 초안을 한 번씩 보고 처음으로 돌아온다 (앞의 두 개만 오가지 않는다)
+            List<Long> seen = new ArrayList<>();
+            for (long at = all.get(1); !seen.contains(at); ) {
+                seen.add(at);
+                at = (Long) mvc.perform(get("/work-items/" + at)).andReturn().getModelAndView().getModel().get("nextDraft");
+            }
+            assertEquals(all.subList(1, all.size()), seen);
+            for (Long id : all.subList(2, all.size())) items.setStatus(id, "CONFIRMED");
+            okFlash(form("/work-items/" + all.get(1) + "/confirm", "value", "true", "next", "true"), "/work-items", "모두 봤습니다");
+            assertEquals(all.size(), items.count(null, "CONFIRMED"));
+            all.forEach(id -> items.setStatus(id, "DRAFT"));
+            String title = items.find(all.get(0)).title;
+            mvc.perform(get("/work-items").param("q", title.toUpperCase())).andExpect(content().string(containsString(title)));
+        }
+
+        @Test
+        void unknownQuestionIsClosedWithoutBeingAskedAgain() throws Exception {
+            var n = new dev.logcraft.domain.WorkItemNote();
+            n.workItemId = firstItem();
+            n.question = "얼마나 빨라졌나요?";
+            notes.insert(n);
+            int before = notes.findOpen().size();
+            okFlash(form("/questions", "answer_" + n.id + "_" + n.workItemId, " ", "skip", String.valueOf(n.id)), "/questions", "1개를 모름으로");
+            assertEquals(before - 1, notes.findOpen().size());
+            assertTrue(notes.findByWorkItem(n.workItemId).stream().anyMatch(x -> x.id.equals(n.id) && x.dismissedAt != null), "남겨 두어야 다시 묻지 않는다");
+            errorFlash(form("/questions", "answer_" + n.id + "_" + n.workItemId, ""), "/questions", "모름");
+            notes.answer(n.id, "2.1초 → 0.4초");   // 나중에 알게 되면 답할 수 있다
+            assertTrue(notes.findByWorkItem(n.workItemId).stream().anyMatch(x -> x.id.equals(n.id) && x.isAnswered() && x.dismissedAt == null));
+            notes.delete(n.id);
+        }
+
+        @Test
         void bulkActions() throws Exception {
             long id = firstItem();
             okFlash(form("/work-items/bulk", "action", "confirm", "ids", String.valueOf(id)), "/work-items", "작업 1개를 바꿨습니다");
@@ -527,6 +571,95 @@ class WebFlowTest {
     // ------------------------------------------------------------------ 저장소
     @Nested
     class Repos {
+        /** 커밋 하나가 있는 저장소. 이메일은 저장소 설정에 적는다 (회사·개인 저장소마다 다른 경우) */
+        private Path gitRepo(Path dir, String email) throws Exception {
+            Files.createDirectories(dir);
+            try (Git g = Git.init().setDirectory(dir.toFile()).call()) {
+                var c = g.getRepository().getConfig();
+                c.setString("user", null, "email", email);
+                c.setString("user", null, "name", "me");
+                c.save();
+                Files.writeString(dir.resolve("a.txt"), dir.toString());
+                g.add().addFilepattern("a.txt").call();
+                g.commit().setMessage("feat: first").setAuthor("me", email).setCommitter("me", email).setSign(false).call();
+            }
+            return dir;
+        }
+
+        private SetupService.Discovery discover(Path root) throws Exception {
+            return (SetupService.Discovery) mvc.perform(get("/repos").param("discover", root.toString())).andExpect(status().isOk()).andReturn().getModelAndView().getModel().get("discovery");
+        }
+
+        private List<Repo> registered(Path root) {
+            String prefix = root.toString().replace('\\', '/');
+            return repos.findAll().stream().filter(r -> r.localPath.startsWith(prefix)).toList();
+        }
+
+        @Test
+        void findsEveryRepositoryEvenWhenTheFolderItselfIsOne() throws Exception {
+            Path root = gitRepo(Files.createTempDirectory("find").toRealPath().resolve("work"), "dev-a@example.com");
+            gitRepo(root.resolve("team-a/backend"), "dev-a@example.com");
+            gitRepo(root.resolve("team-b/backend"), "dev-b@example.com");
+            gitRepo(root.resolve("shop,web"), "dev-a@example.com");
+            Files.createDirectories(root.resolve("shop-wt"));
+            Files.writeString(root.resolve("shop-wt/.git"), "gitdir: " + root.resolve(".git/worktrees/shop-wt"));
+            Files.createDirectories(root.resolve("node_modules/lib/.git"));
+
+            SetupService.Discovery d = discover(root);
+            assertEquals(List.of("team-a/backend", "team-b/backend", "shop,web", ".", "shop-wt"), d.found().stream().map(SetupService.Found::folder).toList());
+            assertEquals(4, d.found().stream().filter(SetupService.Found::suggested).count(), "내 커밋이 있는 저장소는 미리 고른다");
+            assertFalse(d.found().get(4).selectable(), "worktree 는 원래 저장소와 커밋이 같다");
+
+            // 한 개만 골라도 폴더 이름의 쉼표에서 쪼개지지 않는다
+            okFlash(form("/repos/bulk", "paths", root.resolve("shop,web").toString()), "/repos", "저장소 1개를 등록했습니다");
+            // 하나가 안 돼도 나머지는 등록하고, 저장소마다 다른 이메일을 모두 등록한다
+            mvc.perform(form("/repos/bulk", "paths", root.toString(), "paths", root.resolve("team-a/backend").toString(),
+                            "paths", root.resolve("team-b/backend").toString(), "paths", root.resolve("nope").toString()))
+                    .andExpect(flash().attribute("ok", allOf(containsString("저장소 3개"), containsString("dev-b@example.com"))))
+                    .andExpect(flash().attribute("error", allOf(containsString("등록하지 못한 것 1개"), containsString("nope"))));
+            List<Repo> mine = registered(root);
+            assertEquals(4, mine.size());
+            assertEquals(4, mine.stream().map(r -> r.exportName).distinct().count(), "이름이 같으면 내보낼 때 한 파일로 섞인다");
+            assertTrue(mine.stream().anyMatch(r -> r.name.equals("team-b/backend")));
+            assertEquals(0, discover(root).selectable());
+
+            // 옆에 새로 생긴 저장소를 알려 준다
+            gitRepo(root.resolve("new-service"), "dev-a@example.com");
+            mvc.perform(get("/repos")).andExpect(content().string(containsString("아직 등록하지 않은 저장소 1개")));
+
+            // 고른 것 한 번에
+            String[] ids = mine.stream().flatMap(r -> Stream.of("ids", String.valueOf(r.id))).toArray(String[]::new);
+            okFlash(form("/repos/selected?action=deactivate", ids), "/repos", "저장소 4개를 바꿨습니다");
+            assertTrue(registered(root).stream().noneMatch(r -> r.active));
+            errorFlash(form("/repos/selected?action=deactivate"), "/repos", "하나 이상");
+            for (Repo r : mine) okFlash(form("/repos/" + r.id + "/delete"), "/repos", "지웠습니다");
+        }
+
+        @Test
+        void listIsPagedSearchableAndKeepsTheViewAfterAnAction() throws Exception {
+            List<Long> added = new ArrayList<>();
+            for (int i = 10; i < 35; i++) {
+                Repo r = new Repo();
+                r.name = "zz-page-" + i;
+                r.localPath = "/nowhere/zz_page/" + i;
+                r.exportName = r.name;
+                repos.insert(r);
+                added.add(r.id);
+            }
+            long total = repos.count(null, null);
+            mvc.perform(get("/repos")).andExpect(model().attribute("repos", hasSize(20))).andExpect(content().string(containsString("등록한 저장소 " + total + "개")));
+            mvc.perform(get("/repos?q=ZZ-page&page=2")).andExpect(model().attribute("repos", hasSize(5)));
+            mvc.perform(get("/repos?q=zz-page&page=99")).andExpect(model().attribute("repos", hasSize(5)));   // 없는 쪽이면 마지막 쪽
+            mvc.perform(get("/repos?q=zz_page")).andExpect(model().attribute("repos", hasSize(20)));             // 경로도 찾는다
+            mvc.perform(get("/repos?q=zz%25page")).andExpect(model().attribute("repos", hasSize(0)));            // % 는 글자 그대로
+            String here = "http://127.0.0.1:" + port;
+            long id = added.get(0);
+            okFlash(form("/repos/" + id + "/toggle").header("Referer", here + "/repos?q=zz-page&page=2"), "/repos?q=zz-page&page=2", "비활성화");
+            okFlash(form("/repos/" + id + "/toggle").header("Referer", here + "/timeline?page=2"), "/repos", "활성화");
+            mvc.perform(get("/repos?state=nohook&q=zz-page")).andExpect(model().attribute("repos", hasSize(20)));
+            added.forEach(repos::delete);
+        }
+
         @Test
         void registrationAndEditing() throws Exception {
             errorFlash(form("/repos", "localPath", "/no/such/folder"), "/repos", "폴더가 없습니다");

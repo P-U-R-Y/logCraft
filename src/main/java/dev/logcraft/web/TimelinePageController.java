@@ -37,9 +37,9 @@ public class TimelinePageController {
                            @RequestParam(required = false) String q,
                            @RequestParam(required = false) Integer page,
                            Model m) {
-        int pg = Page.clamp(page), size = 30;
-        AnalysisService.SearchPage found = analysis.search(repoId, from, to, category, resumeValue, status, q, size, Page.offset(pg, size));
-        Page<CommitLog> result = new Page<>(found.commits(), pg, size, found.total());
+        Page<CommitLog> result = Page.load(page, 30, analysis.countSearch(repoId, from, to, category, resumeValue, status, q),
+                (limit, offset) -> analysis.search(repoId, from, to, category, resumeValue, status, q, limit, offset));
+        m.addAttribute("failed", analysis.countSearch(null, null, null, null, null, "FAILED", null));
         m.addAttribute("pg", result);
         m.addAttribute("commits", result.items());
         m.addAttribute("repos", repos.list());
@@ -61,8 +61,8 @@ public class TimelinePageController {
             p.step("완료");
             return "커밋 " + n + "개를 분석했습니다 (직접 실행은 하루 한도에 세지 않습니다)";
         });
-        ra.addFlashAttribute("ok", "백그라운드에서 대기 커밋을 분석합니다. 진행 상황은 화면 오른쪽 아래에 보입니다");
-        return "redirect:/timeline";
+        ra.addFlashAttribute("ok", "백그라운드에서 대기 커밋을 분석합니다. 진행 상황은 화면 위쪽에 보입니다");
+        return "redirect:" + Flash.keepView("/timeline");
     }
 
     @PostMapping("/analysis/retry-failed")

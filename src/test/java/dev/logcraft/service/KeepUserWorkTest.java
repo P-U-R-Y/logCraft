@@ -215,7 +215,7 @@ class KeepUserWorkTest {
             String squashed = squashMerge("캐시 도입 (#12)");
             scan.scan(repoId);
             long fresh = itemOf("새 초안", squashed);
-            assertThat(items.listPage(null, null, 10, 0).get(0).id).isEqualTo(fresh);   // 목록에서는 새 초안이 위
+            assertThat(items.listPage(null, null, null, 10, 0).get(0).id).isEqualTo(fresh);   // 목록에서는 새 초안이 위
 
             assertThat(service.merge(List.of(fresh, mine))).isEqualTo(mine);
             WorkItem w = items.find(mine);

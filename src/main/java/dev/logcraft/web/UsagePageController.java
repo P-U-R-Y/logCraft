@@ -43,8 +43,7 @@ public class UsagePageController {
         UsageService.Report r = usage.report();
         m.addAttribute("r", r);
         m.addAttribute("act", activity.summary());
-        int pg = Page.clamp(page), size = 15;
-        m.addAttribute("pg", new Page<>(usage.recent(size, Page.offset(pg, size)), pg, size, usage.countCalls()));
+        m.addAttribute("pg", Page.load(page, 15, usage.countCalls(), usage::recent));
         m.addAttribute("pausedUntil", usage.pausedUntil());
         m.addAttribute("manualPaused", usage.isManuallyPaused());
         m.addAttribute("auto", status.autoState(status.snapshot()));

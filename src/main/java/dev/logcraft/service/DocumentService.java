@@ -96,8 +96,12 @@ public class DocumentService {
     }
 
     // ------------------------------------------------------------ 조회·저장
-    public List<Document> list() {
-        return docs.findAll();
+    public List<Document> page(int limit, int offset) {
+        return docs.findPage(limit, offset);
+    }
+
+    public long count() {
+        return docs.count();
     }
 
     public Document require(long id) {

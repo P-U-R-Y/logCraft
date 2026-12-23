@@ -153,6 +153,34 @@ input[type=number], input[type=time] { padding: 8px 10px; border: 1px solid var(
 input[type=number] { width: 100%; }
 .pause-box { display: flex; align-items: center; gap: 10px; }
 
+/* 저장소 목록: 한 줄 요약을 누르면 그 자리에서 펼쳐 관리한다 */
+.repo { display: grid; grid-template-columns: 24px 1fr; align-items: start; border-top: 1px solid var(--line); }
+.repo > input { margin: 14px 0 0; }
+.repo summary { display: flex; gap: 12px; align-items: center; padding: 10px 4px; color: var(--ink); font-size: 14px; list-style: none; border-radius: 6px; }
+.repo summary::-webkit-details-marker { display: none; }
+.repo summary:hover { background: var(--sunken); }
+.repo .who { flex: 1; min-width: 0; }
+.repo .who code { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repo .facts { display: flex; gap: 8px; align-items: center; font-size: 12px; }
+.repo .more { color: var(--accent); }
+.repo .more::after { content: ' ▾'; }
+.repo details[open] .more::after { content: ' ▴'; }
+.repo .body { padding: 8px 4px 16px; }
+.repo .foot { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pickrepo { position: relative; }
+.pickrepo form { position: absolute; right: 0; z-index: 4; width: 240px; max-height: 320px; overflow-y: auto; margin-top: 6px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .15); }
+.pickrepo .row { position: sticky; bottom: -10px; padding: 8px 0; background: var(--card); }
+.scrollbox { max-height: 420px; overflow-y: auto; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.scrollbox thead th { position: sticky; top: 0; background: var(--card); z-index: 1; }
+label.pick { display: inline; margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.nearby { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--info-soft); }
+a.btn:hover { text-decoration: none; }
+a.btn.small { font-size: 12px; }
+.form-grid.filters { grid-template-columns: repeat(7, 1fr); }
+.form-grid .all { grid-column: 1 / -1; }
+.jump { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.jump a { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 12px; }
+
 /* 페이지 나누기 */
 .pager { display: flex; align-items: center; gap: 4px; margin-top: 12px; flex-wrap: wrap; }
 .pg { display: inline-block; min-width: 32px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); text-align: center; font-size: 13px; color: var(--ink); background: var(--card); }
@@ -213,7 +241,11 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
     main { padding: 16px; }
     .grid { grid-template-columns: 1fr; }
     .tiles, .effects { grid-template-columns: repeat(2, 1fr); }
-    .form-grid { grid-template-columns: 1fr 1fr; }
+    .form-grid, .form-grid.filters { grid-template-columns: 1fr 1fr; }
+    .repo summary { flex-wrap: wrap; }
+    .repo .who { flex-basis: 100%; }
+    .repo .facts { flex-wrap: wrap; }
+    .scrollbox table { display: table; }
     .form-grid .wide { grid-column: span 2; }
     .topbar { gap: 12px; padding: 0 12px; }
     .topbar nav { overflow-x: auto; scrollbar-width: none; }
@@ -222,7 +254,8 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
     table { display: block; overflow-x: auto; }
 }
 @media (max-width: 600px) {
-    .tiles, .effects, .form-grid { grid-template-columns: 1fr; }
+    .tiles, .effects, .form-grid, .form-grid.filters { grid-template-columns: 1fr; }
+    .card .scrollbox table { display: table; }
     .grid > * { min-width: 0; }
     .card table { display: block; overflow-x: auto; }
     .form-grid .wide { grid-column: auto; }

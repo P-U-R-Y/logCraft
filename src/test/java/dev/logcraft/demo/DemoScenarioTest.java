@@ -54,7 +54,7 @@ class DemoScenarioTest {
         assertTrue(all.stream().filter(c -> c.message.startsWith("perf(order): 주문 목록 조회에")).findFirst()
                 .orElseThrow().draft.contains("0.6초"), "커밋 메시지의 수치가 문장 초안에 남음");
 
-        List<WorkItem> ws = items.listPage(null, null, 100, 0);
+        List<WorkItem> ws = items.listPage(null, null, null, 100, 0);
         Map<String, Integer> byTitle = ws.stream().collect(Collectors.toMap(w -> w.title, w -> w.commitCount));
         assertEquals(Map.of("주문 목록 조회 성능 개선", 3, "결제 대행사 웹훅 연동", 4, "배송 상태 알림", 3,
                 "CI 파이프라인과 결제 테스트 보강", 2), byTitle, "같은 목적의 커밋이 작업으로 묶임");

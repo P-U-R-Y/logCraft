@@ -11,6 +11,16 @@ public record Page<T>(List<T> items, int page, int size, long total, String base
         this(items, page, size, total, currentBase());
     }
 
+    public interface Loader<T> {
+        List<T> load(int limit, int offset);
+    }
+
+    /** 한 쪽을 읽는다. 지우거나 걸러서 그 쪽이 없어졌으면 빈 화면 대신 마지막 쪽을 보여 준다 */
+    public static <T> Page<T> load(Integer page, int size, long total, Loader<T> loader) {
+        int last = (int) Math.max(1, (total + size - 1) / size), n = Math.min(clamp(page), last);
+        return new Page<>(loader.load(size, offset(n, size)), n, size, total);
+    }
+
     /** 지금 요청 주소에서 page 파라미터를 뺀 것 (검색 조건 유지용) */
     private static String currentBase() {
         try {

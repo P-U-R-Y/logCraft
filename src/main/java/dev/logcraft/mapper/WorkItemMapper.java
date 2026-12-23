@@ -17,7 +17,7 @@ public interface WorkItemMapper {
             (SELECT count(*) FROM commit_log c WHERE c.work_item_id = w.id
                AND c.summary_status = 'SUPERSEDED') AS replaced_commits,
             (SELECT count(*) FROM work_item_note n WHERE n.work_item_id = w.id
-               AND (n.answer IS NULL OR n.answer = '')) AS open_questions
+               AND (n.answer IS NULL OR n.answer = '') AND n.dismissed_at IS NULL) AS open_questions
             """;
 
     @Insert("""
@@ -49,11 +49,12 @@ public interface WorkItemMapper {
              WHERE 1 = 1
              <if test="repoId != null"> AND w.repository_id = #{repoId}</if>
              <if test="status != null and status != ''"> AND w.status = #{status}</if>
+             <if test="q != null"> AND LOWER(w.title) LIKE #{q}</if>
              ORDER BY w.ended_at DESC NULLS LAST, w.id DESC
              LIMIT #{limit} OFFSET #{offset}
             </script>
             """)
-    List<WorkItem> listPage(@Param("repoId") Long repoId, @Param("status") String status,
+    List<WorkItem> listPage(@Param("repoId") Long repoId, @Param("status") String status, @Param("q") String q,
                             @Param("limit") int limit, @Param("offset") int offset);
 
     @Select("""
@@ -61,9 +62,18 @@ public interface WorkItemMapper {
             SELECT count(*) FROM work_item w WHERE 1 = 1
              <if test="repoId != null"> AND w.repository_id = #{repoId}</if>
              <if test="status != null and status != ''"> AND w.status = #{status}</if>
+             <if test="q != null"> AND LOWER(w.title) LIKE #{q}</if>
             </script>
             """)
-    long count(@Param("repoId") Long repoId, @Param("status") String status);
+    long count(@Param("repoId") Long repoId, @Param("status") String status, @Param("q") String q);
+
+    default long count(Long repoId, String status) {
+        return count(repoId, status, null);
+    }
+
+    /** 초안과 지금 보는 작업의 번호 (목록과 같은 순서) */
+    @Select("SELECT id FROM work_item WHERE status = 'DRAFT' OR id = #{current} ORDER BY ended_at DESC NULLS LAST, id DESC")
+    List<Long> draftOrder(long current);
 
     /** 기간과 겹치는 작업 */
     @Select("""

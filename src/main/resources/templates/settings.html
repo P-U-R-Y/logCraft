@@ -8,6 +8,11 @@
     <h1>설정</h1>
     <p class="lead">대부분 자동으로 정해져 있습니다. 바꿀 것만 바꾸세요. 본인 커밋 이메일은 <a href="/repos#emails">저장소</a> 화면에서 관리합니다.</p>
 
+    <nav class="jump" aria-label="설정 바로 가기">
+        <a href="#ai">AI 연결</a><a href="#masks">정제 규칙</a><a href="#autostart" th:if="${autoStart.available()}">자동 시작</a><a href="#export">내보내기</a>
+        <a href="#data">데이터·백업</a><a href="#security">보안 기록</a><a href="#prompts">프롬프트</a><a href="#runtime">고급 설정</a>
+    </nav>
+
     <div class="card" id="ai">
         <div class="row">
             <div>
@@ -105,7 +110,7 @@
                 </div>
             </div>
 
-            <div class="card">
+            <div class="card" id="export">
                 <h2>내보내기</h2>
                 <p class="muted small" th:unless="${cfg.exportConfigured()}">
                     선택 기능입니다. 포함으로 표시한 작업과 문서만 정제(회사명·주소·식별자 제거)한 Markdown을 별도 git 저장소에 커밋해 두고 싶을 때 씁니다.
@@ -180,7 +185,7 @@
                 </table>
             </div>
 
-            <div class="card">
+            <div class="card" id="prompts">
                 <h2>프롬프트 버전</h2>
                 <table class="small">
                     <tr th:each="pr : ${prompts}"><td><code th:text="${pr.name()}"></code></td><td th:text="${pr.label()}"></td></tr>

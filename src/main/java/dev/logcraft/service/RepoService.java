@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.slf4j.LoggerFactory;
@@ -54,6 +55,20 @@ public class RepoService {
         return repos.findAll();
     }
 
+    /** @param state 비우면 전체, pending(대기 있음) / nohook(훅 없음) / inactive(비활성) */
+    public List<Repo> page(String q, String state, int limit, int offset) {
+        return repos.findPage(like(q), state, limit, offset);
+    }
+
+    public long count(String q, String state) {
+        return repos.count(like(q), state);
+    }
+
+    /** LIKE 의 특수 문자는 글자 그대로 찾는다 */
+    static String like(String q) {
+        return q == null || q.isBlank() ? null : "%" + q.trim().toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+    }
+
     public List<Repo> listActive() {
         return repos.findActive();
     }
@@ -76,6 +91,11 @@ public class RepoService {
         return !r.active;
     }
 
+    public void setActive(long id, boolean active) {
+        require(id);
+        repos.setActive(id, active);
+    }
+
     /** 저장소와 그 분석 기록을 지운다. 훅은 지울 수 있으면 지운다(폴더가 이미 없어도 기록은 지운다) */
     public void delete(long id) {
         require(id);
@@ -89,7 +109,7 @@ public class RepoService {
 
     public Repo register(Repo r) throws IOException {
         if (r.localPath == null || r.localPath.isBlank()) throw new IllegalArgumentException("저장소 폴더 경로를 입력하세요");
-        String path = r.localPath.trim();
+        String path = SetupService.unquote(r.localPath);
         if (path.length() > PATH_MAX) throw new IllegalArgumentException("경로가 너무 깁니다 (" + PATH_MAX + "자 이하)");
         Path dir = CliProcess.toPath(path);
         if (dir == null || !Files.isDirectory(dir)) {

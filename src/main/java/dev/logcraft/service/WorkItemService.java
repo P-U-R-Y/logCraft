@@ -55,10 +55,18 @@ public class WorkItemService {
     /** 아직 묶이지 않은 커밋으로 작업 후보를 만든다. 만든 작업 ID 목록을 돌려준다. */
     // ------------------------------------------------------------ 조회 (화면용)
     /** 작업 목록 한 쪽과 조건에 맞는 전체 개수 */
-    public record ListPage(List<WorkItem> items, long total) {}
+    public List<WorkItem> page(Long repoId, String status, String q, int limit, int offset) {
+        return items.listPage(repoId, status, RepoService.like(q), limit, offset);
+    }
 
-    public ListPage list(Long repoId, String status, int limit, int offset) {
-        return new ListPage(items.listPage(repoId, status, limit, offset), items.count(repoId, status));
+    public long count(Long repoId, String status, String q) {
+        return items.count(repoId, status, RepoService.like(q));
+    }
+
+    /** 목록에서 이 작업 다음에 오는 초안. 끝이면 처음으로 돌아가고, 다른 초안이 없으면 null */
+    public Long nextDraft(long after) {
+        List<Long> order = items.draftOrder(after);
+        return order.size() < 2 ? null : order.get((order.indexOf(after) + 1) % order.size());
     }
 
     public WorkItem require(long id) {
@@ -86,6 +94,26 @@ public class WorkItemService {
     /** 아직 답하지 않은 보강 질문 */
     public List<WorkItemNote> openQuestions() {
         return notes.findOpen();
+    }
+
+    /** 답할 질문이 남은 작업과 그 질문들 (한 쪽) */
+    public Map<Long, List<WorkItemNote>> openQuestions(int limit, int offset) {
+        Map<Long, List<WorkItemNote>> out = new LinkedHashMap<>();
+        for (Long id : notes.itemsWithOpen(limit, offset)) out.put(id, new ArrayList<>());
+        for (WorkItemNote n : notes.findOpen()) {
+            List<WorkItemNote> of = out.get(n.workItemId);
+            if (of != null) of.add(n);
+        }
+        return out;
+    }
+
+    public long countItemsWithQuestions() {
+        return notes.countItemsWithOpen();
+    }
+
+    /** 모르는 질문을 끝낸다. 질문은 남겨 두어 다시 요약할 때 같은 것을 또 묻지 않는다 */
+    public int dismiss(long noteId) {
+        return notes.dismiss(noteId);
     }
 
     public List<Long> suggest(long repoId, boolean summarize) {
@@ -240,7 +268,7 @@ public class WorkItemService {
         sb.append("\n## 사용자 메모 (질문과 답)\n");
         boolean any = false;
         for (WorkItemNote n : ns) {
-            sb.append("- 질문: ").append(n.question).append(" / 답: ").append(n.isAnswered() ? n.answer : "(아직 답 없음)").append('\n');
+            sb.append("- 질문: ").append(n.question).append(" / 답: ").append(n.isAnswered() ? n.answer : n.isOpen() ? "(아직 답 없음)" : "(모름. 다시 묻지 말 것)").append('\n');
             any = true;
         }
         if (!any) sb.append("(없음)\n");
@@ -261,7 +289,7 @@ public class WorkItemService {
         long open = 0;
         for (WorkItemNote n : ns) {
             existing.add(norm(n.question));
-            if (!n.isAnswered()) open++;
+            if (n.isOpen()) open++;
         }
         for (JsonNode q : j.path("questions")) {
             String text = q.asString("").trim();

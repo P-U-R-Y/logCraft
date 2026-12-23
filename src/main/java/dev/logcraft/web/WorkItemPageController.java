@@ -33,23 +33,23 @@ public class WorkItemPageController {
 
     @GetMapping("/work-items")
     public String workItems(@RequestParam(required = false) Long repoId, @RequestParam(required = false) String status,
-                            @RequestParam(required = false) Integer page, Model m) {
-        int pg = Page.clamp(page), size = 20;
-        WorkItemService.ListPage found = workItems.list(repoId, status, size, Page.offset(pg, size));
-        Page<WorkItem> result = new Page<>(found.items(), pg, size, found.total());
+                            @RequestParam(required = false) String q, @RequestParam(required = false) Integer page, Model m) {
+        Page<WorkItem> result = Page.load(page, 20, workItems.count(repoId, status, q), (limit, offset) -> workItems.page(repoId, status, q, limit, offset));
         m.addAttribute("pg", result);
         m.addAttribute("items", result.items());
         m.addAttribute("openQuestions", workItems.openQuestions().size());
         m.addAttribute("repos", repos.list());
         m.addAttribute("repoId", repoId);
         m.addAttribute("status", Flash.nz(status));
+        m.addAttribute("q", Flash.nz(q));
         m.addAttribute("autoGroup", cfg.autoGroup());
         m.addAttribute("page", "work");
         return "work-items";
     }
 
     @PostMapping("/work-items/suggest")
-    public String suggest(@RequestParam long repoId, RedirectAttributes ra) {
+    public String suggest(@RequestParam(required = false) Long repoId, RedirectAttributes ra) {
+        if (repoId == null) return suggestAll(ra);
         Repo r = repos.require(repoId);
         jobs.submit("작업 묶기: " + r.name, p -> {
             p.resultUrl("/work-items?repoId=" + repoId);
@@ -58,11 +58,10 @@ public class WorkItemPageController {
                     : "작업 " + ids.size() + "개를 정리했습니다. 확인 후 확정하세요";
         });
         ra.addFlashAttribute("ok", "백그라운드에서 묶기를 시작했습니다. 화면 위쪽에서 진행 상황을 볼 수 있어요");
-        return "redirect:/work-items";
+        return "redirect:" + Flash.keepView("/work-items");
     }
 
-    @PostMapping("/work-items/suggest-all")
-    public String suggestAll(RedirectAttributes ra) {
+    private String suggestAll(RedirectAttributes ra) {
         jobs.submit("모든 저장소 작업 묶기", p -> {
             p.resultUrl("/work-items");
             int total = 0;
@@ -81,7 +80,7 @@ public class WorkItemPageController {
             return total == 0 ? "새로 묶을 커밋이 없습니다" : "작업 " + total + "개를 정리했습니다. 보강 질문에 답한 뒤 확정하세요";
         });
         ra.addFlashAttribute("ok", "백그라운드에서 모든 저장소 묶기를 시작했습니다");
-        return "redirect:/work-items";
+        return "redirect:" + Flash.keepView("/work-items");
     }
 
     @PostMapping("/work-items/bulk")
@@ -89,7 +88,7 @@ public class WorkItemPageController {
                        RedirectAttributes ra) {
         if (ids == null || ids.isEmpty()) {
             ra.addFlashAttribute("error", "작업을 하나 이상 고르세요");
-            return "redirect:/work-items";
+            return "redirect:" + Flash.keepView("/work-items");
         }
         if ("summarize".equals(action)) {
             List<Long> targets = new ArrayList<>(ids);
@@ -103,7 +102,7 @@ public class WorkItemPageController {
                 return "작업 " + targets.size() + "개를 다시 요약했습니다";
             });
             ra.addFlashAttribute("ok", "백그라운드에서 다시 요약을 시작했습니다");
-            return "redirect:/work-items";
+            return "redirect:" + Flash.keepView("/work-items");
         }
         return Flash.act(ra, "/work-items", () -> "작업 " + workItems.bulk(action, ids) + "개를 바꿨습니다");
     }
@@ -112,14 +111,14 @@ public class WorkItemPageController {
     public String merge(@RequestParam(name = "ids", required = false) List<Long> ids, RedirectAttributes ra) {
         if (ids == null || ids.size() < 2) {
             ra.addFlashAttribute("error", "합칠 작업을 두 개 이상 고르세요");
-            return "redirect:/work-items";
+            return "redirect:" + Flash.keepView("/work-items");
         }
         long target;
         try {
             target = workItems.merge(ids);
         } catch (RuntimeException e) {
             ra.addFlashAttribute("error", UserMessages.of(e));
-            return "redirect:/work-items";
+            return "redirect:" + Flash.keepView("/work-items");
         }
         ra.addFlashAttribute("ok", "작업을 합쳤습니다. 다시 요약을 눌러 내용을 갱신하세요");
         return "redirect:/work-items/" + target;
@@ -130,6 +129,7 @@ public class WorkItemPageController {
         WorkItem w = workItems.require(id);
         workItems.opened(id);
         m.addAttribute("w", w);
+        m.addAttribute("nextDraft", w.isConfirmed() ? null : workItems.nextDraft(id));
         m.addAttribute("commits", workItems.commitsOf(id));
         m.addAttribute("notes", workItems.notesOf(id));
         m.addAttribute("page", "work");
@@ -169,7 +169,15 @@ public class WorkItemPageController {
     }
 
     @PostMapping("/work-items/{id}/confirm")
-    public String confirm(@PathVariable long id, @RequestParam boolean value, RedirectAttributes ra) {
+    public String confirm(@PathVariable long id, @RequestParam boolean value, @RequestParam(defaultValue = "false") boolean next, RedirectAttributes ra) {
+        if (value && next) {
+            // 초안이 여러 개일 때 목록을 오가지 않고 이어서 본다
+            Long after = workItems.nextDraft(id);
+            return Flash.act(ra, after == null ? "/work-items" : "/work-items/" + after, () -> {
+                workItems.setConfirmed(id, true);
+                return "W" + id + " 을(를) 확정했습니다. " + (after == null ? "확인할 초안을 모두 봤습니다" : "다음 초안입니다");
+            });
+        }
         return Flash.act(ra, "/work-items/" + id, () -> {
             workItems.setConfirmed(id, value);
             return value ? "확정했습니다" : "초안으로 되돌렸습니다";
@@ -218,33 +226,45 @@ public class WorkItemPageController {
     }
 
     @GetMapping("/questions")
-    public String questions(Model m) {
-        List<WorkItemNote> open = workItems.openQuestions();
-        Map<Long, List<WorkItemNote>> byItem = new LinkedHashMap<>();
-        for (WorkItemNote n : open) byItem.computeIfAbsent(n.workItemId, k -> new ArrayList<>()).add(n);
-        m.addAttribute("byItem", byItem);
-        m.addAttribute("count", open.size());
+    public String questions(@RequestParam(required = false) Integer page, Model m) {
+        // 작업 하나의 질문이 쪽 사이에서 갈리지 않게 작업 수로 나눈다
+        Page<Map.Entry<Long, List<WorkItemNote>>> pg = Page.load(page, 10, workItems.countItemsWithQuestions(),
+                (limit, offset) -> List.copyOf(workItems.openQuestions(limit, offset).entrySet()));
+        m.addAttribute("pg", pg);
+        m.addAttribute("byItem", pg.items());
+        m.addAttribute("count", workItems.openQuestions().size());
         m.addAttribute("page", "questions");
         return "questions";
     }
 
+    /** @param skip '모름'으로 표시한 질문. rest 가 true 면 이 쪽에서 답하지 않은 질문을 모두 모름으로 */
     @PostMapping("/questions")
-    public String answerAll(@RequestParam Map<String, String> form,
+    public String answerAll(@RequestParam Map<String, String> form, @RequestParam(required = false) Set<Long> skip,
+                            @RequestParam(defaultValue = "false") boolean rest,
                             @RequestParam(defaultValue = "false") boolean resummarize, RedirectAttributes ra) {
         Set<Long> touched = new LinkedHashSet<>();
-        int answered = 0;
+        int answered = 0, dismissed = 0;
         for (Map.Entry<String, String> e : form.entrySet()) {
-            if (!e.getKey().startsWith("answer_") || e.getValue() == null || e.getValue().isBlank()) continue;
+            if (!e.getKey().startsWith("answer_") || e.getValue() == null) continue;
             String[] parts = e.getKey().split("_"); // answer_{noteId}_{workItemId}
-            workItems.answer(Long.parseLong(parts[1]), e.getValue());
+            long note = Long.parseLong(parts[1]);
+            if (e.getValue().isBlank()) {
+                if (rest || skip != null && skip.contains(note)) dismissed += workItems.dismiss(note);
+                continue;
+            }
+            workItems.answer(note, e.getValue());
             touched.add(Long.parseLong(parts[2]));
             answered++;
         }
-        if (answered == 0) {
-            ra.addFlashAttribute("error", "답을 하나도 적지 않았습니다");
-            return "redirect:/questions";
+        if (dismissed > 0 && answered == 0) {
+            ra.addFlashAttribute("ok", "질문 " + dismissed + "개를 모름으로 끝냈습니다. 다시 묻지 않습니다");
+            return "redirect:" + Flash.keepView("/questions");
         }
-        String msg = "답 " + answered + "개를 저장했습니다";
+        if (answered == 0) {
+            ra.addFlashAttribute("error", "답을 적거나 '모름'을 골라 주세요");
+            return "redirect:" + Flash.keepView("/questions");
+        }
+        String msg = "답 " + answered + "개를 저장했습니다" + (dismissed > 0 ? ". 모름 " + dismissed + "개는 다시 묻지 않습니다" : "");
         if (resummarize) {
             List<Long> targets = new ArrayList<>(touched);
             jobs.submit("답을 반영해 작업 " + targets.size() + "개 다시 요약", p -> {
@@ -259,7 +279,7 @@ public class WorkItemPageController {
             msg += ". 답한 작업 " + targets.size() + "개를 백그라운드에서 다시 요약합니다";
         }
         ra.addFlashAttribute("ok", msg);
-        return "redirect:/questions";
+        return "redirect:" + Flash.keepView("/questions");
     }
 
     public static class WorkItemForm {
