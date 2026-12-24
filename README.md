@@ -235,6 +235,7 @@ python scripts/capture_screenshots.py
 
 - 컨트롤러는 요청과 화면만 맡고 규칙·DB 접근은 서비스가 맡는 등, 계층 규칙과 주요 설계 결정은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 있습니다.
 - 프롬프트는 버전을 붙여 관리하고, 커밋 분석 프롬프트가 바뀌면 예전 분석만 골라 다시 돌릴 수 있습니다 → [docs/PROMPTS.md](docs/PROMPTS.md)
+- Claude Code 와 Codex 가 함께 읽는 작업 규칙은 [AGENTS.md](AGENTS.md)에 있습니다. Claude Code 에서 `/dev-cycle <할 일>` 을 부르면 설계 → Codex 반박 → 승인 → 구현·확인 → Codex 검토·수정까지 진행하고, push·태그·합치기는 하지 않습니다 (Codex CLI 필요).
 - push·PR마다 Windows·Ubuntu에서 빌드와 테스트를 돌리고(Ubuntu 는 SpotBugs 정적 분석까지: `./mvnw verify -Pstatic-analysis`), 릴리스와 같은 zip 을 만들어 Ubuntu 는 `run.sh` 로 브라우저 점검을, Windows 는 `run.bat` 으로 실제로 켜지는지 확인합니다. 변경 이력은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
 - **릴리스:** `pom.xml` 의 버전과 CHANGELOG 항목을 올려 main 에 합친 뒤 `v<버전>` 태그를 push 하면, Actions 가 그 커밋으로 전체 테스트를 다시 돌리고 zip·`SHA256SUMS.txt`·릴리스 노트(CHANGELOG 의 그 항목)를 올립니다. 태그와 pom 버전이 다르거나 CHANGELOG 항목이 없거나 main 에 없는 커밋이면 멈춥니다 (`python scripts/release.py check v<버전>` 으로 미리 확인).
 
