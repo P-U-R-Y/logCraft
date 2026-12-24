@@ -1,5 +1,9 @@
 {
   "permissions": {
+    "allow": [
+      "Bash(codex exec --sandbox read-only *)",
+      "PowerShell(codex exec --sandbox read-only *)"
+    ],
     "ask": [
       "Bash(git push *)",
       "Bash(git tag *)",
