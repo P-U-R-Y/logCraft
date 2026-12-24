@@ -22,8 +22,10 @@ Codex 가 명령을 실행해 파일을 읽는 것에 기대지 않는다 (Windo
    첫 줄은 `아래 내용만으로 검토한다. 파일을 읽거나 명령을 실행하지 않아도 된다. 한국어로 답한다.`
 2. 이전 결과 파일을 지우고 실행한다. PowerShell 이면 `cmd /c "... < 파일"` 로 감싼다.
 ```
-codex exec --sandbox read-only --effort medium --ephemeral --config approval_policy=never -o .work/review.md - < .work/request.md
+codex exec --sandbox read-only --model gpt-6.2-sol --effort medium --ephemeral --config approval_policy=never -o .work/review.md - < .work/request.md
 ```
+   계정에서 이 모델을 쓸 수 없다는 오류면 `--model gpt-6-luna --effort high` 로 바꾸고, 이번 작업이 끝날 때까지 그대로 쓴다.
+   한도에 닿은 것이면 모델을 바꾸지 말고 멈춰서 알린다.
 3. `.work/review.md` 가 없거나 비었거나, 준 내용을 구체적으로 짚지 않으면 검토하지 않은 것이다. 종료 코드 0 도 믿지 않는다. 한 번만 다시 하고, 또 그러면 멈춰서 알린다.
 
 `.env`, 키, 개인 정보가 든 파일은 `request.md` 에 넣지 않는다.
@@ -48,7 +50,7 @@ codex exec --sandbox read-only --effort medium --ephemeral --config approval_pol
 - 고친 것이 있을 때만 한 번 더 검토한다. 두 번째 뒤에도 남은 것은 고치지 말고 사용자에게 넘긴다.
 
 ## 5. 보고하고 멈춤
-바뀐 것, 확인 결과, Codex 지적별 처리(고침 / 받아들이지 않음과 이유), 남은 위험을 짧게 적는다.
+바뀐 것, 확인 결과, 검토한 Codex 모델, 지적별 처리(고침 / 받아들이지 않음과 이유), 남은 위험을 짧게 적는다.
 push·태그·합치기는 하지 않는다.
 
 codex 명령이 실패하면(로그인, 한도) 검토한 것처럼 넘어가지 말고 멈춰서 알린다.
