@@ -168,6 +168,10 @@ stateDiagram-v2
 H2 버전은 pom 의 `h2.version` 으로 고정하고 Dependabot 에서도 뺐다. 값이 바뀌면 `H2VersionGuardTest` 가 실패한다.
 올릴 때는 예전 버전으로 `SCRIPT TO` → 새 버전으로 `RUNSCRIPT FROM` 하는 옮기기 절차를 함께 만든다.
 
+DB 주소의 `MAX_COMPACT_TIME=0` 은 닫을 때의 압축을 끈다. 2.3.232 는 이 압축 중에 데이터를 잃는 문제가 보고돼 있고([h2database#4247](https://github.com/h2database/h2database/issues/4247), 2.4.240 에서 고침),
+DB 를 여닫기만 반복해도 드물게 표가 사라지는 것을 재현했다. `AUTO_COMPACT_FILL_RATE=0` 은 실행 중의 공간 정리까지 꺼서 파일이 계속 커지므로 쓰지 않는다.
+대신 끌 때마다 파일이 줄지는 않는다. 설정은 연결할 때만 적용되고 파일 형식은 그대로라, 빼도 같은 DB 가 열린다.
+
 로그는 콘솔과 함께 데이터 폴더의 `logs/logcraft.log` 에 남긴다 (날짜별, 7일·100MB). 화면의 오류 번호로 찾는다.
 
 ## 알아서 복구하기

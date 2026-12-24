@@ -13,7 +13,7 @@
 
     <groupId>dev.logcraft</groupId>
     <artifactId>logcraft</artifactId>
-    <version>1.16.1</version>
+    <version>1.16.2</version>
     <name>logCraft</name>
     <description>커밋을 모아 업무 기록으로 정리하는 개인용 AI 비서</description>
 

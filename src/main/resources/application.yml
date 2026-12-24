@@ -13,7 +13,8 @@ spring:
   # (위치는 실행할 때 정해진다: dev.logcraft.config.AppHome. 다른 곳에 두려면 -Dlogcraft.home=폴더)
   # 백업은 프로그램을 끈 상태에서 이 파일을 복사하면 된다.
   datasource:
-    url: jdbc:h2:file:${logcraft.db};DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    # MAX_COMPACT_TIME=0: 닫을 때 파일을 줄이다가 데이터를 잃는 H2 문제를 피한다 (docs/ARCHITECTURE.md). 빼지 않는다
+    url: jdbc:h2:file:${logcraft.db};DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;MAX_COMPACT_TIME=0
     username: ${logcraft.db-user}
     password: ${logcraft.db-password}
   # DB 내용을 직접 보고 싶을 때만 켜세요 (SQL을 마음대로 실행할 수 있는 화면이라 기본은 꺼 둠).

@@ -105,10 +105,14 @@ public final class AppHome {
         }
     }
 
+    /** 여기서도 DB 를 한 번 여닫으므로 application.yml 처럼 닫을 때의 압축을 끈다 */
+    static String legacyUrl(Path dbBase) {
+        return "jdbc:h2:file:" + dbBase.toString().replace('\\', '/') + ";DATABASE_TO_LOWER=TRUE;MAX_COMPACT_TIME=0";
+    }
+
     /** 예전 계정으로 열어 새 계정을 만든다 (DB 파일 안에 계정이 저장되어 있기 때문) */
     private static void addUser(Path dbBase) throws Exception {
-        String url = "jdbc:h2:file:" + dbBase.toString().replace('\\', '/') + ";DATABASE_TO_LOWER=TRUE";
-        try (Connection c = DriverManager.getConnection(url, LEGACY_DB, LEGACY_DB); Statement s = c.createStatement()) {
+        try (Connection c = DriverManager.getConnection(legacyUrl(dbBase), LEGACY_DB, LEGACY_DB); Statement s = c.createStatement()) {
             s.execute("CREATE USER IF NOT EXISTS " + DB + " PASSWORD '" + DB + "' ADMIN");
         }
     }
