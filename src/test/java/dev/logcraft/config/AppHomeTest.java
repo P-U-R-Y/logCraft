@@ -48,6 +48,15 @@ class AppHomeTest {
     }
 
     @Test
+    void legacyDbIsOpenedWithoutCompactionOnClose(@TempDir Path home) throws Exception {
+        try (Connection c = DriverManager.getConnection(AppHome.legacyUrl(home.resolve("careerlog")), "careerlog", "careerlog");
+             ResultSet r = c.createStatement().executeQuery("SELECT setting_value FROM information_schema.settings WHERE setting_name = 'MAX_COMPACT_TIME'")) {
+            assertTrue(r.next());
+            assertEquals("0", r.getString(1));
+        }
+    }
+
+    @Test
     void existingNewFolderWins(@TempDir Path home) throws Exception {
         Files.createDirectories(home.resolve(".logcraft"));
         Files.createDirectories(home.resolve(".career-log-assistant"));

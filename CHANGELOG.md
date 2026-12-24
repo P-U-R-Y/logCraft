@@ -3,6 +3,11 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.16.2] - 2026-12-24 — 끌 때 데이터를 더 안전하게
+
+### 고친 점
+- 프로그램을 끌 때 DB 파일을 줄이는 과정에서 드물게 데이터가 사라질 수 있는 H2 문제를 피하도록, 끌 때의 파일 줄이기를 껐다. 쓰던 데이터는 그대로 열리고 옮기는 절차는 없다. DB 파일은 전보다 조금 커질 수 있다
+
 ## [1.16.1] - 2026-12-23 — 이름은 하나로, 칸은 반듯하게
 
 ### 고친 점

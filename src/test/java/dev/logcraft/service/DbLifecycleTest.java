@@ -4,6 +4,8 @@ import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
@@ -28,10 +30,22 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class DbLifecycleTest {
 
-    /** 프로그램과 같은 연결 설정 (application.yml) */
+    /** 프로그램과 같은 연결 설정: application.yml 의 주소를 그대로 읽어 쓴다 */
     static DriverManagerDataSource ds(Path base) {
-        return new DriverManagerDataSource("jdbc:h2:file:" + base.toString().replace('\\', '/')
-                + ";DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH", "logcraft", "logcraft");
+        var yml = new YamlPropertiesFactoryBean();
+        yml.setResources(new ClassPathResource("application.yml"));
+        String url = yml.getObject().getProperty("spring.datasource.url");
+        assertThat(url).contains("${logcraft.db}");
+        return new DriverManagerDataSource(url.replace("${logcraft.db}", base.toString().replace('\\', '/')), "logcraft", "logcraft");
+    }
+
+    /** 닫을 때의 압축이 켜져 있으면 H2 2.3.232 가 드물게 표를 잃는다. 드물어서 손실 대신 설정이 적용됐는지 본다 */
+    @Test
+    void 닫을_때_파일을_줄이지_않는다(@TempDir Path tmp) {
+        JdbcTemplate jdbc = new JdbcTemplate(ds(tmp.resolve("db").resolve("logcraft")));
+        assertThat(jdbc.queryForObject("SELECT setting_value FROM information_schema.settings WHERE setting_name = 'MAX_COMPACT_TIME'",
+                String.class)).isEqualTo("0");
+        close(jdbc);
     }
 
     static Flyway flyway(DriverManagerDataSource ds, String target) {
