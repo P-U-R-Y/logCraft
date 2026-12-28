@@ -37,7 +37,7 @@ jobs:
 
       # setup-java 의 캐시는 pom.xml 이 한 글자만 바뀌어도(버전 올리기) 처음부터 다시 받아 Maven Central 이 거부(429)하기 쉽다.
       # 똑같은 것이 없으면 가장 최근 캐시에서 시작한다
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: maven-${{ runner.os }}-${{ hashFiles('pom.xml') }}
@@ -92,7 +92,7 @@ jobs:
 
       # setup-java 의 캐시는 pom.xml 이 한 글자만 바뀌어도(버전 올리기) 처음부터 다시 받아 Maven Central 이 거부(429)하기 쉽다.
       # 똑같은 것이 없으면 가장 최근 캐시에서 시작한다
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: maven-${{ runner.os }}-${{ hashFiles('pom.xml') }}
@@ -151,7 +151,7 @@ jobs:
 
       # setup-java 의 캐시는 pom.xml 이 한 글자만 바뀌어도(버전 올리기) 처음부터 다시 받아 Maven Central 이 거부(429)하기 쉽다.
       # 똑같은 것이 없으면 가장 최근 캐시에서 시작한다
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.m2/repository
           key: maven-${{ runner.os }}-${{ hashFiles('pom.xml') }}
