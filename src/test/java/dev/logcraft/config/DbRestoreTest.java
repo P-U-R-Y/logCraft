@@ -307,6 +307,48 @@ class DbRestoreTest {
         assertNothingLeft();
     }
 
+    /** 되돌릴 원래 DB 가 남은 채로 켜면, 그때 쓴 글이 다음에 켤 때 원래 DB 로 덮인다 */
+    @ParameterizedTest
+    @ValueSource(strings = {"lock", "state"})
+    void 바꾸다_꺼진_뒤_복원_파일을_열지_못하면_켜지_않고_멈춘다(String broken) throws Exception {
+        byte[] before = Files.readAllBytes(dbFile);
+        restore().prepare(zip);
+        assertThatThrownBy(() -> offAt("after-moves").beforeOpen()).isInstanceOf(PowerOff.class);
+        Path f = home.resolve("restore").resolve(broken), aside = home.resolve("aside");
+        Files.move(f, aside);
+        Files.createDirectory(f);   // 파일로 열 수 없다
+
+        assertThatThrownBy(() -> restore().beforeOpen()).isInstanceOf(IllegalStateException.class).hasMessageContaining("시작을 멈췄습니다");
+
+        Files.delete(f);
+        Files.move(aside, f);
+        restore().beforeOpen();
+        assertThat(Files.readAllBytes(dbFile)).isEqualTo(before);
+        assertNothingLeft();
+    }
+
+    @Test
+    void 예약만_있을_때는_복원_파일을_열지_못해도_지금_DB_로_켠다() throws Exception {
+        restore().prepare(zip);
+        Files.createDirectory(home.resolve("restore").resolve("lock"));
+        restore().beforeOpen();
+        assertThat(title()).isEqualTo("지금 작업");
+    }
+
+    @Test
+    void 되돌리고_나면_되돌리기_전_백업을_최근_3개만_남긴다() throws Exception {
+        for (int i = 1; i <= 4; i++) Files.writeString(home.resolve("backup").resolve("logcraft-2026110" + i + "-090000-before-restore.zip"), "x");
+        Path stubborn = Files.createDirectory(home.resolve("backup").resolve("logcraft-20261001-090000-before-restore.zip"));
+        Files.writeString(stubborn.resolve("x"), "지워지지 않는 것");
+        restore().prepare(zip);
+        restore().beforeOpen();
+        assertThat(restore().lastResult().ok()).as("정리하지 못해도 되돌리기는 끝난다").isTrue();
+        assertThat(title()).isEqualTo("백업 때 작업");
+        assertThat(safetyCopies()).extracting(p -> p.getFileName().toString()).containsExactlyInAnyOrder(restore().lastResult().backup(),
+                "logcraft-20261104-090000-before-restore.zip", "logcraft-20261103-090000-before-restore.zip", stubborn.getFileName().toString());
+        assertThat(zip).exists();
+    }
+
     @Test
     void 끝난_뒤_정리하다_꺼졌으면_되돌린_DB_를_그대로_쓴다() throws Exception {
         byte[] old = Files.readAllBytes(dbFile);

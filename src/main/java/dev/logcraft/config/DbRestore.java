@@ -30,11 +30,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.stream.Stream;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -57,6 +59,8 @@ public class DbRestore {
     static final String READY = "READY", SWAPPING = "SWAPPING", DONE = "DONE";
     /** 바꾸기 직전 DB 를 담은 백업 이름의 끝. BackupService 의 이름 형식과 맞춘다 */
     public static final String BEFORE = "-before-restore";
+    /** 되돌리기 전 백업을 남기는 개수 */
+    public static final int KEEP_BEFORE = 3;
     private static final Set<String> ENTRIES = Set.of(AppHome.DB + ".mv.db", AppHome.LEGACY_DB + ".mv.db");
     private static final int WRONG_USER = 28000;
 
@@ -159,7 +163,8 @@ public class DbRestore {
             if (only == null) throw new IllegalStateException("다른 logCraft가 백업으로 되돌리는 중입니다. 잠시 뒤 다시 실행하세요");
             resume();
         } catch (IOException e) {
-            if (!Files.exists(dbFile()) && Files.exists(previous())) throw stuck(e);
+            // 되돌릴 원래 DB 가 남아 있으면 켜지 않는다: 지금 쓴 글이 다음에 켤 때 원래 DB 로 덮인다
+            if (Files.exists(previous()) && !DONE.equals(read(state()).getProperty("phase"))) throw stuck(e);
             log.warn("백업으로 되돌리기를 처리하지 못해 지금 DB로 켭니다", e);
         }
     }
@@ -174,6 +179,8 @@ public class DbRestore {
             fail(name, "", "도중에 프로그램이 꺼졌습니다");
         } else if (READY.equals(phase)) {
             swap(name);
+        } else if (Files.exists(previous()) && Files.exists(state())) {
+            throw new IOException("복원 상태를 읽지 못했습니다: " + state());
         }
     }
 
@@ -218,6 +225,7 @@ public class DbRestore {
         log.info("백업 {} 으로 되돌렸습니다. 바꾸기 전 DB: {}", name, backup);
         writeResult(new Result(true, name, backup, ""));
         finish();
+        pruneBefore();
     }
 
     /** 원래 DB 를 제자리에. 돌려놓지 못하면 빈 DB 로 켜지지 않게 시작을 멈춘다 */
@@ -296,6 +304,16 @@ public class DbRestore {
         } catch (IOException e) {
             log.warn("바꾸기 전 백업 실패", e);
             throw new IllegalStateException("지금 DB를 먼저 백업하지 못했습니다. 디스크 공간과 백업 폴더(" + folder + ")를 확인하세요", e);
+        }
+    }
+
+    /** 되돌린 뒤에만 정리한다: 실패했을 때는 고른 백업이 지워지면 안 된다. 지우지 못해도 다음 백업 때 다시 한다 */
+    private void pruneBefore() {
+        try (Stream<Path> all = Files.list(home.resolve("backup"))) {
+            // 이름이 시각이라 이름 순서가 만든 순서다
+            for (Path p : all.filter(f -> f.toString().endsWith(BEFORE + ".zip")).sorted(Comparator.reverseOrder()).skip(KEEP_BEFORE).toList()) Files.delete(p);
+        } catch (IOException e) {
+            log.warn("오래된 되돌리기 전 백업을 지우지 못했습니다: {}", e.toString());
         }
     }
 

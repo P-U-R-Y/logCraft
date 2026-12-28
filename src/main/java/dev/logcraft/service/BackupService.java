@@ -29,7 +29,6 @@ public class BackupService {
     private static final Logger log = LoggerFactory.getLogger(BackupService.class);
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     private static final int KEEP = 14;
-    private static final int KEEP_BEFORE_RESTORE = 3;
     private static final String PREFIX = "logcraft-";
     /** 새 이름(logcraft-)과 예전 이름(careerlog-) 백업 모두 */
     private static final Pattern NAME = Pattern.compile("(logcraft|careerlog)-\\d{8}-\\d{6}(" + DbRestore.BEFORE + ")?\\.zip");
@@ -131,7 +130,7 @@ public class BackupService {
 
     private void prune() {
         prune(list().stream().filter(b -> !b.beforeRestore()).toList(), KEEP);
-        prune(list().stream().filter(BackupFile::beforeRestore).toList(), KEEP_BEFORE_RESTORE);
+        prune(list().stream().filter(BackupFile::beforeRestore).toList(), DbRestore.KEEP_BEFORE);
     }
 
     private void prune(List<BackupFile> all, int keep) {
