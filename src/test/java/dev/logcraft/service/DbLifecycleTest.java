@@ -177,6 +177,47 @@ class DbLifecycleTest {
         }
     }
 
+    @Test
+    void 되돌리기_전_백업은_자동_백업에_밀려나지_않고_오늘_백업으로_치지_않는다(@TempDir Path tmp) throws Exception {
+        String saved = System.getProperty("logcraft.home"), savedDb = System.getProperty("logcraft.db");
+        System.setProperty("logcraft.home", tmp.toString());
+        System.clearProperty("logcraft.db");
+        try {
+            DriverManagerDataSource ds = ds(tmp.resolve("db").resolve("logcraft"));
+            flyway(ds, null).migrate();
+            JdbcTemplate jdbc = new JdbcTemplate(ds);
+            BackupService backup = new BackupService(jdbc);
+            Path dir = Files.createDirectories(backup.directory());
+            for (int i = 0; i < 20; i++) {
+                Path f = Files.writeString(dir.resolve("logcraft-20261101-0900%02d.zip".formatted(i)), "x");
+                Files.setLastModifiedTime(f, java.nio.file.attribute.FileTime.fromMillis(2_000_000L + i * 1000));
+            }
+            String today = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
+            for (int i = 0; i < 5; i++) {
+                Path f = Files.writeString(dir.resolve("logcraft-" + today + "-00000" + i + "-before-restore.zip"), "x");
+                Files.setLastModifiedTime(f, java.nio.file.attribute.FileTime.fromMillis(1_000_000L + i * 1000));   // 가장 오래된 것
+            }
+            assertThat(backup.dailyIfMissing()).isTrue();
+            assertThat(backup.list().stream().filter(b -> !b.beforeRestore())).hasSize(14).anyMatch(b -> b.name().contains(today));
+            assertThat(backup.list().stream().filter(BackupService.BackupFile::beforeRestore)).extracting(BackupService.BackupFile::name)
+                    .containsExactly("logcraft-" + today + "-000004-before-restore.zip", "logcraft-" + today + "-000003-before-restore.zip",
+                            "logcraft-" + today + "-000002-before-restore.zip");
+
+            // 켜져 있는 채로 예약하고 취소할 수 있다
+            String name = backup.list().stream().filter(b -> !b.beforeRestore()).findFirst().orElseThrow().name();
+            backup.reserveRestore(name);
+            assertThat(backup.pendingRestore()).isEqualTo(name);
+            backup.cancelRestore();
+            assertThat(backup.pendingRestore()).isNull();
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> backup.reserveRestore("../" + name)).hasMessageContaining("찾을 수 없습니다");
+            close(jdbc);
+        } finally {
+            if (saved == null) System.clearProperty("logcraft.home");
+            else System.setProperty("logcraft.home", saved);
+            if (savedDb != null) System.setProperty("logcraft.db", savedDb);
+        }
+    }
+
     /** 첫 버전부터 있던 열만 쓴다: 어느 버전의 스키마에도 들어간다 */
     static void seed(JdbcTemplate jdbc) {
         jdbc.update("INSERT INTO repository (id, name, local_path, project_name, client_name, export_name) "

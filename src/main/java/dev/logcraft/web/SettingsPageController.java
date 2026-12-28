@@ -63,6 +63,8 @@ public class SettingsPageController {
         m.addAttribute("engineLabels", LlmRouter.LABELS);
         m.addAttribute("probe", probe.report(false));
         m.addAttribute("backups", backup.list());
+        m.addAttribute("pendingRestore", backup.pendingRestore());
+        m.addAttribute("restoreResult", backup.restoreResult());
         m.addAttribute("backupDir", backup.directory().toString());
         m.addAttribute("dataHome", dataFolder.report().home().toString());
         m.addAttribute("dataDbDir", dataFolder.dbDir());

@@ -35,6 +35,7 @@ public final class AppHome {
         Layout l = resolve(Path.of(System.getProperty("user.home")), System.getProperty("logcraft.home"));
         report = DataFolderGuard.protect(l.home());
         token = AccessToken.load(l.home());   // 권한을 확인한 폴더 안에 만든다
+        new DbRestore(l.home(), l.dbBase(), l.user()).beforeOpen(); // 예약한 백업이 있으면 DB 를 열기 전에 바꾼다
         h2 = H2VersionGuard.beforeOpen(l.home(), l.dbBase()); // 버전이 바뀌었으면 열기 전에 원본 복사
         System.setProperty("logcraft.home", l.home().toString());
         System.setProperty("logcraft.db", l.dbBase().toString().replace('\\', '/'));
