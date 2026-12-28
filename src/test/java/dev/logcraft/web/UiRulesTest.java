@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -52,5 +53,49 @@ class UiRulesTest {
     void 격자는_안에_든_글자만큼_늘어나지_않는다() throws Exception {
         String css = Files.readString(RES.resolve("static/app.css")).replaceAll("(?s)/\\*.*?\\*/", "");
         assertThat(css.lines().filter(l -> l.contains("grid-template-columns")).filter(l -> l.replace("minmax(0, 1fr)", "").contains("1fr"))).isEmpty();
+    }
+
+    /** 화면 읽기 프로그램이 읽을 이름. 쓰면 사라지는 placeholder 와 title, 설명인 aria-describedby 는 이름으로 치지 않는다 */
+    @Test
+    void 설정_화면의_칸과_버튼에는_읽을_이름이_있다() throws Exception {
+        String html = Files.readString(RES.resolve("templates/settings.html")).replaceAll("(?s)<!--.*?-->", "");
+        String attrs = "((?:[^>\"]|\"[^\"]*\")*+)>";
+        List<String> ids = all(html, "\\sid=\"([^\"]+)\"");
+        assertThat(ids).doesNotHaveDuplicates();
+        assertThat(ids).as("가리키는 id 가 화면에 있어야 한다").containsAll(all(html, "\\sfor=\"([^\"]+)\""));
+        for (String refs : all(html, "\\saria-(?:labelledby|describedby)=\"([^\"]+)\"")) assertThat(ids).contains(refs.split(" "));
+
+        List<String> labelled = new ArrayList<>();
+        List<int[]> wraps = new ArrayList<>();
+        Matcher label = Pattern.compile("(?s)<label\\b" + attrs + "(.*?)</label>").matcher(html);
+        while (label.find()) {
+            if (label.group(2).replaceAll("<" + attrs, "").isBlank()) continue;
+            labelled.addAll(all(label.group(1), "\\sfor=\"([^\"]+)\""));
+            wraps.add(new int[]{label.start(), label.end()});
+        }
+
+        List<String> nameless = new ArrayList<>();
+        int seen = 0;
+        Matcher field = Pattern.compile("(?s)<(input|select|textarea|button)\\b" + attrs).matcher(html);
+        while (field.find()) {
+            String a = field.group(2);
+            if (a.contains("type=\"hidden\"")) continue;
+            seen++;
+            int at = field.start();
+            boolean named = Pattern.compile("\\saria-label(ledby)?=\"[^\"]+\"|\\sth:attr=\"aria-label=").matcher(a).find()
+                    || all(a, "\\sid=\"([^\"]+)\"").stream().anyMatch(labelled::contains)
+                    || wraps.stream().anyMatch(w -> w[0] < at && at < w[1]);
+            if (!named && field.group(1).equals("button")) {
+                String text = html.substring(field.end(), html.indexOf("</button>", field.end()));
+                named = a.contains("th:text=") || !text.replaceAll("<" + attrs, "").isBlank();
+            }
+            if (!named) nameless.add(html.substring(0, at).lines().count() + "번째 줄 " + field.group());
+        }
+        assertThat(seen).isGreaterThan(30);
+        assertThat(nameless).isEmpty();
+    }
+
+    static List<String> all(String text, String regex) {
+        return Pattern.compile(regex).matcher(text).results().map(m -> m.group(1)).toList();
     }
 }

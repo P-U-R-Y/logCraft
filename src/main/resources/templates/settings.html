@@ -37,7 +37,7 @@
             <tr th:each="t : ${probe.tools()}">
                 <td class="main"><b th:text="${t.label()}"></b><span class="badge" th:if="${t.engine() == probe.recommended()}" style="margin-left:6px">추천</span></td>
                 <td><span class="badge" th:classappend="${t.available()} ? 'good' : ''" th:text="${t.available()} ? '사용 가능' : '없음'"></span></td>
-                <td class="small" th:text="${t.detail()}"></td>
+                <td class="small wrap-any" th:text="${t.detail()}"></td>
                 <td class="small muted" th:text="${t.hint()}"></td>
             </tr>
         </table>
@@ -84,15 +84,15 @@
                         <tr th:each="m, st : ${maskSuggestions}">
                             <td><input type="checkbox" th:name="'pick_' + ${st.index}" value="1" checked th:attr="aria-label=${m.term()} + ' 추가'"></td>
                             <td><input type="hidden" th:name="'term_' + ${st.index}" th:value="${m.term()}"><code th:text="${m.term()}"></code></td>
-                            <td><input type="text" th:name="'replacement_' + ${st.index}" th:value="${m.replacement()}" maxlength="200"></td>
+                            <td><input type="text" th:name="'replacement_' + ${st.index}" th:value="${m.replacement()}" maxlength="200" th:attr="aria-label=${m.term()} + ' 바꿀 말'"></td>
                             <td class="small muted" th:text="${m.reason()}"></td>
                         </tr>
                     </table>
                     <button type="submit" class="primary" style="margin-top:8px">고른 것 추가</button>
                 </form>
                 <form method="post" action="/settings/masks" class="row" style="margin-top:8px">
-                    <input type="text" name="pattern" placeholder="찾을 말 (예: 사내 시스템명)" style="max-width:220px" required>
-                    <input type="text" name="replacement" placeholder="바꿀 말 (예: 사내 시스템)" style="max-width:220px" required>
+                    <input type="text" name="pattern" aria-label="찾을 말" placeholder="찾을 말 (예: 사내 시스템명)" style="max-width:220px" required>
+                    <input type="text" name="replacement" aria-label="바꿀 말" placeholder="바꿀 말 (예: 사내 시스템)" style="max-width:220px" required>
                     <label class="check" style="margin:0"><input type="checkbox" name="isRegex" value="true"> 정규식</label>
                     <button type="submit">추가</button>
                 </form>
@@ -207,34 +207,34 @@
         <form method="post" action="/settings/runtime">
             <h3 style="margin-top:8px">AI 엔진·모델</h3>
             <div class="form-grid">
-                <div><label>커밋 분석 엔진 (코드를 읽음)</label>
-                    <select name="commit-engine"><option th:each="e : ${engines}" th:value="${e}" th:text="${engineLabels.get(e) ?: e}" th:selected="${e == cfg.commitEngine()}"></option></select></div>
-                <div><label>그 밖의 엔진 (요약·문서·AI 비서, 요약된 글만 읽음)</label>
-                    <select name="writer-engine"><option th:each="e : ${engines}" th:value="${e}" th:text="${engineLabels.get(e) ?: e}" th:selected="${e == cfg.writerEngine()}"></option></select></div>
-                <div><label>Claude Code 경로 (비우면 자동으로 찾기)</label>
-                    <input type="text" name="claude-path" th:value="${cfg.claudePath()}" placeholder="예: C:/Users/me/AppData/Roaming/npm/claude.cmd"></div>
-                <div><label>Claude Code 모델 (비우면 기본)</label>
-                    <input type="text" name="claude-model" th:value="${cfg.claudeModel()}" placeholder="예: sonnet"></div>
-                <div><label>커밋 분석에만 쓸 Claude Code 모델 (가볍게)</label>
-                    <input type="text" name="claude-commit-model" th:value="${cfg.claudeCommitModel()}" placeholder="예: haiku"></div>
-                <div><label>Codex 경로 (비우면 자동으로 찾기)</label>
-                    <input type="text" name="codex-path" th:value="${cfg.codexPath()}" placeholder="예: C:/Users/me/AppData/Roaming/npm/codex.cmd"></div>
-                <div><label>Codex 모델 (비우면 기본)</label>
-                    <input type="text" name="codex-model" th:value="${cfg.codexModel()}"></div>
-                <div><label>한 번에 분석할 커밋 수 (1분마다)</label>
-                    <input type="text" name="batch-size" th:value="${cfg.batchSize()}"></div>
-                <div><label>Anthropic API 모델</label><input type="text" name="anthropic-model" th:value="${cfg.anthropicModel()}"></div>
-                <div><label>Anthropic API 커밋 분석 모델</label><input type="text" name="anthropic-commit-model" th:value="${cfg.anthropicCommitModel()}"></div>
-                <div><label>Ollama 주소 · 모델</label>
-                    <div class="row"><input type="text" name="ollama-base-url" th:value="${cfg.ollamaBaseUrl()}" style="flex:2"><input type="text" name="ollama-model" th:value="${cfg.ollamaModel()}" style="flex:1"></div></div>
+                <div><label for="cfg-commit-engine">커밋 분석 엔진 (코드를 읽음)</label>
+                    <select id="cfg-commit-engine" name="commit-engine"><option th:each="e : ${engines}" th:value="${e}" th:text="${engineLabels.get(e) ?: e}" th:selected="${e == cfg.commitEngine()}"></option></select></div>
+                <div><label for="cfg-writer-engine">그 밖의 엔진 (요약·문서·AI 비서, 요약된 글만 읽음)</label>
+                    <select id="cfg-writer-engine" name="writer-engine"><option th:each="e : ${engines}" th:value="${e}" th:text="${engineLabels.get(e) ?: e}" th:selected="${e == cfg.writerEngine()}"></option></select></div>
+                <div><label for="cfg-claude-path">Claude Code 경로 (비우면 자동으로 찾기)</label>
+                    <input type="text" id="cfg-claude-path" name="claude-path" th:value="${cfg.claudePath()}" placeholder="예: C:/Users/me/AppData/Roaming/npm/claude.cmd"></div>
+                <div><label for="cfg-claude-model">Claude Code 모델 (비우면 기본)</label>
+                    <input type="text" id="cfg-claude-model" name="claude-model" th:value="${cfg.claudeModel()}" placeholder="예: sonnet"></div>
+                <div><label for="cfg-claude-commit-model">커밋 분석에만 쓸 Claude Code 모델 (가볍게)</label>
+                    <input type="text" id="cfg-claude-commit-model" name="claude-commit-model" th:value="${cfg.claudeCommitModel()}" placeholder="예: haiku"></div>
+                <div><label for="cfg-codex-path">Codex 경로 (비우면 자동으로 찾기)</label>
+                    <input type="text" id="cfg-codex-path" name="codex-path" th:value="${cfg.codexPath()}" placeholder="예: C:/Users/me/AppData/Roaming/npm/codex.cmd"></div>
+                <div><label for="cfg-codex-model">Codex 모델 (비우면 기본)</label>
+                    <input type="text" id="cfg-codex-model" name="codex-model" th:value="${cfg.codexModel()}"></div>
+                <div><label for="cfg-batch-size">한 번에 분석할 커밋 수 (1분마다)</label>
+                    <input type="text" id="cfg-batch-size" name="batch-size" th:value="${cfg.batchSize()}"></div>
+                <div><label for="cfg-anthropic-model">Anthropic API 모델</label><input type="text" id="cfg-anthropic-model" name="anthropic-model" th:value="${cfg.anthropicModel()}"></div>
+                <div><label for="cfg-anthropic-commit-model">Anthropic API 커밋 분석 모델</label><input type="text" id="cfg-anthropic-commit-model" name="anthropic-commit-model" th:value="${cfg.anthropicCommitModel()}"></div>
+                <div><label for="cfg-ollama-base-url">Ollama 주소 · 모델</label>
+                    <div class="row"><input type="text" id="cfg-ollama-base-url" name="ollama-base-url" aria-label="Ollama 주소" th:value="${cfg.ollamaBaseUrl()}" style="flex:2"><input type="text" name="ollama-model" aria-label="Ollama 모델" th:value="${cfg.ollamaModel()}" style="flex:1"></div></div>
             </div>
 
             <label class="check" style="margin-top:12px"><input type="checkbox" name="auto-group" value="true" th:checked="${cfg.autoGroup()}"> 분석이 끝난 커밋을 알아서 작업 초안으로 묶기 (하루 한도 안에서, 확정·수정한 작업은 건드리지 않음)</label>
 
             <h3 style="margin-top:16px">내보내기 저장소</h3>
             <div class="form-grid">
-                <div><label>내보내기 저장소 위치 (git 클론한 폴더, 비우면 내보내기 안 함)</label><input type="text" name="export-path" th:value="${cfg.exportPath()}"></div>
-                <div><label>매일 자동 내보내기 시각</label><input type="time" name="export-time" th:value="${cfg.exportTime()}"></div>
+                <div><label for="cfg-export-path">내보내기 저장소 위치 (git 클론한 폴더, 비우면 내보내기 안 함)</label><input type="text" id="cfg-export-path" name="export-path" th:value="${cfg.exportPath()}"></div>
+                <div><label for="cfg-export-time">매일 자동 내보내기 시각</label><input type="time" id="cfg-export-time" name="export-time" th:value="${cfg.exportTime()}"></div>
                 <div>
                     <label class="check"><input type="checkbox" name="export-enabled" value="true" th:checked="${cfg.exportEnabled()}"> 자동 내보내기 켜기</label>
                     <label class="check"><input type="checkbox" name="export-push" value="true" th:checked="${cfg.exportPush()}"> 커밋 뒤 push</label>
@@ -242,13 +242,13 @@
                 </div>
             </div>
 
-            <h3 style="margin-top:16px">자주 쓰는 강조 관점 (선택)</h3>
-            <label>한 줄에 하나씩. 문서를 만들 때 '강조할 관점' 칸에 제안으로 나옵니다. 예: 성능 개선, 협업, 운영 자동화</label>
-            <textarea name="roles" style="min-height:70px" th:text="${cfg.focusPresetsText()}"></textarea>
+            <h3 id="cfg-roles-title" style="margin-top:16px">자주 쓰는 강조 관점 (선택)</h3>
+            <label for="cfg-roles" id="cfg-roles-help">한 줄에 하나씩. 문서를 만들 때 '강조할 관점' 칸에 제안으로 나옵니다. 예: 성능 개선, 협업, 운영 자동화</label>
+            <textarea id="cfg-roles" name="roles" aria-labelledby="cfg-roles-title" aria-describedby="cfg-roles-help" style="min-height:70px" th:text="${cfg.focusPresetsText()}"></textarea>
 
-            <h3 style="margin-top:16px">AI 비서 빠른 질문</h3>
-            <label>한 줄에 하나씩 '버튼 이름 | 질문'. 비우면 기본 예시로 돌아갑니다.</label>
-            <textarea name="quick-prompts" style="min-height:120px" th:text="${cfg.quickPromptsText()}"></textarea>
+            <h3 id="cfg-quick-prompts-title" style="margin-top:16px">AI 비서 빠른 질문</h3>
+            <label for="cfg-quick-prompts" id="cfg-quick-prompts-help">한 줄에 하나씩 '버튼 이름 | 질문'. 비우면 기본 예시로 돌아갑니다.</label>
+            <textarea id="cfg-quick-prompts" name="quick-prompts" aria-labelledby="cfg-quick-prompts-title" aria-describedby="cfg-quick-prompts-help" style="min-height:120px" th:text="${cfg.quickPromptsText()}"></textarea>
 
             <button type="submit" class="primary" style="margin-top:12px">저장</button>
         </form>
