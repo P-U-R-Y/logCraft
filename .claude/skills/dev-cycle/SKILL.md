@@ -1,9 +1,9 @@
 ---
 name: dev-cycle
-description: 설계 → Codex 반박 → 구현 → 확인 → Codex 검토 → 수정까지 한 번에 진행한다
+description: 설계 → Codex 반박 → 구현 → 확인 → Codex 검토 → 수정 → PR → CI → 합치기까지 한 번에 진행한다
 argument-hint: <할 일>
 disable-model-invocation: true
-allowed-tools: Bash(codex exec --sandbox read-only *), PowerShell(codex exec --sandbox read-only *)
+allowed-tools: Bash(codex exec --sandbox read-only *), PowerShell(codex exec --sandbox read-only *), Bash(gh pr checks *), PowerShell(gh pr checks *), Bash(gh pr create *), PowerShell(gh pr create *), Bash(gh pr merge * --merge --match-head-commit *), PowerShell(gh pr merge * --merge --match-head-commit *)
 ---
 
 할 일: $ARGUMENTS
@@ -17,6 +17,17 @@ allowed-tools: Bash(codex exec --sandbox read-only *), PowerShell(codex exec --s
 - 요구가 두 가지로 읽히고, 잘못 고르면 대부분 다시 해야 한다
 - 확인이 계속 실패하거나 Codex 검토를 받을 수 없다
 
+## 시작하기 전에
+- `git status` 가 깨끗한지 본다. 끝나지 않은 변경이 있으면 건드리지 말고 멈춰서 알린다.
+- `git switch main`, `git pull --ff-only` 뒤에 작업 브랜치를 만든다.
+- `gh auth status` 를 본다. 로그인이 안 되어 있으면 push 까지만 할 수 있다고 처음에 알린다.
+
+## 진행 상황 남기기
+사용자는 옆 창에서 `.work/progress.log` 를 보고 있다. 이 파일은 지우거나 새로 쓰지 않고 **뒤에 붙이기만** 한다 (지우면 보던 창이 끊긴다).
+단계가 바뀔 때와 멈출 때 UTF-8 한 줄을 붙인다: `[14:05] 3/6 구현과 확인 - 테스트 실행 중`
+PowerShell 이면 `Add-Content -Encoding utf8` 을 쓴다. `>>` 는 한글이 깨질 수 있다.
+단계: 1/6 설계, 2/6 설계 반박, 3/6 구현과 확인, 4/6 검토와 수정, 5/6 올리기, 6/6 CI 와 합치기
+
 ## 1. 설계
 `.work/plan.md` 에 적는다: 목적, 바꿀 곳, 버린 대안과 이유, 끝났다고 볼 기준(확인할 수 있는 문장), 하지 않을 것.
 
@@ -28,8 +39,9 @@ Codex 가 명령을 실행해 파일을 읽는 것에 기대지 않는다 (Windo
    첫 줄은 `아래 내용만으로 검토한다. 파일을 읽거나 명령을 실행하지 않아도 된다. 한국어로 답한다.`
 2. 이전 결과 파일을 지우고 실행한다. PowerShell 이면 `cmd /c "... < 파일"` 로 감싼다.
 ```
-codex exec --sandbox read-only --model gpt-6.2-sol --effort medium --ephemeral --config approval_policy=never -o .work/review.md - < .work/request.md
+codex exec --sandbox read-only --model gpt-6.2-sol --effort medium --ephemeral --config approval_policy=never -o .work/review.md - < .work/request.md 2>> .work/progress.log
 ```
+   Codex 의 진행 내용은 표준 오류로 나오므로 끝의 `2>>` 로 옆 창에 보인다. 실패했을 때의 오류도 거기서 읽는다.
    계정에서 이 모델을 쓸 수 없다는 오류면 `--model gpt-6-luna --effort high` 로 바꾸고, 이번 작업이 끝날 때까지 그대로 쓴다.
    한도에 닿은 것이면 모델을 바꾸지 말고 멈춰서 알린다.
 3. `.work/review.md` 가 없거나 비었거나, 준 내용을 구체적으로 짚지 않으면 검토하지 않은 것이다. 종료 코드 0 도 믿지 않는다. 한 번만 다시 하고, 또 그러면 멈춰서 알린다.
@@ -58,7 +70,27 @@ codex exec --sandbox read-only --model gpt-6.2-sol --effort medium --ephemeral -
 ## 5. 보고하고 올리기
 브랜치에 커밋한다. 그다음 보고한다.
 바뀐 것, 확인 결과, 검토한 Codex 모델, 지적별 처리(고침 / 받아들이지 않음과 이유), 남은 위험을 짧게 적는다.
-남은 지적이나 실패한 확인이 없으면 보고 뒤에 `git push -u origin <브랜치>` 를 실행한다. 이때 뜨는 확인 창이 사용자의 결정이다.
-거절하면 거기서 끝낸다. 허용되면 PR 주소를 알려 준다. main 에 직접 push 하거나 태그·합치기는 하지 않는다.
+합치기까지 갈지, PR 에서 멈출지도 이때 적는다. 사용자가 push 를 허용할 때 알고 정해야 한다.
+
+**PR 까지만 만들고 합치지 않는 경우**
+- 남은 지적이 있다
+- `.claude/`, `.github/`, `AGENTS.md`, `CLAUDE.md` 를 고쳤다 (자동화가 자기 규칙을 스스로 바꾸지 않게)
+- `db/migration/` 에 파일을 더했다 (합치면 되돌리기 어렵다)
+
+실패한 확인이 있으면 올리지 않는다. 없으면 `git push -u origin <브랜치>` 를 실행한다. 이때 뜨는 확인 창이 사용자의 결정이다.
+허용은 PR 을 만들고 CI 가 모두 통과하면 main 에 합치는 것까지의 허락이다. 거절하면 거기서 끝낸다.
+
+## 6. CI 와 합치기
+웹 화면을 열지 않고 `gh` 로 한다.
+
+1. 본문을 `.work/pr.md` 에 쓰고 `gh pr create --base main --head <브랜치> --title "..." --body-file .work/pr.md`
+2. `gh pr checks <번호> --watch --fail-fast` 로 기다린다 (명령 제한 시간 10분). 막 만든 PR 이라 검사가 없다고 나오면 잠시 뒤 다시 한다.
+3. 끝나면 `gh pr checks <번호>` 로 `build (ubuntu-latest)`, `build (windows-latest)`, `e2e (ubuntu-latest)`, `package (windows-latest)` 네 개가 **모두 pass** 인지 센다. 하나라도 없거나 건너뛰었으면 합치지 않는다.
+4. `gh pr merge <번호> --merge --match-head-commit <확인한 커밋의 전체 SHA>`. `--admin` 과 `--auto` 는 쓰지 않는다.
+5. `git switch main`, `git pull --ff-only`, `git branch -d <브랜치>` 로 정리하고, PR 주소와 합쳐진 커밋을 알린다.
+
+CI 가 실패하면 `gh run view <실행 번호> --log-failed` 로 원인을 찾아 고치고, 3의 확인을 다시 한 뒤 push 한다. 두 번까지만 한다.
+코드 탓이 아닌 일시 오류로 보이면 근거를 적고 `gh run rerun <실행 번호> --failed` 를 한 번만 쓴다. 테스트를 빼거나 느슨하게 해서 통과시키지 않는다.
+태그와 main 직접 push 는 하지 않는다.
 
 codex 명령이 실패하면(로그인, 한도) 검토한 것처럼 넘어가지 말고 멈춰서 알린다.
