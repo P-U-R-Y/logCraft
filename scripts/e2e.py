@@ -168,6 +168,21 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
             c.close()
         step("오늘은 쉬기", _pause)
 
+        def _busy_name():
+            # 꾸민 submit 은 실제로 보내지지 않으므로 화면이 넘어가지 않은 채 잠긴 모습을 볼 수 있다
+            pg.goto(base + "/timeline")
+            before, busy, after = pg.evaluate("""async () => {
+                const b = document.querySelector('form[data-busy] button[aria-label]'), look = () => [b.getAttribute('aria-label'), b.textContent];
+                const before = look();
+                b.form.dispatchEvent(new SubmitEvent('submit', {submitter: b, bubbles: true, cancelable: true}));
+                await new Promise((r) => setTimeout(r, 50));
+                const busy = look();
+                window.dispatchEvent(new PageTransitionEvent('pageshow'));
+                return [before, busy, look()];
+            }""")
+            ok("진행 문구가 읽히고 풀리면 이름이 돌아옴", busy == [None, "분석 중…"] and after == before and "다시 분석" in before[0], [before, busy, after])
+        step("진행 문구가 읽히고 풀리면 이름이 돌아옴", _busy_name)
+
         def _s1():
             pg.goto(base + "/")
             pg.fill("#question", "이번 달 성과 정리해줘")

@@ -22,7 +22,7 @@
             <span><b th:text="'아직 등록하지 않은 저장소 ' + ${#lists.size(n.names())} + '개'"></b>
                 <span class="muted small" th:text="${n.parent()} + ' — ' + ${#strings.abbreviate(#strings.listJoin(n.names(), ', '), 80)}"></span></span>
             <span class="spacer"></span>
-            <a class="btn small" th:href="@{/repos(discover=${n.parent()})} + '#find'">보고 등록하기</a>
+            <a class="btn small" th:href="@{/repos(discover=${n.parent()})} + '#find'" th:attr="aria-label=${n.parent()} + ' 보고 등록하기'">보고 등록하기</a>
         </div>
 
         <form th:if="${discovery != null}" method="post" action="/repos/bulk" data-busy="등록 중…" data-selection="paths" data-selection-empty="고른 저장소 없음" style="margin-top:14px"
@@ -93,7 +93,7 @@
         </form>
         <div class="empty" th:if="${#lists.isEmpty(repos)}">조건에 맞는 저장소가 없습니다. <a href="/repos#list">조건 지우기</a></div>
 
-        <div class="repo" th:each="r : ${repos}" th:id="'repo-' + ${r.id}">
+        <div class="repo" th:each="r, st : ${repos}" th:id="'repo-' + ${r.id}" th:with="who=${r.name} + ' (' + ${st.count} + '번째)'">
             <input type="checkbox" name="ids" form="selected" th:value="${r.id}" th:attr="aria-label=${r.name} + ' 고르기'">
             <details>
                 <summary>
@@ -111,12 +111,12 @@
                 </summary>
                 <div class="body">
                     <div class="row">
-                        <a class="btn small" th:href="@{/timeline(repoId=${r.id})}">커밋 보기</a>
-                        <a class="btn small" th:href="@{/work-items(repoId=${r.id})}">작업 보기</a>
-                        <form class="inline" method="post" th:action="@{/repos/{id}/scan(id=${r.id})}" data-busy="스캔 중…"><button type="submit" class="small">스캔</button></form>
-                        <form class="inline" method="post" th:action="@{/repos/{id}/hook(id=${r.id})}" th:unless="${r.hookInstalled}"><button type="submit" class="small">훅 설치</button></form>
-                        <form class="inline" method="post" th:action="@{/repos/{id}/unhook(id=${r.id})}" th:if="${r.hookInstalled}"><button type="submit" class="small">훅 제거</button></form>
-                        <form class="inline" method="post" th:action="@{/repos/{id}/toggle(id=${r.id})}"><button type="submit" class="small" th:text="${r.active} ? '비활성화' : '활성화'"></button></form>
+                        <a class="btn small" th:href="@{/timeline(repoId=${r.id})}" th:attr="aria-label=${who} + ' 커밋 보기'">커밋 보기</a>
+                        <a class="btn small" th:href="@{/work-items(repoId=${r.id})}" th:attr="aria-label=${who} + ' 작업 보기'">작업 보기</a>
+                        <form class="inline" method="post" th:action="@{/repos/{id}/scan(id=${r.id})}" data-busy="스캔 중…"><button type="submit" class="small" th:attr="aria-label=${who} + ' 스캔'">스캔</button></form>
+                        <form class="inline" method="post" th:action="@{/repos/{id}/hook(id=${r.id})}" th:unless="${r.hookInstalled}"><button type="submit" class="small" th:attr="aria-label=${who} + ' 훅 설치'">훅 설치</button></form>
+                        <form class="inline" method="post" th:action="@{/repos/{id}/unhook(id=${r.id})}" th:if="${r.hookInstalled}"><button type="submit" class="small" th:attr="aria-label=${who} + ' 훅 제거'">훅 제거</button></form>
+                        <form class="inline" method="post" th:action="@{/repos/{id}/toggle(id=${r.id})}"><button type="submit" class="small" th:text="${r.active} ? '비활성화' : '활성화'" th:attr="aria-label=${who} + (${r.active} ? ' 비활성화' : ' 활성화')"></button></form>
                     </div>
                     <form method="post" th:action="@{/repos/{id}/update(id=${r.id})}" style="margin-top:12px">
                         <div class="form-grid">
@@ -129,20 +129,20 @@
                             <div><label>참여 시작</label><input type="date" name="periodStart" th:value="${r.periodStart}"></div>
                             <div><label>참여 종료</label><input type="date" name="periodEnd" th:value="${r.periodEnd}"></div>
                         </div>
-                        <button type="submit" class="primary" style="margin-top:8px">저장</button>
+                        <button type="submit" class="primary" style="margin-top:8px" th:attr="aria-label=${who} + ' 저장'">저장</button>
                     </form>
                     <div class="row foot">
                         <form method="post" th:action="@{/repos/{id}/skip(id=${r.id})}" class="row">
                             <label class="small" style="margin:0">대기 커밋 줄이기 — 이 날짜 이전은 분석하지 않음</label>
                             <input type="date" name="before" required style="width:auto" aria-label="이 날짜 이전 건너뛰기">
-                            <button type="submit" class="small">건너뛰기</button>
+                            <button type="submit" class="small" th:attr="aria-label=${who} + ' 대기 커밋 건너뛰기'">건너뛰기</button>
                         </form>
                         <form method="post" th:action="@{/repos/{id}/unskip(id=${r.id})}" th:if="${skipped[r.id] > 0}">
-                            <button type="submit" class="link small" th:text="'건너뛴 커밋 ' + ${skipped[r.id]} + '개를 다시 분석 대기로'"></button>
+                            <button type="submit" class="link small" th:text="'건너뛴 커밋 ' + ${skipped[r.id]} + '개를 다시 분석 대기로'" th:attr="aria-label=${who} + ' 건너뛴 커밋 ' + ${skipped[r.id]} + '개를 다시 분석 대기로'"></button>
                         </form>
                         <span class="spacer"></span>
                         <form method="post" th:action="@{/repos/{id}/delete(id=${r.id})}" th:attr="data-confirm=${r.name} + ' 저장소와 분석 기록을 모두 지울까요? 되돌릴 수 없습니다.'">
-                            <button type="submit" class="danger small">저장소 삭제</button>
+                            <button type="submit" class="danger small" th:attr="aria-label=${who} + ' 저장소 삭제 (' + ${r.localPath} + ')'">저장소 삭제</button>
                         </form>
                     </div>
                 </div>

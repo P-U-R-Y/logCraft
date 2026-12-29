@@ -3,6 +3,7 @@ package dev.logcraft.web;
 import dev.logcraft.config.AccessToken;
 import dev.logcraft.config.AppHome;
 import dev.logcraft.config.RuntimeConfig;
+import dev.logcraft.mapper.DocTemplateMapper;
 import dev.logcraft.mapper.DocumentMapper;
 import dev.logcraft.domain.Repo;
 import dev.logcraft.mapper.NoteMapper;
@@ -65,6 +66,7 @@ class WebFlowTest {
     @Autowired RepoMapper repos;
     @Autowired NoteMapper notes;
     @Autowired DocumentMapper docs;
+    @Autowired DocTemplateMapper templates;
     @Autowired SecurityAudit audit;
     @Value("${server.port}") int port;
 
@@ -96,6 +98,14 @@ class WebFlowTest {
     private ResultActions errorFlash(MockHttpServletRequestBuilder req, String redirect, String text) throws Exception {
         return mvc.perform(req).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl(redirect))
                 .andExpect(flash().attribute("error", containsString(text)));
+    }
+
+    /** 보이는 글자가 같은 버튼들이 서로 다른 이름으로 읽히고, 그 이름에 보이는 글자가 들어 있는지 */
+    private static void assertNamesDiffer(String html, String shown) {
+        List<String> names = java.util.regex.Pattern.compile("<button\\b[^>]*?(?:aria-label=\"([^\"]*)\")?>" + shown + "</button>").matcher(html).results().map(m -> m.group(1) == null ? shown : m.group(1)).toList();
+        assertTrue(names.size() > 1, shown + " " + names);
+        assertEquals(names.size(), names.stream().distinct().count(), names.toString());
+        assertTrue(names.stream().allMatch(n -> n.contains(shown)), names.toString());
     }
 
     private long firstItem() {
@@ -139,8 +149,12 @@ class WebFlowTest {
             items.list(null, "CONFIRMED").forEach(w -> items.setStatus(w.id, "DRAFT"));
             okFlash(form("/usage/trials", "repoId", "", "from", from, "to", to), "/usage#effect", "손으로 먼저");
             mvc.perform(get("/usage")).andExpect(content().string(containsString("재는 중 (")));
+            for (String[] b : new String[][]{{"끝", "끝"}, {"지우기", "지우기"}}) {
+                mvc.perform(get("/usage")).andExpect(content().string(containsString("aria-label=\"모든 저장소 " + from + " ~ " + to + " 비교 " + b[0] + " (1번째)\">" + b[1] + "</button>")));
+            }
             long id = ((dev.logcraft.service.EffectService.Report) mvc.perform(get("/usage")).andReturn().getModelAndView().getModel().get("effect")).trials().get(0).id;
             okFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "이제 같은 기간을 logCraft로");
+            mvc.perform(get("/usage")).andExpect(content().string(containsString(" 비교 logCraft로 시작 (1번째)\">logCraft로 시작</button>")));
             okFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "재기 시작했습니다");
             okFlash(form("/usage/trials/" + id + "/next"), "/usage#effect", "비교 한 번을 마쳤습니다");
             okFlash(form("/usage/trials/" + id + "/delete"), "/usage#effect", "지웠습니다");
@@ -578,6 +592,22 @@ class WebFlowTest {
                     .filter(n -> n.id == noteId).findFirst().orElseThrow().answer);
         }
 
+        /** 직접 남긴 메모는 질문 칸이 모두 같아 몇 번째인지까지 읽어야 구별된다 */
+        @Test
+        void rowButtonsSayWhichCommitAndNote() throws Exception {
+            long id = firstItem();
+            List<Long> before = notes.findByWorkItem(id).stream().map(n -> n.id).toList();
+            for (int i = 0; i < 2; i++) okFlash(form("/work-items/" + id + "/memo", "memo", "메모 " + i), "/work-items/" + id, "");
+            try {
+                String html = mvc.perform(get("/work-items/" + id)).andReturn().getResponse().getContentAsString();
+                for (String shown : List.of("이 작업에서 빼기", "답 저장", "질문 삭제")) assertNamesDiffer(html, shown);
+                assertTrue(html.contains("직접 남긴 메모 질문 삭제 ("));
+            } finally {
+                notes.findByWorkItem(id).stream().filter(n -> !before.contains(n.id)).forEach(n -> notes.delete(n.id));
+            }
+            assertNamesDiffer(mvc.perform(get("/timeline")).andReturn().getResponse().getContentAsString(), "다시 분석");
+        }
+
         @Test
         void summarizeRunsInBackground() throws Exception {
             okFlash(form("/work-items/" + firstItem() + "/summarize"), "/work-items/" + firstItem(), "");
@@ -605,6 +635,22 @@ class WebFlowTest {
         @Test
         void templates() throws Exception {
             errorFlash(form("/documents/templates", "name", " ", "instruction", "x"), "/documents", "");
+        }
+
+        /** 같은 이름의 종류도 저장되므로 몇 번째인지까지 읽어야 구별된다 */
+        @Test
+        void templateDeleteButtonsSayWhichTemplate() throws Exception {
+            int had = templates.findAll().size();
+            for (int i = 0; i < 2; i++) mvc.perform(form("/documents/templates", "name", "주간 \"A&B\"", "instruction", "짧게")).andExpect(flash().attributeExists("ok"));
+            var added = templates.findAll().stream().filter(t -> t.name.equals("주간 \"A&B\"")).toList();
+            try {
+                assertEquals(2, added.size());
+                for (int i = 1; i <= 2; i++) {
+                    mvc.perform(get("/documents")).andExpect(content().string(containsString("aria-label=\"주간 &quot;A&amp;B&quot; 문서 종류 삭제 (" + (had + i) + "번째)\">삭제</button>")));
+                }
+            } finally {
+                added.forEach(t -> templates.delete(t.id));
+            }
         }
     }
 
@@ -686,6 +732,13 @@ class WebFlowTest {
                 repos.insert(r);
                 added.add(r.id);
             }
+            // 이름이 같은 저장소도 줄마다 다르게 읽힌다
+            Repo twin = repos.find(added.get(1));
+            twin.name = "zz-page-10";
+            repos.update(twin);
+            String html = mvc.perform(get("/repos?q=zz-page")).andReturn().getResponse().getContentAsString();
+            for (String shown : List.of("스캔", "훅 설치", "저장", "건너뛰기", "저장소 삭제")) assertNamesDiffer(html, shown);
+            assertTrue(html.contains("저장소 삭제 (/nowhere/zz_page/10)\">저장소 삭제</button>"));
             long total = repos.count(null, null);
             mvc.perform(get("/repos")).andExpect(model().attribute("repos", hasSize(20))).andExpect(content().string(containsString("등록한 저장소 " + total + "개")));
             mvc.perform(get("/repos?q=ZZ-page&page=2")).andExpect(model().attribute("repos", hasSize(5)));
