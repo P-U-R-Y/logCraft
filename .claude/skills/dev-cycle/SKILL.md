@@ -39,8 +39,9 @@ Codex 가 명령을 실행해 파일을 읽는 것에 기대지 않는다 (Windo
    첫 줄은 `아래 내용만으로 검토한다. 파일을 읽거나 명령을 실행하지 않아도 된다. 한국어로 답한다.`
 2. 이전 결과 파일을 지우고 실행한다. PowerShell 이면 `cmd /c "... < 파일"` 로 감싼다.
 ```
-codex exec --sandbox read-only --model gpt-6-luna --effort high --ephemeral --config approval_policy=never -o .work/review.md - < .work/request.md 2>> .work/progress.log
+codex exec --sandbox read-only --disable shell_tool --disable unified_exec --disable view_image --model gpt-6-luna --effort high --ephemeral --config approval_policy=never -o .work/review.md - < .work/request.md 2>> .work/progress.log
 ```
+   `--disable` 세 개는 Codex 가 PC 의 파일을 읽지 못하게 한다. `read-only` 는 쓰기만 막는다. 하나라도 빼지 않고, 이 옵션 때문에 실패하면 빼고 돌리지 말고 멈춰서 알린다.
    Codex 의 진행 내용은 표준 오류로 나오므로 끝의 `2>>` 로 옆 창에 보인다. 실패했을 때의 오류도 거기서 읽는다.
    이 모델을 쓸 수 없거나 한도에 닿았으면 다른 모델로 바꾸지 말고 멈춰서 알린다.
 3. `.work/review.md` 가 없거나 비었거나, 준 내용을 구체적으로 짚지 않으면 검토하지 않은 것이다. 종료 코드 0 도 믿지 않는다. 한 번만 다시 하고, 또 그러면 멈춰서 알린다.
