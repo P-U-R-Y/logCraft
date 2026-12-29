@@ -1,6 +1,7 @@
 package dev.logcraft.service;
 
 import dev.logcraft.config.AppProperties;
+import dev.logcraft.config.DbRestore;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.domain.ExportLog;
 import dev.logcraft.domain.Status;
@@ -58,6 +59,12 @@ public class NoticeService {
         }
         if (backup.lastError() != null) {
             out.add(new Notice("DB를 백업하지 못했습니다", backup.lastError() + " (30분마다 다시 시도합니다)", "/settings"));
+        }
+        DbRestore.Result restored = backup.restoreResult();
+        if (restored != null) {
+            out.add(restored.ok()
+                    ? new Notice("백업으로 되돌렸습니다", "자동 내보내기는 꺼 두었고 자동 분석은 오늘 쉽니다. 설정 화면에서 저장소와 내보내기를 확인하세요", "/settings#data")
+                    : new Notice("백업으로 되돌리지 못했습니다", restored.message() + ". 원래 기록을 그대로 쓰고 있습니다", "/settings#data"));
         }
         return out;
     }

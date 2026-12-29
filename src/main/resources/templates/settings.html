@@ -186,14 +186,31 @@
 
                 <h2>DB 백업</h2>
                 <p class="muted small">매일 처음 켜질 때 자동으로 하나 만들고 최근 14개를 남깁니다. 위치: <code th:text="${backupDir}"></code></p>
+                <div class="highlight small" style="margin:12px 4px 16px" th:if="${restoreResult}">
+                    <p th:if="${restoreResult.ok()}" style="margin-top:0"><b>백업으로 되돌렸습니다.</b> <code class="wrap-any" th:text="${restoreResult.name()}"></code><br>
+                        되돌리기 직전 기록은 <code class="wrap-any" th:text="${restoreResult.backup()}"></code>에 있습니다. AI 설정은 그대로 두고 정제 규칙은 합쳤습니다.
+                        <a href="/repos">저장소</a>와 고객사명을 확인한 뒤 <a href="#runtime">고급 설정</a>에서 자동 내보내기를 다시 켜세요. 자동 분석은 내일 다시 시작합니다.</p>
+                    <p th:unless="${restoreResult.ok()}" style="margin-top:0"><b class="bad-text">백업으로 되돌리지 못했습니다.</b> <span th:text="${restoreResult.message()}"></span>. 원래 기록을 그대로 쓰고 있습니다.</p>
+                    <form method="post" action="/backups/restore/dismiss"><button type="submit">확인했음</button></form>
+                </div>
+                <div class="highlight small" style="margin:12px 4px 16px" th:if="${pendingRestore}">
+                    <p style="margin-top:0"><b>프로그램을 껐다 켜면 되돌립니다.</b> <code class="wrap-any" th:text="${pendingRestore}"></code><br>
+                        그 전까지 쓴 내용은 되돌리기 직전에 만드는 백업에만 남습니다.</p>
+                    <form method="post" action="/backups/restore/cancel"><button type="submit">되돌리기 취소</button></form>
+                </div>
                 <form method="post" action="/backups"><button type="submit">지금 백업</button></form>
                 <ul class="small" style="padding-left:18px">
                     <li th:each="b : ${backups}">
                         <a th:href="@{/backups/{n}(n=${b.name()})}" th:text="${b.name()}"></a>
                         <span class="muted" th:text="${@views.num(b.bytes() / 1024)} + ' KB'"></span>
+                        <span class="badge" th:if="${b.beforeRestore()}">되돌리기 전</span>
+                        <form class="inline" method="post" action="/backups/restore" data-busy="확인 중…"
+                              data-confirm="다음에 켤 때 커밋·작업·답·문서·저장소 목록을 이 백업 때로 되돌립니다. 바꾸기 직전에 지금 DB를 백업합니다.&#10;&#10;AI 설정은 지금 것을 쓰고 정제 규칙은 합칩니다. 되돌린 뒤 자동 내보내기는 꺼지고 자동 분석은 그날 쉽니다. 예약할까요?">
+                            <input type="hidden" name="name" th:value="${b.name()}">
+                            <button type="submit" class="link small" th:attr="aria-label=${b.name()} + '(으)로 되돌리기'">되돌리기</button></form>
                     </li>
                 </ul>
-                <details class="small"><summary>복원하는 방법</summary>
+                <details class="small"><summary>프로그램이 켜지지 않을 때 직접 복원하는 방법</summary>
                     <p>프로그램을 끄고, <code th:text="${dataDbDir}"></code> 폴더 안 파일을 다른 곳으로 옮긴 뒤, 백업 zip의 내용을 그 폴더에 풀고 다시 켭니다.</p>
                 </details>
             </div>

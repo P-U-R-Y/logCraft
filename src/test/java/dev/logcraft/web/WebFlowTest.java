@@ -441,6 +441,28 @@ class WebFlowTest {
         }
 
         @Test
+        void restoringABackup() throws Exception {
+            okFlash(form("/backups"), "/settings", "백업을 만들었습니다");
+            mvc.perform(get("/settings")).andExpect(content().string(containsString(".zip(으)로 되돌리기\"")));
+            errorFlash(form("/backups/restore", "name", "logcraft-20260101-000000.zip"), "/settings#data", "데모는");
+
+            Path dir = Files.createDirectories(AppHome.home().resolve("restore"));
+            Files.writeString(dir.resolve("state"), "phase=READY\nname=logcraft-20260101-000000.zip\n");
+            mvc.perform(get("/settings")).andExpect(content().string(containsString("프로그램을 껐다 켜면 되돌립니다")));
+            okFlash(form("/backups/restore/cancel"), "/settings#data", "취소했습니다");
+            mvc.perform(get("/settings")).andExpect(content().string(not(containsString("프로그램을 껐다 켜면 되돌립니다"))));
+
+            for (boolean ok : new boolean[]{true, false}) {
+                Files.writeString(dir.resolve("result"), "ok=" + ok + "\nname=a.zip\nbackup=b.zip\nmessage=disk\n");
+                String said = ok ? "백업으로 되돌렸습니다" : "백업으로 되돌리지 못했습니다";
+                mvc.perform(get("/settings")).andExpect(status().isOk()).andExpect(content().string(containsString(said)));
+                mvc.perform(get("/")).andExpect(content().string(containsString(said)));
+                mvc.perform(form("/backups/restore/dismiss")).andExpect(redirectedUrl("/settings#data"));
+                mvc.perform(get("/")).andExpect(content().string(not(containsString(said))));
+            }
+        }
+
+        @Test
         void exportPreviewWithoutTargetSaysItCannotCompare() throws Exception {
             long doc = docs.findAll().get(0).id;
             docs.setExportable(doc, true);
