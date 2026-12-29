@@ -3,6 +3,11 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.17.1] - 2026-12-29 — 더 많은 PC 에서 켜지게
+
+### 고친 점
+- 현재 폴더의 명령을 찾지 않게 설정한 PC(`NoDefaultCurrentDirectoryInExePath`)에서 자동 시작과 `run.bat` 의 빌드가 되지 않던 문제
+
 ## [1.17.0] - 2026-12-28 — 백업으로 되돌리기
 
 ### 새 기능
