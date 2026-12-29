@@ -39,11 +39,10 @@ Codex 가 명령을 실행해 파일을 읽는 것에 기대지 않는다 (Windo
    첫 줄은 `아래 내용만으로 검토한다. 파일을 읽거나 명령을 실행하지 않아도 된다. 한국어로 답한다.`
 2. 이전 결과 파일을 지우고 실행한다. PowerShell 이면 `cmd /c "... < 파일"` 로 감싼다.
 ```
-codex exec --sandbox read-only --model gpt-6.2-sol --effort medium --ephemeral --config approval_policy=never -o .work/review.md - < .work/request.md 2>> .work/progress.log
+codex exec --sandbox read-only --model gpt-6-luna --effort high --ephemeral --config approval_policy=never -o .work/review.md - < .work/request.md 2>> .work/progress.log
 ```
    Codex 의 진행 내용은 표준 오류로 나오므로 끝의 `2>>` 로 옆 창에 보인다. 실패했을 때의 오류도 거기서 읽는다.
-   계정에서 이 모델을 쓸 수 없다는 오류면 `--model gpt-6-luna --effort high` 로 바꾸고, 이번 작업이 끝날 때까지 그대로 쓴다.
-   한도에 닿은 것이면 모델을 바꾸지 말고 멈춰서 알린다.
+   이 모델을 쓸 수 없거나 한도에 닿았으면 다른 모델로 바꾸지 말고 멈춰서 알린다.
 3. `.work/review.md` 가 없거나 비었거나, 준 내용을 구체적으로 짚지 않으면 검토하지 않은 것이다. 종료 코드 0 도 믿지 않는다. 한 번만 다시 하고, 또 그러면 멈춰서 알린다.
 
 `.env`, 키, 개인 정보가 든 파일은 `request.md` 에 넣지 않는다.
@@ -57,6 +56,7 @@ codex exec --sandbox read-only --model gpt-6.2-sol --effort medium --ephemeral -
 
 ## 3. 구현과 확인
 브랜치에서 구현하고 `AGENTS.md` 의 '끝났다고 말하는 기준'을 모두 만족시킨다.
+전체 테스트와 브라우저 점검은 6의 CI 가 하므로 PC 에서 되풀이하지 않는다. Python 이나 브라우저를 새로 받지 않는다.
 확인이 실패한 상태로 검토에 넘기지 않는다.
 
 ## 4. 검토와 수정 (최대 2회)

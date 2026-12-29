@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,13 +55,17 @@ class AutoStartTest {
         assertThatThrownBy(() -> none.set(true)).hasMessageContaining("자동 시작을 쓸 수 없습니다");
     }
 
-    /** 실제 Windows 에서 만든 파일을 실행해 본다: 한글·공백·% 가 든 폴더에서도 run.bat 이 인자와 함께 켜지는지 */
-    @Test
+    /** 실제 Windows 에서 만든 파일을 실행해 본다: 한글·공백·% 가 든 폴더에서도 run.bat 이 인자와 함께 켜지는지. 현재 폴더의 명령을 찾지 않게 한 PC 도 */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
     @EnabledOnOs(OS.WINDOWS)
-    void 만든_파일이_실제로_프로그램을_켠다(@TempDir Path tmp) throws Exception {
+    void 만든_파일이_실제로_프로그램을_켠다(boolean noCurrentDir, @TempDir Path tmp) throws Exception {
         AutoStart a = make(tmp, "로그 크래프트 100%");
         a.set(true);
-        assertThat(new ProcessBuilder("cmd", "/c", a.file().toString()).inheritIO().start().waitFor()).isZero();
+        ProcessBuilder cmd = new ProcessBuilder("cmd", "/c", a.file().toString()).inheritIO();
+        cmd.environment().keySet().removeIf("NoDefaultCurrentDirectoryInExePath"::equalsIgnoreCase);
+        if (noCurrentDir) cmd.environment().put("NoDefaultCurrentDirectoryInExePath", "1");
+        assertThat(cmd.start().waitFor()).isZero();
         Path started = tmp.resolve("로그 크래프트 100%").resolve("started.txt");
         for (int i = 0; i < 100 && !Files.exists(started); i++) Thread.sleep(200);
         assertThat(started).exists();

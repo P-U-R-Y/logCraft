@@ -69,7 +69,8 @@ public class AutoStart {
 
     String content() {
         return String.join("\r\n", "@echo off", MARK, "chcp 65001 > nul", "cd /d \"" + escape(program) + "\"",
-                "start \"logCraft\" /min cmd /c run.bat --app.open-browser=false" + extraArgs, "");
+                // .\\ 를 붙인다: 현재 폴더의 명령을 찾지 않게 한 PC(NoDefaultCurrentDirectoryInExePath)에서도 켜지게
+                "start \"logCraft\" /min cmd /c .\\run.bat --app.open-browser=false" + extraArgs, "");
     }
 
     public void set(boolean on) throws IOException {

@@ -53,7 +53,7 @@ rem After git pull, rebuild when any source file is newer than the jar
 if not defined NEED_BUILD powershell -NoProfile -Command "$j=(Get-Item '%JAR%').LastWriteTime; if (Get-ChildItem src,pom.xml -Recurse -File | Where-Object { $_.LastWriteTime -gt $j } | Select-Object -First 1) { exit 1 }" || set "NEED_BUILD=1"
 if defined NEED_BUILD (
   echo [INFO] Building with Maven wrapper... ^(first run or source changed, 1-3 min^)
-  call mvnw.cmd -q package -DskipTests
+  call .\mvnw.cmd -q package -DskipTests
   if errorlevel 1 (
     echo [ERROR] Build failed. If logCraft is already running, close that window first. Otherwise check the messages above.
     pause

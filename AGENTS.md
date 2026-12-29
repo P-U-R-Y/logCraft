@@ -8,12 +8,16 @@ Claude Code 와 Codex 가 함께 읽는다. 코드를 보면 알 수 있는 것�
 Windows 는 `./mvnw` 대신 `mvnw.cmd`. Java 17 이상이 필요하다. PC 의 기본 Java 는 바꾸지 않는다.
 
 - 테스트 하나: `./mvnw test -Dtest=UiRulesTest`
-- 전체 (테스트·커버리지·정적 분석): `./mvnw verify -Pstatic-analysis`
+- 전체 (테스트·커버리지·정적 분석, CI 가 돌린다): `./mvnw verify -Pstatic-analysis`
 - 브라우저 점검: `./mvnw package -DskipTests` 다음 `python scripts/e2e.py`
 
 ## 끝났다고 말하는 기준
 
-- 전체 확인이 통과한다. 화면·JS·CSS 를 고쳤으면 브라우저 점검도 통과한다.
+- 바꾼 것에 맞는 확인이 통과한다. 전체 확인은 PR 의 CI(Windows·Ubuntu, 약 2분)가 하므로 PC 에서 되풀이하지 않는다.
+  - 문서·규칙 파일만: 테스트를 돌리지 않는다. 링크와 적은 명령이 맞는지만 본다.
+  - 코드: 고친 곳의 테스트와 `UiRulesTest`. DB·내보내기·커밋 처리를 고쳤으면 `DbLifecycleTest`, `DbRestoreTest`, `ExportFlowTest`, `KeepUserWorkTest` 도.
+  - 화면·JS·CSS: 위에 더해 `WebFlowTest`. 브라우저 점검은 CI 에 맡긴다.
+- 바꾼 것과 무관하게 이미 실패하던 테스트는 고치지 않고 보고에 적는다. main 에서도 실패하는지 한 번만 확인한다.
 - 고친 버그에는 고치기 전에 실패하는 테스트가 있다.
 - 사용자가 알아챌 변경이면 `CHANGELOG.md` 에 적고 `pom.xml` 버전을 올린다.
 - 실행하지 않은 확인은 하지 않았다고 말한다.
