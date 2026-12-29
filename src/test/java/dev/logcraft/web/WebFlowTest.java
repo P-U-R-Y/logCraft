@@ -5,6 +5,7 @@ import dev.logcraft.config.AppHome;
 import dev.logcraft.config.RuntimeConfig;
 import dev.logcraft.mapper.DocTemplateMapper;
 import dev.logcraft.mapper.DocumentMapper;
+import dev.logcraft.domain.Document;
 import dev.logcraft.domain.Repo;
 import dev.logcraft.mapper.NoteMapper;
 import dev.logcraft.mapper.RepoMapper;
@@ -106,6 +107,15 @@ class WebFlowTest {
         assertTrue(names.size() > 1, shown + " " + names);
         assertEquals(names.size(), names.stream().distinct().count(), names.toString());
         assertTrue(names.stream().allMatch(n -> n.contains(shown)), names.toString());
+    }
+
+    /** 줄마다 있는 같은 칸들이 서로 다른 이름으로 읽히고, 그 이름에 보이는 글자가 들어 있는지 */
+    private static void assertFieldNamesDiffer(String html, String field, String shown) {
+        List<String> names = java.util.regex.Pattern.compile("<(?:input|textarea)\\b[^>]*\\sname=\"" + field + "\"[^>]*>").matcher(html).results()
+                .map(m -> java.util.regex.Pattern.compile("\\saria-label=\"([^\"]*)\"").matcher(m.group()).results().map(x -> x.group(1)).findFirst().orElse("")).toList();
+        assertTrue(names.size() > 1, field + " " + names);
+        assertEquals(names.size(), names.stream().distinct().count(), field + " " + names);
+        assertTrue(names.stream().allMatch(n -> n.contains(shown)), field + " " + names);
     }
 
     private long firstItem() {
@@ -419,18 +429,24 @@ class WebFlowTest {
             bad.pattern = "주문";
             bad.replacement = "$회사";
             bad.isRegex = true;
-            settings.addMaskRule(bad);
-            long doc = docs.findAll().get(0).id;
-            docs.setExportable(doc, true);   // 정제할 것이 있어야 규칙이 적용된다
-            long id = settings.maskRules().stream().filter(r -> "$회사".equals(r.replacement)).findFirst().orElseThrow().id;
+            // 규칙은 걸리는 말이 있을 때만 실패한다. 데모 문서에 그 말이 있는지에 기대지 않게 문서를 따로 만든다
+            Document d = new Document();
+            d.type = "REPORT";
+            d.typeLabel = "업무 보고";
+            d.title = "깨진 규칙 확인";
+            d.contentMd = "# 깨진 규칙 확인\n\n주문 목록 조회를 고쳤다";
+            d.lang = "ko";
             try {
+                settings.addMaskRule(bad);
+                docs.insert(d);
+                docs.setExportable(d.id, true);
                 mvc.perform(get("/settings")).andExpect(status().isOk())
                         .andExpect(content().string(containsString("동작하지 않는 규칙이 있어 내보내기가 멈춥니다")));
                 mvc.perform(get("/export/preview"))
                         .andExpect(content().string(containsString("내보내기를 멈췄습니다")));
             } finally {
-                settings.removeMaskRule(id);
-                docs.setExportable(doc, false);
+                settings.maskRules().stream().filter(r -> "$회사".equals(r.replacement)).forEach(r -> settings.removeMaskRule(r.id));
+                if (d.id != null) docs.delete(d.id);
             }
             mvc.perform(get("/settings")).andExpect(content().string(not(containsString("동작하지 않는 규칙"))));
         }
@@ -601,11 +617,35 @@ class WebFlowTest {
             try {
                 String html = mvc.perform(get("/work-items/" + id)).andReturn().getResponse().getContentAsString();
                 for (String shown : List.of("이 작업에서 빼기", "답 저장", "질문 삭제")) assertNamesDiffer(html, shown);
+                assertFieldNamesDiffer(html, "answer", "답 (");
                 assertTrue(html.contains("직접 남긴 메모 질문 삭제 ("));
             } finally {
                 notes.findByWorkItem(id).stream().filter(n -> !before.contains(n.id)).forEach(n -> notes.delete(n.id));
             }
             assertNamesDiffer(mvc.perform(get("/timeline")).andReturn().getResponse().getContentAsString(), "다시 분석");
+        }
+
+        /** 제목이 같은 작업도 있을 수 있어 화면에 보이는 W번호까지 읽는다 */
+        @Test
+        void checkboxesSayWhichItemAndQuestion() throws Exception {
+            String html = mvc.perform(get("/work-items")).andReturn().getResponse().getContentAsString();
+            assertFieldNamesDiffer(html, "ids", "고르기");
+            assertTrue(html.contains(" (W" + firstItem() + ") 고르기\""));
+            assertTrue(html.contains("data-check-all=\"ids\" aria-label=\"보이는 작업 모두 고르기\""));
+
+            List<dev.logcraft.domain.WorkItemNote> added = new ArrayList<>();
+            try {
+                for (var w : items.listPage(null, null, null, 2, 0)) {
+                    var n = new dev.logcraft.domain.WorkItemNote();
+                    n.workItemId = w.id;
+                    n.question = "얼마나 줄었나요?";
+                    notes.insert(n);
+                    added.add(n);
+                }
+                assertFieldNamesDiffer(mvc.perform(get("/questions")).andReturn().getResponse().getContentAsString(), "skip", "모름 — 다시 묻지 않기");
+            } finally {
+                added.forEach(n -> notes.delete(n.id));
+            }
         }
 
         @Test
@@ -738,6 +778,10 @@ class WebFlowTest {
             repos.update(twin);
             String html = mvc.perform(get("/repos?q=zz-page")).andReturn().getResponse().getContentAsString();
             for (String shown : List.of("스캔", "훅 설치", "저장", "건너뛰기", "저장소 삭제")) assertNamesDiffer(html, shown);
+            String[][] fields = {{"ids", "고르기"}, {"name", "표시 이름"}, {"projectName", "프로젝트명"}, {"clientName", "고객사명 (내보낼 때 "}, {"exportName", "외부용 이름"}, {"myRole", "내 역할"},
+                    {"backfillFrom", "이 날짜 이후 커밋만 모으기"}, {"periodStart", "참여 시작"}, {"periodEnd", "참여 종료"}, {"before", "대기 커밋 줄이기 — 이 날짜 이전은 분석하지 않음"}};
+            String rows = html.substring(html.indexOf("<div class=\"repo\""), html.indexOf("id=\"emails\""));   // 아래의 등록 폼은 줄이 아니다
+            for (String[] f : fields) assertFieldNamesDiffer(rows, f[0], f[1]);
             assertTrue(html.contains("저장소 삭제 (/nowhere/zz_page/10)\">저장소 삭제</button>"));
             long total = repos.count(null, null);
             mvc.perform(get("/repos")).andExpect(model().attribute("repos", hasSize(20))).andExpect(content().string(containsString("등록한 저장소 " + total + "개")));

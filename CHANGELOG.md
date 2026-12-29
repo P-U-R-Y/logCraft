@@ -3,6 +3,11 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.17.4] - 2026-12-29 — 어느 항목의 칸인지
+
+### 고친 점
+- 작업 목록의 체크박스와 저장소 줄의 입력칸을 화면 읽기 프로그램이 이름 없이, 또는 모두 똑같이 읽던 문제. 보강 질문의 답 칸과 '모름' 체크박스도 어느 항목의 것인지 함께 읽는다
+
 ## [1.17.3] - 2026-12-29 — 어느 항목의 버튼인지
 
 ### 고친 점
