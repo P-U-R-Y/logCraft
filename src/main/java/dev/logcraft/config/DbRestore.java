@@ -225,7 +225,7 @@ public class DbRestore {
         log.info("백업 {} 으로 되돌렸습니다. 바꾸기 전 DB: {}", name, backup);
         writeResult(new Result(true, name, backup, ""));
         finish();
-        pruneBefore();
+        pruneBefore(backup);
     }
 
     /** 원래 DB 를 제자리에. 돌려놓지 못하면 빈 DB 로 켜지지 않게 시작을 멈춘다 */
@@ -312,12 +312,35 @@ public class DbRestore {
     }
 
     /** 되돌린 뒤에만 정리한다: 실패했을 때는 고른 백업이 지워지면 안 된다. 지우지 못해도 다음 백업 때 다시 한다 */
-    private void pruneBefore() {
-        try (Stream<Path> all = Files.list(home.resolve("backup"))) {
-            // 이름이 시각이라 이름 순서가 만든 순서다
-            for (Path p : all.filter(f -> f.toString().endsWith(BEFORE + ".zip")).sorted(Comparator.reverseOrder()).skip(KEEP_BEFORE).toList()) Files.delete(p);
+    private void pruneBefore(String justMade) {
+        Path folder = home.resolve("backup");
+        try (Stream<Path> all = Files.list(folder)) {
+            pruneBackups(all.filter(f -> f.toString().endsWith(BEFORE + ".zip")).toList(), KEEP_BEFORE, folder.resolve(justMade));
         } catch (IOException e) {
-            log.warn("오래된 되돌리기 전 백업을 지우지 못했습니다: {}", e.toString());
+            log.warn("오래된 되돌리기 전 백업을 정리하지 못했습니다: {}", e.toString());
+        }
+    }
+
+    /**
+     * 최근 keep 개만 남긴다. 방금 만든 것은 시각과 관계없이 남긴다.
+     * PC 시계를 뒤로 돌리면 전에 만든 백업이 지금보다 늦은 시각으로 남는데, 그것들은 가장 오래된 것으로 친다.
+     */
+    public static void pruneBackups(List<Path> all, int keep, Path justMade) {
+        long now = System.currentTimeMillis() + 60_000;   // 파일 시스템의 시각이 조금 다를 수 있다
+        record Aged(Path file, long time) {}
+        List<Aged> others = new ArrayList<>();
+        for (Path p : all) {
+            if (p.equals(justMade)) continue;
+            long t = p.toFile().lastModified();
+            others.add(new Aged(p, t > now ? Long.MIN_VALUE : t));
+        }
+        others.sort(Comparator.comparingLong(Aged::time).thenComparing(Aged::file).reversed());
+        for (Aged a : others.subList(Math.min(keep - 1, others.size()), others.size())) {
+            try {
+                Files.deleteIfExists(a.file());
+            } catch (IOException e) {
+                log.warn("오래된 백업을 지우지 못했습니다: {}", e.toString());
+            }
         }
     }
 

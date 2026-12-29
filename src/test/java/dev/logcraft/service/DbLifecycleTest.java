@@ -203,8 +203,22 @@ class DbLifecycleTest {
                     .containsExactly("logcraft-" + today + "-000004-before-restore.zip", "logcraft-" + today + "-000003-before-restore.zip",
                             "logcraft-" + today + "-000002-before-restore.zip");
 
+            // 시계를 뒤로 돌려 전에 만든 백업이 지금보다 늦은 시각이어도, 방금 만든 것과 지금 시각의 것을 남긴다
+            Path mine = Files.writeString(dir.resolve("logcraft-" + today + "-000009-before-restore.zip"), "x");
+            for (int i = 0; i < 20; i++) {
+                for (String end : List.of(".zip", "-before-restore.zip")) {
+                    Path f = Files.writeString(dir.resolve("logcraft-20990101-0900%02d".formatted(i) + end), "x");
+                    Files.setLastModifiedTime(f, java.nio.file.attribute.FileTime.from(java.time.Instant.now().plus(java.time.Duration.ofDays(1000 + i))));
+                }
+            }
+            Thread.sleep(1100);   // 이름이 초 단위다
+            BackupService.BackupFile made = backup.create();
+            assertThat(backup.list()).extracting(BackupService.BackupFile::name).contains(made.name(), mine.getFileName().toString());
+            assertThat(backup.list().stream().filter(b -> !b.beforeRestore())).hasSize(14);
+            assertThat(backup.list().stream().filter(BackupService.BackupFile::beforeRestore)).hasSize(3);
+
             // 켜져 있는 채로 예약하고 취소할 수 있다
-            String name = backup.list().stream().filter(b -> !b.beforeRestore()).findFirst().orElseThrow().name();
+            String name = made.name();
             backup.reserveRestore(name);
             assertThat(backup.pendingRestore()).isEqualTo(name);
             backup.cancelRestore();
