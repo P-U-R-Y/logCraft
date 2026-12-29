@@ -94,7 +94,7 @@
         <div class="empty" th:if="${#lists.isEmpty(repos)}">조건에 맞는 저장소가 없습니다. <a href="/repos#list">조건 지우기</a></div>
 
         <div class="repo" th:each="r, st : ${repos}" th:id="'repo-' + ${r.id}" th:with="who=${r.name} + ' (' + ${st.count} + '번째)'">
-            <input type="checkbox" name="ids" form="selected" th:value="${r.id}" th:attr="aria-label=${r.name} + ' 고르기'">
+            <input type="checkbox" name="ids" form="selected" th:value="${r.id}" th:attr="aria-label=${who} + ' 고르기'">
             <details>
                 <summary>
                     <span class="who"><b th:text="${r.name}"></b>
@@ -120,21 +120,21 @@
                     </div>
                     <form method="post" th:action="@{/repos/{id}/update(id=${r.id})}" style="margin-top:12px">
                         <div class="form-grid">
-                            <div><label>표시 이름</label><input type="text" name="name" th:value="${r.name}" maxlength="200"></div>
-                            <div><label>프로젝트명</label><input type="text" name="projectName" th:value="${r.projectName}" maxlength="200"></div>
-                            <div><label>고객사명 (내보낼 때 '고객사'로 바뀜)</label><input type="text" name="clientName" th:value="${r.clientName}" maxlength="200"></div>
-                            <div><label>외부용 이름</label><input type="text" name="exportName" th:value="${r.exportName}" required maxlength="100"></div>
-                            <div><label>내 역할</label><input type="text" name="myRole" th:value="${r.myRole}" maxlength="500"></div>
-                            <div><label>이 날짜 이후 커밋만 모으기</label><input type="date" name="backfillFrom" th:value="${r.backfillFrom}"></div>
-                            <div><label>참여 시작</label><input type="date" name="periodStart" th:value="${r.periodStart}"></div>
-                            <div><label>참여 종료</label><input type="date" name="periodEnd" th:value="${r.periodEnd}"></div>
+                            <div><label>표시 이름</label><input type="text" name="name" th:value="${r.name}" maxlength="200" th:attr="aria-label=${who} + ' 표시 이름'"></div>
+                            <div><label>프로젝트명</label><input type="text" name="projectName" th:value="${r.projectName}" maxlength="200" th:attr="aria-label=${who} + ' 프로젝트명'"></div>
+                            <div><label>고객사명 (내보낼 때 '고객사'로 바뀜)</label><input type="text" name="clientName" th:value="${r.clientName}" maxlength="200" th:attr="aria-label=${who} + ' 고객사명 (내보낼 때 \'고객사\'로 바뀜)'"></div>
+                            <div><label>외부용 이름</label><input type="text" name="exportName" th:value="${r.exportName}" required maxlength="100" th:attr="aria-label=${who} + ' 외부용 이름'"></div>
+                            <div><label>내 역할</label><input type="text" name="myRole" th:value="${r.myRole}" maxlength="500" th:attr="aria-label=${who} + ' 내 역할'"></div>
+                            <div><label>이 날짜 이후 커밋만 모으기</label><input type="date" name="backfillFrom" th:value="${r.backfillFrom}" th:attr="aria-label=${who} + ' 이 날짜 이후 커밋만 모으기'"></div>
+                            <div><label>참여 시작</label><input type="date" name="periodStart" th:value="${r.periodStart}" th:attr="aria-label=${who} + ' 참여 시작'"></div>
+                            <div><label>참여 종료</label><input type="date" name="periodEnd" th:value="${r.periodEnd}" th:attr="aria-label=${who} + ' 참여 종료'"></div>
                         </div>
                         <button type="submit" class="primary" style="margin-top:8px" th:attr="aria-label=${who} + ' 저장'">저장</button>
                     </form>
                     <div class="row foot">
                         <form method="post" th:action="@{/repos/{id}/skip(id=${r.id})}" class="row">
                             <label class="small" style="margin:0">대기 커밋 줄이기 — 이 날짜 이전은 분석하지 않음</label>
-                            <input type="date" name="before" required style="width:auto" aria-label="이 날짜 이전 건너뛰기">
+                            <input type="date" name="before" required style="width:auto" th:attr="aria-label=${who} + ' 대기 커밋 줄이기 — 이 날짜 이전은 분석하지 않음'">
                             <button type="submit" class="small" th:attr="aria-label=${who} + ' 대기 커밋 건너뛰기'">건너뛰기</button>
                         </form>
                         <form method="post" th:action="@{/repos/{id}/unskip(id=${r.id})}" th:if="${skipped[r.id] > 0}">

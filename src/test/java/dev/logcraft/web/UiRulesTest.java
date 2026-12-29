@@ -95,17 +95,23 @@ class UiRulesTest {
         assertThat(nameless).isEmpty();
     }
 
-    /** 목록의 줄마다 있는 버튼이 모두 '삭제'로만 읽히면 어느 줄의 버튼인지 알 수 없다 */
+    /** 목록의 줄마다 있는 버튼이 모두 '삭제'로만, 칸이 모두 '표시 이름'으로만 읽히면 어느 줄의 것인지 알 수 없다 */
     @Test
-    void 목록의_버튼은_어느_항목의_것인지_읽힌다() throws Exception {
+    void 목록의_버튼과_칸은_어느_항목의_것인지_읽힌다() throws Exception {
         String row = "<tr th:each=\"r, st : ${rows}\" th:with=\"who=${r.name}\"><td>%s</td></tr>";
         for (String bad : List.of("<button>삭제</button>", "<button title=\"지우기\">삭제</button>", "<button th:text=\"${r.on} ? '끄기' : '켜기'\"></button>",
                 "<button th:attr=\"aria-label=${r.on} ? '끄기' : '켜기'\">${r.name}</button>", "<summary>자세히</summary>", "<a class=\"btn small\" th:href=\"${r.url}\">보기</a>",
-                "<i th:each=\"x : ${r.list}\"><button th:text=\"${r.name}\"></button></i>")) {
+                "<i th:each=\"x : ${r.list}\"><button th:text=\"${r.name}\"></button></i>",
+                "<input type=\"checkbox\" name=\"ids\" th:value=\"${r.id}\">", "<label>이름</label><input type=\"text\" th:value=\"${r.name}\">", "<input type=\"date\" aria-label=\"날짜\">",
+                "<label><input type=\"checkbox\" th:value=\"${r.id}\"> 모름</label>", "<label th:text=\"${r.name}\"></label><textarea th:text=\"${r.name}\"></textarea>",
+                "<label th:for=\"'b' + ${r.id}\" th:text=\"${r.name}\"></label><select th:id=\"'a' + ${r.id}\"></select>")) {
             assertThat(sameInEveryRow(row.formatted(bad))).as(bad).hasSize(1);
         }
         for (String good : List.of("<button th:attr=\"aria-label=${r.name} + ' 삭제'\">삭제</button>", "<button th:attr=\"data-id=${r.id},aria-label=${who} + ' 삭제'\">삭제</button>",
-                "<button th:text=\"${r.name}\"></button>", "<button>+ <span th:text=\"${r.name}\"></span></button>")) {
+                "<button th:text=\"${r.name}\"></button>", "<button>+ <span th:text=\"${r.name}\"></span></button>",
+                "<input type=\"hidden\" name=\"id\" th:value=\"${r.id}\">", "<input type=\"text\" th:attr=\"aria-label=${who} + ' 이름'\">",
+                "<label><input type=\"checkbox\"> <span th:text=\"${r.name}\"></span></label>",
+                "<label th:for=\"'a' + ${r.id}\" th:text=\"${r.name}\"></label><textarea th:id=\"'a' + ${r.id}\"></textarea>")) {
             assertThat(sameInEveryRow(row.formatted(good))).as(good).isEmpty();
         }
 
@@ -122,7 +128,7 @@ class UiRulesTest {
         assertThat(made).isNotEmpty().allMatch(l -> l.matches(".*aria-label=\"' \\+ esc\\(.*"));
     }
 
-    /** 가장 안쪽 반복 변수의 값이 이름에 들어가지 않는 버튼. 조건(? 앞)으로만 쓴 것은 줄마다 달라지지 않으므로 치지 않는다 */
+    /** 가장 안쪽 반복 변수의 값이 이름에 들어가지 않는 버튼과 입력칸. 조건(? 앞)으로만 쓴 것은 줄마다 달라지지 않으므로 치지 않는다 */
     static List<String> sameInEveryRow(String html) {
         // 줄 번호가 어긋나지 않게 주석은 같은 길이의 빈칸으로 바꾼다
         html = Pattern.compile("(?s)<!--.*?-->").matcher(html).replaceAll(m -> m.group().replaceAll("[^\n]", " "));
@@ -142,16 +148,29 @@ class UiRulesTest {
                 for (String with : all(a, "\\sth:with=\"([^\"]*)\"")) vars += "|" + String.join("|", all(with, "(\\w+)="));
             }
             if (!name.matches("input|br|hr|img|meta|link|col|wbr") && !a.endsWith("/")) open.push(new String[]{name, vars});
-            if (!name.matches("button|summary") && !(name.equals("a") && a.matches("(?s).*\\sclass=\"btn\\b.*"))) continue;
+            boolean field = name.matches("input|select|textarea") && !a.contains("type=\"hidden\"");
+            if (!field && !name.matches("button|summary") && !(name.equals("a") && a.matches("(?s).*\\sclass=\"btn\\b.*"))) continue;
             String loop = vars != null ? vars : open.stream().map(o -> o[1]).filter(java.util.Objects::nonNull).findFirst().orElse(null);
             if (loop == null) continue;
             List<String> label = all(a, "\\sth:attr=\"(?:[^\"]*,)?\\s*aria-label=([^\"]*)\"");
-            String read = label.isEmpty() ? String.join(" ", all(tag.group() + html.substring(tag.end(), html.indexOf("</" + name + ">", tag.end())), "\\sth:text=\"([^\"]*)\""))
-                    : label.get(0);
+            String shown = field ? labelOf(html, tag.start(), a) : label.isEmpty() ? tag.group() + html.substring(tag.end(), html.indexOf("</" + name + ">", tag.end())) : "";
+            String read = label.isEmpty() ? String.join(" ", all(shown, "\\sth:text=\"([^\"]*)\"")) : label.get(0);
             String values = String.join(" ", all(read.replaceAll("\\$\\{[^}]*}\\s*\\?(?!:)", ""), "\\$\\{([^}]*)}"));
             if (!Pattern.compile("\\b(" + loop + ")\\b").matcher(values).find()) out.add(html.substring(0, tag.start()).split("\n", -1).length + " " + tag.group());
         }
         return out;
+    }
+
+    /** 칸에 이어진 label (감싼 것, 또는 th:for 가 칸의 th:id 와 같은 것). 칸 안에 든 값은 이름이 아니다 */
+    static String labelOf(String html, int at, String attrs) {
+        List<String> id = all(attrs, "\\sth:id=\"([^\"]*)\"");
+        Matcher label = Pattern.compile("(?s)<label\\b((?:[^>\"]|\"[^\"]*\")*+)>.*?</label>").matcher(html);
+        StringBuilder out = new StringBuilder();
+        while (label.find()) {
+            boolean wraps = label.start() < at && at < label.end();
+            if (wraps || !id.isEmpty() && all(label.group(1), "\\sth:for=\"([^\"]*)\"").contains(id.get(0))) out.append(label.group());
+        }
+        return out.toString();
     }
 
     static List<String> all(String text, String regex) {

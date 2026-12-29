@@ -88,7 +88,7 @@
                     <div style="font-weight:600"><span th:text="${n.question}"></span> <span class="badge" th:if="${n.dismissedAt != null and !n.answered}">모름</span></div>
                     <form method="post" th:action="@{/notes/{nid}/answer(nid=${n.id})}">
                         <input type="hidden" name="workItemId" th:value="${w.id}">
-                        <textarea name="answer" th:text="${n.answer}" style="min-height:50px" placeholder="예: 조회 2.1초 → 0.4초 (운영 DB, 월말 기준)"></textarea>
+                        <textarea name="answer" th:text="${n.answer}" th:attr="aria-label=${n.question} + ' 답 (' + ${st.count} + '번째)'" style="min-height:50px" placeholder="예: 조회 2.1초 → 0.4초 (운영 DB, 월말 기준)"></textarea>
                         <div class="row">
                             <button type="submit" class="small" th:attr="aria-label=${n.question} + ' 답 저장 (' + ${st.count} + '번째)'">답 저장</button>
                         </div>

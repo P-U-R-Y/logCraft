@@ -25,7 +25,7 @@
                 <label th:for="'a' + ${n.id}" th:text="${n.question}" style="font-size:14px;color:var(--ink);font-weight:600"></label>
                 <textarea th:id="'a' + ${n.id}" th:name="'answer_' + ${n.id} + '_' + ${e.key}" style="min-height:44px"
                           placeholder="예: 조회 2.1초 → 0.4초 (운영 DB, 월말 기준)"></textarea>
-                <label class="check small" style="margin:2px 0 0"><input type="checkbox" name="skip" th:value="${n.id}"> 모름 — 다시 묻지 않기</label>
+                <label class="check small" style="margin:2px 0 0"><input type="checkbox" name="skip" th:value="${n.id}" th:attr="aria-label=${n.question} + ' (W' + ${e.key} + ') 모름 — 다시 묻지 않기'"> 모름 — 다시 묻지 않기</label>
             </div>
         </div>
         <div class="card row savebar" style="position:sticky;bottom:12px">

@@ -87,9 +87,9 @@
             </div>
             <div class="empty" th:if="${#lists.isEmpty(items)}"><span th:if="${repoId != null or status != '' or q != ''}">조건에 맞는 작업이 없습니다. <a href="/work-items">조건 지우기</a></span><span th:unless="${repoId != null or status != '' or q != ''}">아직 작업이 없습니다. 분석이 끝난 커밋이 쌓이면 알아서 묶습니다.</span></div>
             <table th:unless="${#lists.isEmpty(items)}" class="stack">
-                <tr><th style="width:32px"><input type="checkbox" data-check-all="ids"></th><th>작업</th><th>저장소</th><th>기간</th><th>커밋</th><th>영향도</th><th>상태</th><th>질문</th></tr>
+                <tr><th style="width:32px"><input type="checkbox" data-check-all="ids" aria-label="보이는 작업 모두 고르기"></th><th>작업</th><th>저장소</th><th>기간</th><th>커밋</th><th>영향도</th><th>상태</th><th>질문</th></tr>
                 <tr th:each="w : ${items}">
-                    <td class="pickcell"><input type="checkbox" name="ids" th:value="${w.id}"></td>
+                    <td class="pickcell"><input type="checkbox" name="ids" th:value="${w.id}" th:attr="aria-label=${w.title} + ' (W' + ${w.id} + ') 고르기'"></td>
                     <td class="main">
                         <a th:href="@{/work-items/{id}(id=${w.id})}" th:text="${w.title}"></a>
                         <span class="muted small" th:text="'W' + ${w.id}"></span>
