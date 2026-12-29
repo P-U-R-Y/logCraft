@@ -12,6 +12,7 @@
     "effort": ""
   },
   "stopPaths": [
+    ".devcycle.json",
     ".claude/",
     ".github/",
     "AGENTS.md",
