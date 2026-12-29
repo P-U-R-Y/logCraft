@@ -55,7 +55,7 @@ public class BackupService {
         Files.createDirectories(dir);
         Path target = dir.resolve(PREFIX + LocalDateTime.now().format(TS) + ".zip");
         jdbc.execute("BACKUP TO '" + target.toAbsolutePath().toString().replace("'", "''") + "'");
-        prune();
+        prune(target);
         lastError = null;
         log.info("DB 백업: {}", target);
         File f = target.toFile();
@@ -128,17 +128,12 @@ public class BackupService {
         DbRestore.current().dismissResult();
     }
 
-    private void prune() {
-        prune(list().stream().filter(b -> !b.beforeRestore()).toList(), KEEP);
-        prune(list().stream().filter(BackupFile::beforeRestore).toList(), DbRestore.KEEP_BEFORE);
+    private void prune(Path justMade) {
+        DbRestore.pruneBackups(paths(false), KEEP, justMade);
+        DbRestore.pruneBackups(paths(true), DbRestore.KEEP_BEFORE + 1, justMade);   // 방금 만든 것은 이 종류가 아니다
     }
 
-    private void prune(List<BackupFile> all, int keep) {
-        for (int i = keep; i < all.size(); i++) {
-            try {
-                Files.deleteIfExists(dir.resolve(all.get(i).name()));
-            } catch (Exception ignore) {
-            }
-        }
+    private List<Path> paths(boolean beforeRestore) {
+        return list().stream().filter(b -> b.beforeRestore() == beforeRestore).map(b -> dir.resolve(b.name())).toList();
     }
 }

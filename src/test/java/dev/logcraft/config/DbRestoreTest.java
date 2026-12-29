@@ -10,11 +10,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -353,11 +356,31 @@ class DbRestoreTest {
         assertThat(title()).isEqualTo("지금 작업");
     }
 
+    /** PC 시계를 뒤로 돌리면 전에 만든 백업의 시각이 지금보다 늦다 */
+    @Test
+    void 더_늦은_시각의_백업이_있어도_방금_만든_백업은_지우지_않는다() throws Exception {
+        for (int i = 1; i <= 4; i++) {
+            Path f = Files.writeString(home.resolve("backup").resolve("logcraft-2099010" + i + "-090000-before-restore.zip"), "x");
+            Files.setLastModifiedTime(f, FileTime.from(Instant.now().plus(Duration.ofDays(1000 + i))));
+        }
+        restore().prepare(zip);
+        restore().beforeOpen();
+        Path made = home.resolve("backup").resolve(restore().lastResult().backup());
+        assertThat(safetyCopies()).hasSize(3).contains(made);
+        restore().prepare(made);
+        restore().beforeOpen();
+        assertThat(title()).isEqualTo("지금 작업");
+    }
+
     @Test
     void 되돌리고_나면_되돌리기_전_백업을_최근_3개만_남긴다() throws Exception {
-        for (int i = 1; i <= 4; i++) Files.writeString(home.resolve("backup").resolve("logcraft-2026110" + i + "-090000-before-restore.zip"), "x");
+        for (int i = 1; i <= 4; i++) {
+            Path f = Files.writeString(home.resolve("backup").resolve("logcraft-2026110" + i + "-090000-before-restore.zip"), "x");
+            Files.setLastModifiedTime(f, FileTime.fromMillis(2_000_000L + i * 1000));
+        }
         Path stubborn = Files.createDirectory(home.resolve("backup").resolve("logcraft-20261001-090000-before-restore.zip"));
         Files.writeString(stubborn.resolve("x"), "지워지지 않는 것");
+        Files.setLastModifiedTime(stubborn, FileTime.fromMillis(1_000_000L));
         restore().prepare(zip);
         restore().beforeOpen();
         assertThat(restore().lastResult().ok()).as("정리하지 못해도 되돌리기는 끝난다").isTrue();
