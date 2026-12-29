@@ -273,7 +273,6 @@ public class DbRestore {
     private String backupNow(FileChannel db) throws IOException {
         Path folder = home.resolve("backup");
         Path tmp = folder.resolve("before-restore.tmp");
-        String name = AppHome.DB + "-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + BEFORE + ".zip";
         try {
             Files.createDirectories(folder);
             CRC32 crc = new CRC32();
@@ -299,8 +298,13 @@ public class DbRestore {
                 for (int n; (n = in.read(b)) >= 0; read += n) again.update(b, 0, n);
             }
             if (read != size || again.getValue() != crc.getValue()) throw new IOException("백업이 원본과 다릅니다");
-            Files.move(tmp, folder.resolve(name));
-            return name;
+            // 이름은 초 단위다. 이미 있으면 덮어쓰지 않고 다음 초의 이름을 쓴다
+            for (LocalDateTime t = LocalDateTime.now(); ; t = t.plusSeconds(1)) {
+                String name = AppHome.DB + "-" + t.format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + BEFORE + ".zip";
+                if (Files.exists(folder.resolve(name))) continue;
+                Files.move(tmp, folder.resolve(name));
+                return name;
+            }
         } catch (IOException e) {
             log.warn("바꾸기 전 백업 실패", e);
             throw new IllegalStateException("지금 DB를 먼저 백업하지 못했습니다. 디스크 공간과 백업 폴더(" + folder + ")를 확인하세요", e);

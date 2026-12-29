@@ -336,6 +336,24 @@ class DbRestoreTest {
     }
 
     @Test
+    void 같은_시각의_백업이_있으면_덮어쓰지_않고_다른_이름으로_남긴다() throws Exception {
+        List<String> taken = new ArrayList<>();
+        for (int i = 0; i < 60; i++) {
+            String name = "logcraft-" + java.time.LocalDateTime.now().plusSeconds(i).format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + "-before-restore.zip";
+            Files.writeString(home.resolve("backup").resolve(name), "먼저 있던 것");
+            taken.add(name);
+        }
+        restore().prepare(zip);
+        restore().beforeOpen();
+        assertThat(restore().lastResult().message()).isEmpty();
+        assertThat(restore().lastResult().ok()).isTrue();
+        assertThat(taken).doesNotContain(restore().lastResult().backup());
+        restore().prepare(home.resolve("backup").resolve(restore().lastResult().backup()));
+        restore().beforeOpen();
+        assertThat(title()).isEqualTo("지금 작업");
+    }
+
+    @Test
     void 되돌리고_나면_되돌리기_전_백업을_최근_3개만_남긴다() throws Exception {
         for (int i = 1; i <= 4; i++) Files.writeString(home.resolve("backup").resolve("logcraft-2026110" + i + "-090000-before-restore.zip"), "x");
         Path stubborn = Files.createDirectory(home.resolve("backup").resolve("logcraft-20261001-090000-before-restore.zip"));
