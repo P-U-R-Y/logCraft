@@ -83,10 +83,13 @@ public class EnvironmentProbe {
         String xv = safely("codex", codex::version);
         boolean codexInstalled = xv != null && xv.matches("(?s).*\\d+\\.\\d+.*");
         Boolean codexLogin = codexInstalled ? safely("codex", codex::loggedIn) : null;
-        boolean codexOk = codexInstalled && !Boolean.FALSE.equals(codexLogin);
+        boolean codexLoggedIn = codexInstalled && !Boolean.FALSE.equals(codexLogin);
+        // 명령 실행을 끌 수 없는 버전은 부르지 않으므로 고르지도 않는다
+        String codexProblem = codexLoggedIn ? safely("codex", codex::unusableReason) : null;
+        boolean codexOk = codexLoggedIn && codexProblem == null;
         tools.add(new Tool("codex-cli", "Codex", codexOk,
                 !codexInstalled ? "찾지 못함" : xv + (Boolean.FALSE.equals(codexLogin) ? " · 로그인 안 됨" : " · 로그인됨"),
-                !codexInstalled ? "Codex CLI를 설치하면 자동으로 찾습니다" : (codexOk ? "" : "터미널에서 codex login 으로 로그인하세요")));
+                !codexInstalled ? "Codex CLI를 설치하면 자동으로 찾습니다" : (!codexLoggedIn ? "터미널에서 codex login 으로 로그인하세요" : codexOk ? "" : codexProblem)));
 
         String key = app.llm().anthropic() == null ? null : app.llm().anthropic().apiKey();
         boolean keyOk = key != null && !key.isBlank();
