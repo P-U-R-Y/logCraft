@@ -95,6 +95,65 @@ class UiRulesTest {
         assertThat(nameless).isEmpty();
     }
 
+    /** 목록의 줄마다 있는 버튼이 모두 '삭제'로만 읽히면 어느 줄의 버튼인지 알 수 없다 */
+    @Test
+    void 목록의_버튼은_어느_항목의_것인지_읽힌다() throws Exception {
+        String row = "<tr th:each=\"r, st : ${rows}\" th:with=\"who=${r.name}\"><td>%s</td></tr>";
+        for (String bad : List.of("<button>삭제</button>", "<button title=\"지우기\">삭제</button>", "<button th:text=\"${r.on} ? '끄기' : '켜기'\"></button>",
+                "<button th:attr=\"aria-label=${r.on} ? '끄기' : '켜기'\">${r.name}</button>", "<summary>자세히</summary>", "<a class=\"btn small\" th:href=\"${r.url}\">보기</a>",
+                "<i th:each=\"x : ${r.list}\"><button th:text=\"${r.name}\"></button></i>")) {
+            assertThat(sameInEveryRow(row.formatted(bad))).as(bad).hasSize(1);
+        }
+        for (String good : List.of("<button th:attr=\"aria-label=${r.name} + ' 삭제'\">삭제</button>", "<button th:attr=\"data-id=${r.id},aria-label=${who} + ' 삭제'\">삭제</button>",
+                "<button th:text=\"${r.name}\"></button>", "<button>+ <span th:text=\"${r.name}\"></span></button>")) {
+            assertThat(sameInEveryRow(row.formatted(good))).as(good).isEmpty();
+        }
+
+        List<String> same = new ArrayList<>();
+        try (Stream<Path> files = Files.list(RES.resolve("templates"))) {
+            for (Path f : files.sorted().toList()) {
+                for (String s : sameInEveryRow(Files.readString(f))) same.add(f.getFileName() + ":" + s);
+            }
+        }
+        assertThat(same).isEmpty();
+
+        // app.js 가 그리는 목록 (진행 알림)
+        List<String> made = all(Files.readString(RES.resolve("static/app.js")), "(<button\\b.*)");
+        assertThat(made).isNotEmpty().allMatch(l -> l.matches(".*aria-label=\"' \\+ esc\\(.*"));
+    }
+
+    /** 가장 안쪽 반복 변수의 값이 이름에 들어가지 않는 버튼. 조건(? 앞)으로만 쓴 것은 줄마다 달라지지 않으므로 치지 않는다 */
+    static List<String> sameInEveryRow(String html) {
+        // 줄 번호가 어긋나지 않게 주석은 같은 길이의 빈칸으로 바꾼다
+        html = Pattern.compile("(?s)<!--.*?-->").matcher(html).replaceAll(m -> m.group().replaceAll("[^\n]", " "));
+        List<String> out = new ArrayList<>();
+        java.util.ArrayDeque<String[]> open = new java.util.ArrayDeque<>();   // 태그 이름, 반복 변수 (반복이 아니면 null)
+        Matcher tag = Pattern.compile("<(/?)([a-zA-Z][\\w:-]*)((?:[^>\"]|\"[^\"]*\")*+)>").matcher(html);
+        while (tag.find()) {
+            String name = tag.group(2), a = tag.group(3);
+            if (!tag.group(1).isEmpty()) {
+                while (!open.isEmpty() && !open.pop()[0].equals(name)) { /* 닫지 않은 태그 */ }
+                continue;
+            }
+            String vars = null;
+            List<String> each = all(a, "\\sth:each=\"\\s*([^:\"]+?)\\s*:");
+            if (!each.isEmpty()) {
+                vars = each.get(0).replaceAll("\\s*,\\s*", "|");
+                for (String with : all(a, "\\sth:with=\"([^\"]*)\"")) vars += "|" + String.join("|", all(with, "(\\w+)="));
+            }
+            if (!name.matches("input|br|hr|img|meta|link|col|wbr") && !a.endsWith("/")) open.push(new String[]{name, vars});
+            if (!name.matches("button|summary") && !(name.equals("a") && a.matches("(?s).*\\sclass=\"btn\\b.*"))) continue;
+            String loop = vars != null ? vars : open.stream().map(o -> o[1]).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+            if (loop == null) continue;
+            List<String> label = all(a, "\\sth:attr=\"(?:[^\"]*,)?\\s*aria-label=([^\"]*)\"");
+            String read = label.isEmpty() ? String.join(" ", all(tag.group() + html.substring(tag.end(), html.indexOf("</" + name + ">", tag.end())), "\\sth:text=\"([^\"]*)\""))
+                    : label.get(0);
+            String values = String.join(" ", all(read.replaceAll("\\$\\{[^}]*}\\s*\\?(?!:)", ""), "\\$\\{([^}]*)}"));
+            if (!Pattern.compile("\\b(" + loop + ")\\b").matcher(values).find()) out.add(html.substring(0, tag.start()).split("\n", -1).length + " " + tag.group());
+        }
+        return out;
+    }
+
     static List<String> all(String text, String regex) {
         return Pattern.compile(regex).matcher(text).results().map(m -> m.group(1)).toList();
     }

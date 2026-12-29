@@ -115,7 +115,7 @@
                 <b th:text="${m.value()}"></b>
                 <span class="small"><span th:text="${m.basis()}"></span> <span class="badge PENDING" th:if="${!m.enough() and m.value() != '-'}">표본이 아직 적음</span></span>
                 <a class="small" href="/work-items?status=DRAFT" th:if="${m.key() == 'adopted' and m.raw()['inDraft'] > 0}">확인할 초안 보기 →</a>
-                <details class="small"><summary class="muted">재는 방법</summary><span class="muted" th:text="${m.how()}"></span></details>
+                <details class="small"><summary class="muted" th:attr="aria-label=${m.label()} + ' 재는 방법'">재는 방법</summary><span class="muted" th:text="${m.how()}"></span></details>
             </div>
         </div>
         <p class="muted small" style="margin:10px 0 0">
@@ -140,7 +140,7 @@
             두 번 모두 '무엇이 문제였고, 어떻게 풀었고, 결과가 어땠는지'를 남에게 보여 줄 수 있을 때까지 하세요.</p>
         <div style="overflow-x:auto" th:unless="${#lists.isEmpty(e.trials())}"><table class="small stack">
             <tr><th>대상</th><th>커밋</th><th>손으로</th><th>logCraft</th><th>순서</th><th></th></tr>
-            <tr th:each="t : ${e.trials()}">
+            <tr th:each="t, st : ${e.trials()}">
                 <td class="main"><span th:text="${t.repoName ?: '모든 저장소'}"></span> <span class="muted" th:text="${t.periodFrom} + ' ~ ' + ${t.periodTo}"></span></td>
                 <td data-label="커밋" th:text="${t.commits}"></td>
                 <td data-label="손으로" th:text="${t.manualEnd} ? ${@views.span(t.manualSeconds())} : (${t.manualStart} ? '재는 중 (' + ${@views.fmt(t.manualStart, 'HH:mm')} + ' 시작)' : '-')"></td>
@@ -148,8 +148,9 @@
                 <td class="muted" th:text="${t.toolFirst} ? 'logCraft 먼저' : '손으로 먼저'"></td>
                 <td class="nowrap">
                     <form method="post" class="inline" th:if="${!t.done()}" th:action="@{/usage/trials/{id}/next(id=${t.id})}">
-                        <button type="submit" class="small primary" th:text="${t.running()} ? '끝' : (${t.toolTurn()} ? 'logCraft로 시작' : '손으로 시작')"></button></form>
-                    <form method="post" class="inline" th:action="@{/usage/trials/{id}/delete(id=${t.id})}" data-confirm="이 비교를 지울까요?"><button type="submit" class="link small">지우기</button></form>
+                        <button type="submit" class="small primary" th:text="${t.running()} ? '끝' : (${t.toolTurn()} ? 'logCraft로 시작' : '손으로 시작')"
+                                th:attr="aria-label=${t.repoName ?: '모든 저장소'} + ' ' + ${t.periodFrom} + ' ~ ' + ${t.periodTo} + ' 비교 ' + (${t.running()} ? '끝' : (${t.toolTurn()} ? 'logCraft로 시작' : '손으로 시작')) + ' (' + ${st.count} + '번째)'"></button></form>
+                    <form method="post" class="inline" th:action="@{/usage/trials/{id}/delete(id=${t.id})}" data-confirm="이 비교를 지울까요?"><button type="submit" class="link small" th:attr="aria-label=${t.repoName ?: '모든 저장소'} + ' ' + ${t.periodFrom} + ' ~ ' + ${t.periodTo} + ' 비교 지우기 (' + ${st.count} + '번째)'">지우기</button></form>
                 </td>
             </tr>
         </table></div>

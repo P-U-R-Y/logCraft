@@ -69,11 +69,11 @@
                 <span class="muted" th:unless="${#lists.isEmpty(@views.list(c.techTags))}" th:text="'· ' + ${@views.csv(c.techTags)}"></span>
                 <a th:if="${c.workItemId}" th:href="@{/work-items/{id}(id=${c.workItemId})}" th:text="'· 작업: ' + ${c.workItemTitle}"></a>
                 <span class="spacer"></span>
-                <form class="inline" method="post" th:action="@{/commits/{h}/reanalyze(h=${c.hash})}" data-busy="분석 중…"><button type="submit" class="link small">다시 분석</button></form>
+                <form class="inline" method="post" th:action="@{/commits/{h}/reanalyze(h=${c.hash})}" data-busy="분석 중…"><button type="submit" class="link small" th:attr="aria-label=${c.firstLine()} + ' (' + ${c.shortHash()} + ') 다시 분석'">다시 분석</button></form>
             </div>
             <div class="flash error small" th:if="${c.errorMessage}" th:text="${c.errorMessage}" style="margin:6px 0 0"></div>
             <details>
-                <summary>커밋 메시지 · 변경 파일</summary>
+                <summary th:attr="aria-label=${c.firstLine()} + ' (' + ${c.shortHash()} + ') 커밋 메시지 · 변경 파일'">커밋 메시지 · 변경 파일</summary>
                 <pre th:text="${c.message}"></pre>
                 <ul class="small">
                     <li th:each="fl : ${@views.files(c.files)}">

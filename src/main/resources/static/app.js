@@ -27,6 +27,11 @@ document.addEventListener('submit', (e) => {
             if (busy && (btn === e.submitter || !e.submitter)) {
                 btn.dataset.label = btn.textContent;
                 btn.textContent = busy;
+                // 읽을 이름이 따로 있으면 진행 문구를 가리므로 잠시 치운다
+                if (btn.hasAttribute('aria-label')) {
+                    btn.dataset.name = btn.getAttribute('aria-label');
+                    btn.removeAttribute('aria-label');
+                }
             }
         });
     }, 0);
@@ -40,6 +45,7 @@ function unlockForms() {
         f.querySelectorAll('button[disabled]').forEach((b) => {
             b.disabled = false;
             if (b.dataset.label) b.textContent = b.dataset.label;
+            if (b.dataset.name) b.setAttribute('aria-label', b.dataset.name);
         });
     });
     document.querySelectorAll('form[data-selection]').forEach(updateSelection);
@@ -320,13 +326,14 @@ document.querySelectorAll('form[data-guard]').forEach((form) => {
         const [jobs, st] = await Promise.all([getJson('/api/jobs'), getJson('/api/status')]);
         const list = jobs || [];
         const shown = list.filter((j) => !seenDone.has(j.id));
-        const jobRows = shown.map((j) => {
+        const jobRows = shown.map((j, i) => {
             const active = j.status === 'RUNNING' || j.status === 'QUEUED';
             const cls = j.status === 'FAILED' ? 'bad' : (active ? 'run' : 'ok');
             const bar = active && j.total > 0 ? '<div class="jobbar"><div style="width:' + j.percent + '%"></div></div>' : '';
             const state = j.status === 'QUEUED' ? '대기 중' : (active ? '진행 중' : (j.status === 'FAILED' ? '실패' : '완료'));
             const link = !active && j.resultUrl ? ' <a style="margin-left:8px" href="' + esc(j.resultUrl) + '">결과 보기</a>' : '';
-            const close = active ? '' : ' <button type="button" class="link small" style="margin-left:8px" data-dismiss="' + j.id + '">닫기</button>';
+            const close = active ? '' : ' <button type="button" class="link small" style="margin-left:8px" data-dismiss="' + j.id + '" aria-label="' + esc(j.label) +
+                ' 알림 닫기 (' + (i + 1) + '번째)">닫기</button>';
             return '<div class="job ' + cls + '"><b>' + esc(j.label) + '</b> · ' + state +
                 (j.total > 0 && active ? ' (' + j.done + '/' + j.total + ')' : '') +
                 ' <span class="muted">' + esc(j.message) + '</span>' + link + close + bar + '</div>';

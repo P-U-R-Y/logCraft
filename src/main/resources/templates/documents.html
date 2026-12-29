@@ -64,12 +64,12 @@
         </form>
         <table th:unless="${#lists.isEmpty(types.?[custom()])}" class="stack">
             <tr><th>이름</th><th>작성 지시</th><th>독자</th><th></th></tr>
-            <tr th:each="t : ${types.?[custom()]}">
+            <tr th:each="t, st : ${types.?[custom()]}">
                 <td class="main" th:text="${t.label()}"></td>
                 <td class="small" style="white-space:pre-wrap" th:text="${t.instruction()}"></td>
                 <td class="small" th:text="${t.external()} ? '회사 밖' : '조직 안'"></td>
                 <td><form method="post" th:action="@{/documents/templates/{id}/delete(id=${t.templateId()})}" data-confirm="이 문서 종류를 지울까요? 이미 만든 문서는 남습니다.">
-                    <button type="submit" class="small">삭제</button></form></td>
+                    <button type="submit" class="small" th:attr="aria-label=${t.label()} + ' 문서 종류 삭제 (' + ${st.count} + '번째)'">삭제</button></form></td>
             </tr>
         </table>
         <form method="post" action="/documents/templates" style="margin-top:12px" th:classappend="${draft} ? 'highlight'">
