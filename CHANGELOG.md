@@ -3,6 +3,11 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [Semantic Versioning](https://semver.org/lang/ko/)을 따릅니다.
 프롬프트 변경은 별도로 `prompt/<이름>/v<N>` 태그를 붙입니다 ([docs/PROMPTS.md](docs/PROMPTS.md)).
 
+## [1.17.2] - 2026-12-29 — 어느 규칙을 지우는지
+
+### 고친 점
+- 설정 화면의 정제 규칙마다 있는 '삭제' 버튼을 화면 읽기 프로그램이 모두 똑같이 읽던 문제. 찾을 말과 바꿀 말을 함께 읽어 어느 규칙을 지우는 버튼인지 알 수 있다
+
 ## [1.17.1] - 2026-12-29 — 더 많은 PC 에서 켜지게
 
 ### 고친 점

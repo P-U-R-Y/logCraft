@@ -378,6 +378,24 @@ class WebFlowTest {
             okFlash(form("/settings/masks/" + id + "/delete"), "/settings", "지웠습니다");
         }
 
+        /** 찾을 말이 같은 규칙도 저장되므로 바꿀 말과 정규식 여부까지 읽어야 구별된다 */
+        @Test
+        void maskRuleDeleteButtonsSayWhichRule() throws Exception {
+            String[][] added = {{"감마", "사내 도구", "false"}, {"감마", "고객사 도구", "false"}, {"감마", "사내 도구", "true"}, {"델타 \"A&B\"", "", "false"}};
+            for (String[] r : added) {
+                okFlash(form("/settings/masks", "pattern", r[0], "replacement", r[1], "isRegex", r[2]), "/settings#masks", "추가했습니다");
+            }
+            try {
+                for (String name : List.of("감마 규칙 삭제 (바꿀 말: 사내 도구)", "감마 규칙 삭제 (바꿀 말: 고객사 도구)",
+                        "감마 정규식 규칙 삭제 (바꿀 말: 사내 도구)", "델타 &quot;A&amp;B&quot; 규칙 삭제 (바꿀 말: 없음)")) {
+                    mvc.perform(get("/settings")).andExpect(content().string(containsString("aria-label=\"" + name + "\">삭제</button>")));
+                }
+            } finally {
+                settings.maskRules().stream().filter(r -> r.pattern.equals("감마") || r.pattern.startsWith("델타"))
+                        .forEach(r -> settings.removeMaskRule(r.id));
+            }
+        }
+
         @Test
         void brokenMaskRuleIsRejectedAndStopsExport() throws Exception {
             // 화면에서는 저장되지 않는다
