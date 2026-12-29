@@ -1,0 +1,22 @@
+{
+  "base": "main",
+  "checks": [
+    "build (ubuntu-latest)",
+    "build (windows-latest)",
+    "e2e (ubuntu-latest)",
+    "package (windows-latest)"
+  ],
+  "merge": true,
+  "review": {
+    "model": "",
+    "effort": ""
+  },
+  "stopPaths": [
+    ".claude/",
+    ".github/",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "migration/",
+    "migrations/"
+  ]
+}
