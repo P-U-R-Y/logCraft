@@ -1,6 +1,7 @@
 package dev.logcraft.config;
 
 import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.util.ContextInitializer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -34,11 +35,14 @@ class FrozenConsoleTest {
     final LoggingSystem logging = LoggingSystem.get(getClass().getClassLoader());
 
     @AfterEach
-    void restore() {
+    void restore() throws Exception {
         released.countDown();
         System.setOut(original);
-        ((LoggerContext) LoggerFactory.getILoggerFactory()).reset();   // 로그 파일을 닫는다 (Windows 는 열린 파일을 지우지 못한다)
         System.clearProperty("LOG_FILE");
+        logging.cleanUp();
+        LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+        context.reset();                               // 로그 파일을 닫는다 (Windows 는 열린 파일을 지우지 못한다)
+        new ContextInitializer(context).autoConfig();  // 처음 설정으로. reset 만 하면 DEBUG 가 켜진 채 다음 시험으로 넘어간다
     }
 
     @Test
