@@ -14,7 +14,6 @@ import org.eclipse.jgit.patch.FileHeader;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevSort;
 import org.eclipse.jgit.revwalk.RevWalk;
-import org.eclipse.jgit.revwalk.filter.CommitTimeRevFilter;
 import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
 import org.eclipse.jgit.treewalk.AbstractTreeIterator;
 import org.eclipse.jgit.treewalk.CanonicalTreeParser;
@@ -125,15 +124,17 @@ public class GitScanner {
         }
     }
 
-    public record ScanResult(List<CommitLog> newCommits, Set<String> reachable, Set<String> superseded, String head) {}
+    /** @param shared 다른 저장소에 이미 기록돼 새로 넣지 않은 커밋 수 */
+    public record ScanResult(List<CommitLog> newCommits, Set<String> reachable, Set<String> superseded, String head, int shared) {}
 
     /**
      * 모든 로컬 브랜치와 원격 추적 브랜치를 훑어 본인 커밋을 찾는다.
      *
      * @param known 이미 DB에 있는 커밋 (hash → 커밋 시각)
      */
+    /** @param elsewhere 다른 저장소에 이미 기록된 커밋 (같은 저장소를 두 폴더에 받아 둔 경우). 여기서는 새로 넣지 않는다 */
     public ScanResult scan(long repoId, String path, Set<String> authorEmails, LocalDate backfillFrom,
-                           Map<String, OffsetDateTime> known) throws IOException {
+                           Map<String, OffsetDateTime> known, Set<String> elsewhere) throws IOException {
         try (Repository repo = open(path); RevWalk walk = new RevWalk(repo)) {
             List<Ref> heads = repo.getRefDatabase().getRefsByPrefix(Constants.R_HEADS);
             List<Ref> remotes = repo.getRefDatabase().getRefsByPrefix(Constants.R_REMOTES);
@@ -144,27 +145,31 @@ public class GitScanner {
             }
             Ref headRef = repo.exactRef(Constants.HEAD);
             String head = headRef != null && headRef.getObjectId() != null ? headRef.getObjectId().name() : null;
-            if (tips.isEmpty()) return new ScanResult(List.of(), Set.of(), Set.of(), head);
+            if (tips.isEmpty()) return new ScanResult(List.of(), Set.of(), Set.of(), head, 0);
 
             Map<String, String> branchOf = branchAttribution(repo, heads, known.keySet());
 
             walk.sort(RevSort.COMMIT_TIME_DESC);
             for (RevCommit t : tips) walk.markStart(t);
-            if (backfillFrom != null) {
-                walk.setRevFilter(CommitTimeRevFilter.after(
-                        Date.from(backfillFrom.atStartOfDay(ZoneId.systemDefault()).toInstant())));
-            }
+            // CommitTimeRevFilter 는 기준보다 이른 커밋을 만나면 거기서 끝낸다. 시계가 틀린 PC 의 커밋 하나 뒤에
+            // 정상 커밋이 숨어 통째로 빠지므로, 끝까지 보면서 이른 것만 넘긴다 (6만 커밋에 1초 안쪽)
+            long since = backfillFrom == null ? Long.MIN_VALUE : backfillFrom.atStartOfDay(ZoneId.systemDefault()).toEpochSecond();
+            int shared = 0;
 
             Set<String> reachable = new HashSet<>();
             List<CommitLog> found = new ArrayList<>();
             for (RevCommit c : walk) {
-                if (c.getParentCount() > 1) continue; // 머지 커밋 제외
+                if (c.getParentCount() > 1 || c.getCommitTime() < since) continue; // 머지 커밋 제외
                 PersonIdent author = c.getAuthorIdent();
                 String email = author.getEmailAddress() == null ? "" : author.getEmailAddress().toLowerCase(Locale.ROOT);
                 if (!authorEmails.contains(email)) continue;
                 String hash = c.getName();
                 reachable.add(hash);
                 if (known.containsKey(hash)) continue;
+                if (elsewhere.contains(hash)) {
+                    shared++;
+                    continue;
+                }
 
                 CommitLog log = new CommitLog();
                 log.hash = hash;
@@ -180,7 +185,7 @@ public class GitScanner {
             walk.reset();
 
             Set<String> superseded = findSuperseded(repo, tips, known, reachable, backfillFrom);
-            return new ScanResult(found, reachable, superseded, head);
+            return new ScanResult(found, reachable, superseded, head, shared);
         }
     }
 

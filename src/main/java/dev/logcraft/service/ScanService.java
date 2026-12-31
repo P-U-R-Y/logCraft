@@ -88,7 +88,8 @@ public class ScanService {
             Map<String, OffsetDateTime> known = new HashMap<>();
             for (CommitLog c : commits.liveCommits(repoId)) known.put(c.hash, c.committedAt);
 
-            GitScanner.ScanResult r = scanner.scan(repoId, repo.localPath, emails, repo.backfillFrom, known);
+            GitScanner.ScanResult r = scanner.scan(repoId, repo.localPath, emails, repo.backfillFrom, known,
+                    commits.recordedElsewhere(repoId));
             int added = 0, skipped = 0;
             for (CommitLog c : r.newCommits()) {
                 added += commits.revive(c) > 0 ? 1 : commits.insertIgnore(c);
@@ -96,7 +97,8 @@ public class ScanService {
             }
             replacement.apply(repoId, r.superseded());
             repos.markScanned(repoId, r.head());
-            String msg = "새 커밋 " + added + "개 (분석 제외 " + skipped + "개), 대체됨 " + r.superseded().size() + "개";
+            String msg = "새 커밋 " + added + "개 (분석 제외 " + skipped + "개), 대체됨 " + r.superseded().size() + "개"
+                    + (r.shared() > 0 ? ", 다른 저장소에 이미 있는 커밋 " + r.shared() + "개" : "");
             log.info("scan {}: {}", repo.name, msg);
             problems.remove(repoId);
             return new ScanSummary(repo.name, added, skipped, r.superseded().size(), msg);
