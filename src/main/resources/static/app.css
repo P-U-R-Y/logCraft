@@ -141,6 +141,7 @@ pre { white-space: pre-wrap; background: var(--sunken); padding: 10px; border-ra
 .scroll-x { overflow-x: auto; }
 .sources { padding-left: 18px; }
 .doc .ref { color: var(--quiet); font-size: .88em; }
+.doc .ref a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 .doc h1 { font-size: 20px; }
 .doc h2 { font-size: 16px; margin-top: 20px; }
 .doc table td, .doc table th { border: 1px solid var(--line); }

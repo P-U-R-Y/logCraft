@@ -41,13 +41,16 @@ class MarkdownSafetyTest {
     /** 제출할 때 빼야 하는 근거 번호만 표시하고, 비슷하게 생긴 다른 괄호는 두어야 한다 */
     @Test
     void sourceNumbersAreMarkedInAnyLanguage() {
-        String html = md.document("- 연동 (근거: W12, W15)\n- API (Source: W3)\n- 連携 (根拠：W7、W8)\n\n| 항목 | 현황 |\n|---|---|\n| 이관 | 진행 중 (근거: W9) |");
+        String html = md.document("- 연동 (근거: W12, W15)\n- API (Source: W3)\n- 連携 (根拠：W7、W8)\n\n| 항목 | 현황 |\n|---|---|\n| 이관 | 진행 중 (근거: W9) |", id -> null);
         assertEquals(4, html.split("<span class=\"ref\">", -1).length - 1, html);
         assertTrue(html.contains("연동<span class=\"ref\"> (근거: W12, W15)</span>"), html);
-        String other = md.document("WAS (포트: 8080), 심각도 (CVE-2026-1: 높음), (W12), W12 배포, <b>(근거: W1)</b>");
+        String other = md.document("WAS (포트: 8080), 심각도 (CVE-2026-1: 높음), (W12), W12 배포, <b>(근거: W1)</b>", id -> null);
         assertEquals(1, other.split("class=\"ref\"", -1).length - 1, other);
         assertTrue(other.contains("&lt;b&gt;"), other);
-        assertEquals("", md.document(null));
+        assertEquals("", md.document(null, id -> null));
+        // 있는 작업만 링크하고, 작업 내용은 글로만 넣는다
+        String linked = md.document("연동 (근거: W1, W2)", id -> id == 1 ? "제목 \"><script>x</script>" : null);
+        assertTrue(linked.contains("<a href=\"/work-items/1\" title=\"제목 &quot;&gt;&lt;script&gt;x&lt;/script&gt;\">W1</a>, W2)"), linked);
     }
 
     @Test

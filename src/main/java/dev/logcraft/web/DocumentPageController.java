@@ -17,6 +17,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /** 문서 화면: 만들기(백그라운드), 문서 종류, 보기·고치기, 다른 언어로 옮기기 */
 @Controller
@@ -110,16 +112,25 @@ public class DocumentPageController {
     public String document(@PathVariable long id, Model m) {
         Document d = documents.require(id);
         m.addAttribute("d", d);
-        m.addAttribute("html", md.document(d.contentMd));
         m.addAttribute("roleLabel", DocType.focusLabel(d.targetRole));
         m.addAttribute("languages", Document.LANGUAGES);
         List<WorkItem> sources = documents.sources(id);
         m.addAttribute("sources", sources);
+        Map<Long, String> hints = sources.stream().collect(Collectors.toMap(w -> w.id, DocumentPageController::hint, (a, b) -> a));
+        m.addAttribute("html", md.document(d.contentMd, hints::get));
         m.addAttribute("cov", documents.coverage(d));
         m.addAttribute("draftSources", sources.stream().filter(w -> !w.isConfirmed()).count());
         m.addAttribute("exportConfigured", cfg.exportConfigured());
         m.addAttribute("page", "docs");
         return "document";
+    }
+
+    /** 근거 번호에 올려 두면 보일 내용: 문장과 견줄 수 있게 무엇을 했고 어떻게 됐는지 */
+    private static String hint(WorkItem w) {
+        StringBuilder sb = new StringBuilder(w.title);
+        if (w.solution != null) sb.append("\n한 일: ").append(w.solution);
+        if (w.result != null) sb.append("\n결과: ").append(w.result);
+        return sb.length() > 500 ? sb.substring(0, 500) + "…" : sb.toString();
     }
 
     @PostMapping("/documents/{id}")

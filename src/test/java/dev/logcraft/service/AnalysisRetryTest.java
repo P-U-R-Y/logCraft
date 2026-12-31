@@ -128,6 +128,18 @@ class AnalysisRetryTest {
         assertThat(c.resumeValue).isEqualTo(expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({"lib/driver-42.7.15.jar, 하", "gradle/wrapper/gradle-wrapper.jar, 대상 아님", "src/App.java, 대상 아님"})
+    void 라이브러리_파일을_바꾼_커밋은_이유가_없어도_남긴다(String path, String expected) {
+        failure = null;
+        answer = "{\"summary\":\"요약\",\"type\":\"설정\",\"resume_value\":\"대상 아님\"}";
+        CommitLog c = commit("c4");
+        c.files = "[{\"path\":\"" + path + "\",\"insertions\":0}]";
+        when(commits.findPending(anyInt(), anyInt())).thenReturn(List.of(c));
+        analysis.processPending();
+        assertThat(c.resumeValue).isEqualTo(expected);
+    }
+
     @Test
     void 기다리면_풀리지_않는_오류는_예전처럼_실패로_남긴다() {
         failure = "claude 오류: Prompt is too long";

@@ -6,9 +6,11 @@ import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
 import org.commonmark.renderer.html.UrlSanitizer;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.HtmlUtils;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.LongFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -32,9 +34,18 @@ public class Markdown {
     /** (근거: W12, W15), (Source: W12) — 어느 언어든 괄호 안이 '짧은 말: W번호들' 인 것 */
     private static final Pattern REF = Pattern.compile("\\s*\\([^()<>:：]{1,12}[:：]\\s*W\\d+(?:\\s*[,、]\\s*W\\d+)*\\)");
 
-    /** 문서 본문: 근거 번호를 따로 표시해, 인쇄하거나 제출용으로 복사할 때 뺄 수 있게 한다 */
-    public String document(String markdown) {
-        return REF.matcher(html(markdown)).replaceAll(m -> "<span class=\"ref\">" + Matcher.quoteReplacement(m.group()) + "</span>");
+    private static final Pattern WORK = Pattern.compile("W(\\d{1,9})");
+
+    /**
+     * 문서 본문: 근거 번호를 따로 표시해, 인쇄하거나 제출용으로 복사할 때 뺄 수 있게 한다.
+     * 번호를 누르면 그 작업으로 가고, 올려 두면 내용이 보인다 (문장이 사실인지 그 자리에서 확인하게).
+     * @param hint 작업 번호 → 보여 줄 내용. 지워진 작업이면 null (링크하지 않는다)
+     */
+    public String document(String markdown, LongFunction<String> hint) {
+        return REF.matcher(html(markdown)).replaceAll(m -> Matcher.quoteReplacement("<span class=\"ref\">" + WORK.matcher(m.group()).replaceAll(w -> {
+            String h = hint.apply(Long.parseLong(w.group(1)));
+            return Matcher.quoteReplacement(h == null ? w.group() : "<a href=\"/work-items/" + w.group(1) + "\" title=\"" + HtmlUtils.htmlEscape(h) + "\">" + w.group() + "</a>");
+        }) + "</span>"));
     }
 
     /**

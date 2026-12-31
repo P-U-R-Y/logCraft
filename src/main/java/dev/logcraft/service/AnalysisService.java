@@ -175,6 +175,8 @@ public class AnalysisService {
             c.techTags = arrayOrEmpty(j.get("tech"));
             // 버전만 올린 것처럼 보여도 취약점 조치는 꼭 남긴다. AI 의 판단에만 맡기지 않는다
             if ("대상 아님".equals(c.resumeValue) && SECURITY_FIX.matcher(c.message).find()) c.resumeValue = "중";
+            // 라이브러리 파일을 바꾼 것도: 이유를 적지 않은 커밋이라 AI 가 버리면, 같은 조치를 한 다른 프로젝트만 보고서에 남는다
+            if ("대상 아님".equals(c.resumeValue) && c.files != null && LIBRARY_FILE.matcher(c.files).find()) c.resumeValue = "하";
             boolean notTarget = "대상 아님".equals(c.resumeValue);
             c.missing = notTarget ? "[]" : arrayOrEmpty(j.get("missing"));
             c.draft = notTarget ? null : JsonExtractor.textOrNull(j, "draft");
@@ -206,6 +208,9 @@ public class AnalysisService {
 
     /** 커밋 메시지에 보안 취약점 조치라고 적혀 있는지 */
     private static final Pattern SECURITY_FIX = Pattern.compile("(?i)\\bCVE-\\d{4}-\\d{4,}|취약점|vulnerabilit(?:y|ies)|보안 ?패치|security (?:patch|fix)");
+
+    /** 바뀐 파일에 라이브러리(jar)가 있는지. 빌드 도구가 쓰는 wrapper 는 뺀다. V11 과 같은 기준 */
+    private static final Pattern LIBRARY_FILE = Pattern.compile("(?i)(?<!-wrapper)\\.jar\"");
 
     private String buildInput(Repo repo, CommitLog c, String diff) throws Exception {
         StringBuilder sb = new StringBuilder();

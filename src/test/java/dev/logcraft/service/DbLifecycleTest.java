@@ -128,6 +128,25 @@ class DbLifecycleTest {
     }
 
     @Test
+    void 라이브러리를_바꾼_커밋은_다시_분석하지_않고_살린다(@TempDir Path tmp) {
+        DriverManagerDataSource ds = ds(tmp.resolve("db").resolve("logcraft"));
+        flyway(ds, "10").migrate();
+        JdbcTemplate jdbc = new JdbcTemplate(ds);
+        jdbc.update("INSERT INTO repository (id, name, local_path, export_name) VALUES (1, 'shop', '/w/shop', 'shop')");
+        String c = "INSERT INTO commit_log (hash, repository_id, committed_at, message, files, summary, summary_status, resume_value) VALUES (?, 1, DATEADD(MONTH, ?, CURRENT_TIMESTAMP), 'm', ?, '요약', 'DONE', ?)";
+        jdbc.update(c, "driver", -1, "[{\"path\":\"lib/Driver-42.7.15.JAR\",\"insertions\":0}]", "대상 아님");
+        jdbc.update(c, "old", -14, "[{\"path\":\"lib/a.jar\"}]", "대상 아님");
+        jdbc.update(c, "wrapper", -1, "[{\"path\":\"gradle/wrapper/gradle-wrapper.jar\"}]", "대상 아님");
+        jdbc.update(c, "code", -1, "[{\"path\":\"a.jar.java\"}]", "대상 아님");
+        jdbc.update(c, "top", -1, "[{\"path\":\"lib/a.jar\"}]", "상");
+
+        flyway(ds, null).migrate();
+        assertThat(jdbc.queryForList("SELECT hash || ':' || resume_value || ':' || summary_status FROM commit_log ORDER BY hash", String.class))
+                .containsExactly("code:대상 아님:DONE", "driver:하:DONE", "old:대상 아님:DONE", "top:상:DONE", "wrapper:대상 아님:DONE");
+        close(jdbc);
+    }
+
+    @Test
     void 한_번도_내보내지_않았으면_모두_꺼져_있다(@TempDir Path tmp) {
         DriverManagerDataSource ds = ds(tmp.resolve("db").resolve("logcraft"));
         flyway(ds, "5").migrate();
