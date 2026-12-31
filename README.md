@@ -2,7 +2,7 @@
 
 **커밋에서 업무 기록을 만드는 로컬 도구.** 커밋할 때마다 바뀐 내용을 LLM으로 분석해 작업 단위로 정리하고, 필요할 때 보고·성과 정리·회고 같은 문서로 만들어 줍니다.
 
-[![CI](https://github.com/P-U-R-Y/logCraft/actions/workflows/ci.yml/badge.svg)](https://github.com/P-U-R-Y/logCraft/actions/workflows/ci.yml)
+[![CI](https://github.com/fyrberne/logCraft/actions/workflows/ci.yml/badge.svg)](https://github.com/fyrberne/logCraft/actions/workflows/ci.yml)
 ![Java 17](https://img.shields.io/badge/Java-17-007396)
 ![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F)
 ![Windows · macOS · Linux](https://img.shields.io/badge/OS-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555)
@@ -26,12 +26,12 @@
 
 준비물은 **Java 17 이상**, **Git**, 그리고 LLM 하나(로그인된 [Claude Code](https://docs.claude.com/en/docs/claude-code/overview)·[Codex CLI](https://github.com/openai/codex), Anthropic API 키, 로컬 Ollama 중 하나)입니다.
 
-**받아서 바로 쓰기 (빌드 없음):** [Releases](https://github.com/P-U-R-Y/logCraft/releases/latest)에서 `logcraft-<버전>.zip` 을 받아 풀고, Windows는 `.\run.bat`, macOS·Linux는 `./run.sh` 로 실행합니다. JDK가 아닌 Java 17 실행 환경(JRE)만 있어도 됩니다. 받은 파일은 함께 올린 `SHA256SUMS.txt` 와 비교할 수 있습니다 (`Get-FileHash logcraft-<버전>.zip` / `sha256sum -c SHA256SUMS.txt`).
+**받아서 바로 쓰기 (빌드 없음):** [Releases](https://github.com/fyrberne/logCraft/releases/latest)에서 `logcraft-<버전>.zip` 을 받아 풀고, Windows는 `.\run.bat`, macOS·Linux는 `./run.sh` 로 실행합니다. JDK가 아닌 Java 17 실행 환경(JRE)만 있어도 됩니다. 받은 파일은 함께 올린 `SHA256SUMS.txt` 와 비교할 수 있습니다 (`Get-FileHash logcraft-<버전>.zip` / `sha256sum -c SHA256SUMS.txt`).
 
 **소스에서 실행:**
 
 ```bash
-git clone https://github.com/P-U-R-Y/logCraft.git
+git clone https://github.com/fyrberne/logCraft.git
 cd logCraft
 ```
 
@@ -235,7 +235,7 @@ python scripts/capture_screenshots.py
 
 - 컨트롤러는 요청과 화면만 맡고 규칙·DB 접근은 서비스가 맡는 등, 계층 규칙과 주요 설계 결정은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 있습니다.
 - 프롬프트는 버전을 붙여 관리하고, 커밋 분석 프롬프트가 바뀌면 예전 분석만 골라 다시 돌릴 수 있습니다 → [docs/PROMPTS.md](docs/PROMPTS.md)
-- Claude Code 와 Codex 가 함께 읽는 작업 규칙은 [AGENTS.md](AGENTS.md)에 있습니다. Claude Code 에 [devcycle 플러그인](https://github.com/P-U-R-Y/devcycle)을 설치하고 `/devcycle:run <할 일>` 을 부르면 설계 → Codex 반박 → 구현·확인 → Codex 검토·수정까지 진행하고, push 를 허락하면 PR 을 만들어 CI 가 모두 통과한 뒤 합칩니다(작업 규칙·CI 설정·DB 마이그레이션을 고친 PR 은 합치지 않고 멈춥니다). 데이터나 보안에 닿는 변경은 중간에 멈추고 묻습니다. 진행 상황은 `.work/progress.log` 에 남습니다 (Codex CLI, 로그인된 GitHub CLI 필요).
+- Claude Code 와 Codex 가 함께 읽는 작업 규칙은 [AGENTS.md](AGENTS.md)에 있습니다. Claude Code 에 [devcycle 플러그인](https://github.com/fyrberne/devcycle)을 설치하고 `/devcycle:run <할 일>` 을 부르면 설계 → Codex 반박 → 구현·확인 → Codex 검토·수정까지 진행하고, push 를 허락하면 PR 을 만들어 CI 가 모두 통과한 뒤 합칩니다(작업 규칙·CI 설정·DB 마이그레이션을 고친 PR 은 합치지 않고 멈춥니다). 데이터나 보안에 닿는 변경은 중간에 멈추고 묻습니다. 진행 상황은 `.work/progress.log` 에 남습니다 (Codex CLI, 로그인된 GitHub CLI 필요).
 - push·PR마다 Windows·Ubuntu에서 빌드와 테스트를 돌리고(Ubuntu 는 SpotBugs 정적 분석까지: `./mvnw verify -Pstatic-analysis`), 릴리스와 같은 zip 을 만들어 Ubuntu 는 `run.sh` 로 브라우저 점검을, Windows 는 `run.bat` 으로 실제로 켜지는지 확인합니다. 변경 이력은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
 - **릴리스:** `pom.xml` 의 버전과 CHANGELOG 항목을 올려 main 에 합친 뒤 `v<버전>` 태그를 push 하면, Actions 가 그 커밋으로 전체 테스트를 다시 돌리고 zip·`SHA256SUMS.txt`·릴리스 노트(CHANGELOG 의 그 항목)를 올립니다. 태그와 pom 버전이 다르거나 CHANGELOG 항목이 없거나 main 에 없는 커밋이면 멈춥니다 (`python scripts/release.py check v<버전>` 으로 미리 확인).
 
