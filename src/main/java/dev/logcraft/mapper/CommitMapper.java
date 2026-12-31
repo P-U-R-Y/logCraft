@@ -8,33 +8,35 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Mapper
 public interface CommitMapper {
 
     /**
      * 새 커밋 등록 ('대체됨'으로 남아 있던 해시는 revive 로 먼저 되살린다).
-     * 스캔은 이미 살아 있는 커밋을 넘기지 않으므로 분석 결과를 덮어쓰지 않는다.
+     * 이미 있는 해시는 어떤 경우에도 건드리지 않는다: 분석 결과와 작업 연결은 다시 만들 수 없다.
      */
     @Insert("""
-            MERGE INTO commit_log
+            MERGE INTO commit_log t USING (SELECT CAST(#{hash} AS VARCHAR(64)) AS hash) s ON t.hash = s.hash
+            WHEN NOT MATCHED THEN INSERT
                 (hash, repository_id, committed_at, author_email, branch, message,
-                 files, insertions, deletions, summary_status, retry_count, error_message, work_item_id, git_created_at)
-            KEY (hash)
+                 files, insertions, deletions, summary_status, git_created_at)
             VALUES (#{hash}, #{repositoryId}, #{committedAt}, #{authorEmail}, #{branch}, #{message},
-                    #{files}, #{insertions}, #{deletions}, #{summaryStatus}, 0, NULL, NULL, #{gitCreatedAt})
+                    #{files}, #{insertions}, #{deletions}, #{summaryStatus}, #{gitCreatedAt})
             """)
     int insertIgnore(CommitLog c);
 
     /**
      * '대체됨'이던 커밋이 다시 나타나면(브랜치를 되살림, rebase 취소) 되살린다.
-     * 분석 결과와 작업 연결을 그대로 써서 LLM 을 다시 부르지 않는다. @return 되살렸으면 1
+     * 분석 결과와 작업 연결을 그대로 써서 LLM 을 다시 부르지 않는다. 다른 저장소에서 사라진 커밋이 여기에는
+     * 남아 있으면 이 저장소로 옮겨 온다 (그쪽 작업에 묶여 있으면 그대로 둔다). @return 되살렸으면 1
      */
     @Update("""
             UPDATE commit_log
                SET summary_status = CASE WHEN analyzed_at IS NOT NULL THEN 'DONE' ELSE #{summaryStatus} END,
-                   retry_count = 0, error_message = NULL, branch = #{branch}
-             WHERE hash = #{hash} AND repository_id = #{repositoryId} AND summary_status = 'SUPERSEDED'
+                   retry_count = 0, error_message = NULL, branch = #{branch}, repository_id = #{repositoryId}
+             WHERE hash = #{hash} AND summary_status = 'SUPERSEDED' AND (repository_id = #{repositoryId} OR work_item_id IS NULL)
             """)
     int revive(CommitLog c);
 
@@ -62,6 +64,16 @@ public interface CommitMapper {
 
     @Select("SELECT hash, committed_at FROM commit_log WHERE repository_id = #{repoId} AND summary_status <> 'SUPERSEDED'")
     List<CommitLog> liveCommits(long repoId);
+
+    /**
+     * 다른 저장소의 기록으로 둘 커밋. 같은 저장소를 두 폴더에 받아 둘 다 등록하면 같은 해시가 양쪽에 있는데,
+     * 먼저 기록한 쪽에 둔다 (서로 가져오면 스캔할 때마다 작업 연결이 끊기고 다시 분석한다)
+     */
+    @Select("""
+            SELECT hash FROM commit_log
+             WHERE repository_id <> #{repoId} AND (summary_status <> 'SUPERSEDED' OR work_item_id IS NOT NULL)
+            """)
+    Set<String> recordedElsewhere(long repoId);
 
     /** 작업 연결은 그대로 둔다 (이을지 끊을지는 CommitReplacement 가 정한다) */
     @Update("""
@@ -184,7 +196,7 @@ public interface CommitMapper {
               JOIN repository r ON r.id = c.repository_id
               LEFT JOIN work_item w ON w.id = c.work_item_id
             """ + SEARCH_WHERE + """
-             ORDER BY c.committed_at DESC
+             ORDER BY c.committed_at DESC, c.hash
              LIMIT #{limit} OFFSET #{offset}
             </script>
             """)
