@@ -110,11 +110,12 @@ public class DocumentPageController {
     public String document(@PathVariable long id, Model m) {
         Document d = documents.require(id);
         m.addAttribute("d", d);
-        m.addAttribute("html", md.html(d.contentMd));
+        m.addAttribute("html", md.document(d.contentMd));
         m.addAttribute("roleLabel", DocType.focusLabel(d.targetRole));
         m.addAttribute("languages", Document.LANGUAGES);
         List<WorkItem> sources = documents.sources(id);
         m.addAttribute("sources", sources);
+        m.addAttribute("cov", documents.coverage(d));
         m.addAttribute("draftSources", sources.stream().filter(w -> !w.isConfirmed()).count());
         m.addAttribute("exportConfigured", cfg.exportConfigured());
         m.addAttribute("page", "docs");

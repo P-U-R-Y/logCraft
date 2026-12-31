@@ -9,6 +9,8 @@ import dev.logcraft.llm.LlmException;
 import dev.logcraft.llm.LlmRouter;
 import dev.logcraft.llm.LlmTask;
 import dev.logcraft.mapper.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +24,9 @@ import java.util.regex.Pattern;
 @Service
 public class DocumentService {
 
-    private static final Pattern WORK_REF = Pattern.compile("W(\\d+)");
+    private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
+    /** 뒤의 숫자가 너무 길면 작업 번호가 아니다 */
+    private static final Pattern WORK_REF = Pattern.compile("(?<![A-Za-z0-9])W(\\d{1,9})(?!\\d)");
 
     private final WorkItemMapper items;
     private final CommitMapper commits;
@@ -93,22 +97,39 @@ public class DocumentService {
         d.periodFrom = from;
         d.periodTo = to;
         d.contentMd = res.text().strip();
+        Set<Long> cited = citedIn(d.contentMd, ws);
+        // 업무 보고는 한 일이 모두 있어야 한다. AI 가 빠뜨린 작업은 제목만이라도 별첨(맨 끝)에 덧붙인다
+        List<WorkItem> left = ws.stream().filter(w -> !cited.contains(w.id)).toList();
+        if (DocType.REPORT.equals(kind.code()) && "ko".equals(code) && !cited.isEmpty() && !left.isEmpty()) {
+            StringBuilder rest = new StringBuilder("\n\n### 그 밖의 작업\n");
+            for (WorkItem w : left) {
+                rest.append("- ").append(w.title).append(" (근거: W").append(w.id).append(")\n");
+                cited.add(w.id);
+            }
+            d.contentMd += rest.toString().stripTrailing();
+            log.info("문서에서 빠진 작업 {}개를 별첨에 덧붙였습니다", left.size());
+        }
         d.title = clipTitle(titleOf(d.contentMd, kind.label() + " " + (from == null ? "전체" : from + " ~ " + to)));
         d.model = res.model();
         d.promptVersion = Prompts.DOCUMENT.label();
         d.lang = code;
         docs.insert(d);
 
+        for (Long id : cited.isEmpty() ? ws.stream().map(w -> w.id).toList() : cited) docs.insertSource(d.id, id);
+        return d;
+    }
+
+    /** 본문에 근거로 나온 작업 (넘긴 작업 가운데서만) */
+    private static Set<Long> citedIn(String content, List<WorkItem> ws) {
         Set<Long> ids = new HashSet<>();
         for (WorkItem w : ws) ids.add(w.id);
         Set<Long> cited = new LinkedHashSet<>();
-        Matcher m = WORK_REF.matcher(d.contentMd);
+        Matcher m = WORK_REF.matcher(content);
         while (m.find()) {
             long id = Long.parseLong(m.group(1));
             if (ids.contains(id)) cited.add(id);
         }
-        for (Long id : cited.isEmpty() ? ids : cited) docs.insertSource(d.id, id);
-        return d;
+        return cited;
     }
 
     // ------------------------------------------------------------ 조회·저장
@@ -132,6 +153,24 @@ public class DocumentService {
             if (w != null) out.add(w);
         }
         return out;
+    }
+
+    /**
+     * 이 문서의 기간에 한 일 가운데 무엇이 들어가지 않았는지. AI 가 빠뜨려도 문장만 읽어서는 알 수 없으므로 세어서 보여 준다.
+     * @param total   기간 안의 작업 수
+     * @param omitted 문서에 근거로 나오지 않은 작업 (문서를 만든 뒤 생긴 작업도 포함)
+     */
+    public record Coverage(int total, List<WorkItem> omitted, LooseCommits loose) {
+        public int included() {
+            return total - omitted.size();
+        }
+    }
+
+    public Coverage coverage(Document d) {
+        Set<Long> used = new HashSet<>(docs.sourceIds(d.id));
+        List<WorkItem> all = items.findInPeriod(d.periodFrom, d.periodTo, false, false);
+        return new Coverage(all.size(), all.stream().filter(w -> !used.contains(w.id)).toList(),
+                commits.countLoose(d.periodFrom, d.periodTo));
     }
 
     /** 근거 작업 번호 (지워진 작업 번호도 그대로) */

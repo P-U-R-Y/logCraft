@@ -16,7 +16,8 @@
             </select>
             <button type="submit">번역본 만들기</button>
         </form>
-        <button type="button" data-copy="content" class="no-print">Markdown 복사</button>
+        <button type="button" data-copy-clean="doc-body" class="no-print primary" title="근거 번호(W12)를 빼고 제목·표 서식과 함께 복사합니다. Word·한글·메일에 붙여 넣으세요">제출용으로 복사</button>
+        <button type="button" data-copy="content" class="no-print" title="근거 번호까지 원문 그대로 복사합니다">Markdown 복사</button>
     </div>
     <p class="lead no-print">
         <span th:text="${d.typeLabel()}"></span> ·
@@ -28,7 +29,7 @@
 
     <div class="grid">
         <section>
-            <div class="card doc" th:lang="${d.lang ?: 'ko'}" th:utext="${html}"></div>
+            <div class="card doc" id="doc-body" th:lang="${d.lang ?: 'ko'}" th:utext="${html}"></div>
             <div class="card no-print">
                 <details>
                     <summary>직접 고치기</summary>
@@ -42,6 +43,23 @@
             </div>
         </section>
         <aside class="no-print">
+            <div class="card" id="coverage">
+                <h2>빠진 일 확인</h2>
+                <p class="small" th:if="${cov.total() > 0 and #lists.isEmpty(cov.omitted())}">이 기간의 작업 <b th:text="${cov.total()}"></b>개가 <b>모두</b> 문서에 있습니다.</p>
+                <th:block th:unless="${#lists.isEmpty(cov.omitted())}">
+                    <p class="small">이 기간의 작업 <b th:text="${cov.total()}"></b>개 중 <b th:text="${cov.included()}"></b>개가 문서에 있습니다.</p>
+                    <details>
+                        <summary class="small" th:text="'문서에 없는 작업 ' + ${#lists.size(cov.omitted())} + '개'"></summary>
+                        <ul class="sources">
+                            <li th:each="w : ${cov.omitted()}"><a th:href="@{/work-items/{id}(id=${w.id})}" th:text="'W' + ${w.id} + ' ' + ${w.title}"></a></li>
+                        </ul>
+                        <p class="muted small">'확정한 작업만'·'주요 성과만'으로 뺀 작업과, 문서를 만든 뒤 생긴 작업도 나옵니다.</p>
+                    </details>
+                </th:block>
+                <p class="small" th:if="${cov.loose().notAnalyzed > 0}">아직 분석하지 않은 커밋 <a th:href="@{/timeline(from=${d.periodFrom},to=${d.periodTo},status='PENDING')}" th:text="${cov.loose().notAnalyzed} + '개'"></a></p>
+                <p class="small" th:if="${cov.loose().notGrouped > 0}">작업으로 묶지 않은 커밋 <a href="/work-items" th:text="${cov.loose().notGrouped} + '개'"></a></p>
+                <p class="small muted" th:if="${cov.loose().minor > 0}">기록할 일이 아니라고 본 커밋 <a th:href="@{/timeline(from=${d.periodFrom},to=${d.periodTo},resumeValue='대상 아님')}" th:text="${cov.loose().minor} + '개'"></a> — 빠진 일이 없는지 한 번 훑어보세요.</p>
+            </div>
             <div class="card">
                 <h2>근거 작업</h2>
                 <p class="muted small">문장 끝의 (근거: W번호)가 아래 작업입니다. 각 문장을 직접 설명할 수 있는지 확인하세요.</p>

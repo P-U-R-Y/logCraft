@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -26,6 +27,14 @@ public class Markdown {
     public String html(String markdown) {
         if (markdown == null) return "";
         return renderer.render(parser.parse(markdown));
+    }
+
+    /** (근거: W12, W15), (Source: W12) — 어느 언어든 괄호 안이 '짧은 말: W번호들' 인 것 */
+    private static final Pattern REF = Pattern.compile("\\s*\\([^()<>:：]{1,12}[:：]\\s*W\\d+(?:\\s*[,、]\\s*W\\d+)*\\)");
+
+    /** 문서 본문: 근거 번호를 따로 표시해, 인쇄하거나 제출용으로 복사할 때 뺄 수 있게 한다 */
+    public String document(String markdown) {
+        return REF.matcher(html(markdown)).replaceAll(m -> "<span class=\"ref\">" + Matcher.quoteReplacement(m.group()) + "</span>");
     }
 
     /**

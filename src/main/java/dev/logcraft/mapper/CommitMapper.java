@@ -2,6 +2,7 @@ package dev.logcraft.mapper;
 
 import java.time.OffsetDateTime;
 import dev.logcraft.domain.CommitLog;
+import dev.logcraft.domain.LooseCommits;
 import org.apache.ibatis.annotations.*;
 
 import java.time.LocalDate;
@@ -265,4 +266,18 @@ public interface CommitMapper {
             """)
     List<CommitLog> findUngroupedInPeriod(@Param("from") LocalDate from, @Param("to") LocalDate to,
                                           @Param("limit") int limit);
+
+    /** 문서에 들어갈 수 없는 커밋이 왜 그런지 세어 본다 (작업에 묶인 커밋은 문서 쪽에서 센다) */
+    @Select("""
+            <script>
+            SELECT COALESCE(SUM(CASE WHEN c.summary_status IN ('PENDING', 'FAILED') THEN 1 ELSE 0 END), 0) AS not_analyzed,
+                   COALESCE(SUM(CASE WHEN c.summary_status = 'DONE' AND COALESCE(c.resume_value, '') &lt;&gt; '대상 아님' THEN 1 ELSE 0 END), 0) AS not_grouped,
+                   COALESCE(SUM(CASE WHEN c.summary_status = 'DONE' AND c.resume_value = '대상 아님' THEN 1 ELSE 0 END), 0) AS minor
+              FROM commit_log c
+             WHERE c.work_item_id IS NULL
+             <if test="from != null"> AND c.committed_at &gt;= #{from}</if>
+             <if test="to != null"> AND c.committed_at &lt; DATEADD(DAY, 1, CAST(#{to} AS DATE))</if>
+            </script>
+            """)
+    LooseCommits countLoose(@Param("from") LocalDate from, @Param("to") LocalDate to);
 }

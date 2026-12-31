@@ -140,6 +140,7 @@ pre { white-space: pre-wrap; background: var(--sunken); padding: 10px; border-ra
 .doc table { display: block; overflow-x: auto; overflow-wrap: break-word; } /* 문서의 표는 칸 수를 모르니 넘치면 그 안에서 민다 */
 .scroll-x { overflow-x: auto; }
 .sources { padding-left: 18px; }
+.doc .ref { color: var(--quiet); font-size: .88em; }
 .doc h1 { font-size: 20px; }
 .doc h2 { font-size: 16px; margin-top: 20px; }
 .doc table td, .doc table th { border: 1px solid var(--line); }
@@ -302,7 +303,7 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 @media print {
     :root, :root[data-theme] { color-scheme: light; }
     body { background: #fff; }
-    .topbar, .jobs, .flash, .no-print, button { display: none !important; }
+    .topbar, .jobs, .flash, .no-print, .doc .ref, button { display: none !important; } /* 근거 번호는 제출할 때 필요 없다 */
     main { max-width: none; padding: 0; }
     .grid { display: block; }
     .card { border: 0; padding: 0; }
