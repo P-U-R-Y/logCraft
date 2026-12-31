@@ -9,10 +9,6 @@ import dev.logcraft.domain.ExportLog;
 import dev.logcraft.mapper.SettingsMapper;
 import dev.logcraft.domain.Status;
 import dev.logcraft.config.AccessToken;
-import java.io.FileDescriptor;
-import java.io.FileOutputStream;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
 import dev.logcraft.config.AppProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +24,8 @@ import org.springframework.stereotype.Component;
 public class Jobs {
 
     private static final Logger log = LoggerFactory.getLogger(Jobs.class);
+    /** 실행 창에만 쓴다 (logback-spring.xml). 창에 바로 쓰면 창이 선택 상태일 때 시작이 멈춘다 */
+    private static final Logger console = LoggerFactory.getLogger("logcraft.console");
     private final ScanService scan;
     private final AnalysisService analysis;
     private final ExportService export;
@@ -73,8 +71,7 @@ public class Jobs {
         log.info(" 이 창을 닫으면 프로그램도 꺼집니다.");
         log.info("============================================================");
         // 토큰이 붙은 주소는 콘솔에만 (로그 파일에는 남기지 않는다). 처음 여는 브라우저는 이 주소로 쿠키를 받는다
-        // 콘솔 로그와 같은 UTF-8 로 쓴다 (System.out 은 PC 의 기본 인코딩이라 한글이 깨질 수 있다)
-        consoleUtf8(" 처음 여는 브라우저는 이 주소로: " + url + "/?" + AccessToken.PARAM + "=" + token.value());
+        console.info(" 처음 여는 브라우저는 이 주소로: {}/?{}={}", url, AccessToken.PARAM, token.value());
         if (openBrowser) browser.open(browser.oneTimeUrl());
         autoStart.refresh();
         int upgraded = repos.upgradeHooks();
@@ -83,13 +80,6 @@ public class Jobs {
         int revived = analysis.reviveEngineFailures();
         if (revived > 0) log.info("LLM 설정 문제로 실패했던 커밋 {}개를 다시 분석 대기로 돌렸습니다", revived);
         if (app.scan().scanOnStartup()) scan.scanAll();
-    }
-
-    /** 표준 출력을 UTF-8 로 (닫지 않는다: 닫으면 표준 출력 자체가 닫힌다) */
-    private static final PrintStream CONSOLE_UTF8 = new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8);
-
-    private static void consoleUtf8(String line) {
-        CONSOLE_UTF8.println(line);
     }
 
     /** 엔진을 직접 정한 적이 없으면, 이 PC 에 있는 AI 도구를 찾아 추천 설정을 적용한다 */

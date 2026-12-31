@@ -50,4 +50,22 @@ class CliProcessTest {
                 () -> RuntimeConfig.validateToolPath("co\u0000dex", "codex"));
         assertTrue(e.getMessage().contains("경로 형식"));
     }
+
+    /** 받는 쪽이 입력을 읽지 않으면 큰 입력은 파이프가 차서 막힌다. 그동안에도 시간 제한은 걸려야 한다 */
+    @Test
+    void timesOutEvenWhenTheInputIsNeverRead() {
+        List<String> sleeper = CliProcess.WINDOWS ? List.of("ping", "-n", "30", "127.0.0.1") : List.of("sleep", "30");
+        long t0 = System.nanoTime();
+        assertThrows(CliProcess.TimedOut.class, () -> CliProcess.run(sleeper, null, "가".repeat(400_000), 2));
+        assertTrue(System.nanoTime() - t0 < 15_000_000_000L, "시간 제한이 걸리지 않고 프로세스가 끝날 때까지 기다림");
+    }
+
+    @Test
+    void passesLargeInputWhole() throws Exception {
+        List<String> echo = CliProcess.WINDOWS ? List.of("findstr", "^") : List.of("cat");
+        String input = "0123456789abcdef\n".repeat(20_000);
+        CliProcess.Result r = CliProcess.run(echo, null, input, 60);
+        assertTrue(r.ok(), r.stderr());
+        assertEquals(input.trim(), r.stdout().replace("\r", ""));
+    }
 }

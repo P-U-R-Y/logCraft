@@ -329,13 +329,15 @@ document.querySelectorAll('form[data-guard]').forEach((form) => {
         const jobRows = shown.map((j, i) => {
             const active = j.status === 'RUNNING' || j.status === 'QUEUED';
             const cls = j.status === 'FAILED' ? 'bad' : (active ? 'run' : 'ok');
-            const bar = active && j.total > 0 ? '<div class="jobbar"><div style="width:' + j.percent + '%"></div></div>' : '';
+            const steps = active && j.total > 1; // 한 번에 끝나는 일의 0/1 은 멈춘 것처럼 보인다
+            const bar = steps ? '<div class="jobbar"><div style="width:' + j.percent + '%"></div></div>' : '';
             const state = j.status === 'QUEUED' ? '대기 중' : (active ? '진행 중' : (j.status === 'FAILED' ? '실패' : '완료'));
             const link = !active && j.resultUrl ? ' <a style="margin-left:8px" href="' + esc(j.resultUrl) + '">결과 보기</a>' : '';
             const close = active ? '' : ' <button type="button" class="link small" style="margin-left:8px" data-dismiss="' + j.id + '" aria-label="' + esc(j.label) +
                 ' 알림 닫기 (' + (i + 1) + '번째)">닫기</button>';
             return '<div class="job ' + cls + '"><b>' + esc(j.label) + '</b> · ' + state +
-                (j.total > 0 && active ? ' (' + j.done + '/' + j.total + ')' : '') +
+                (steps ? ' (' + j.done + '/' + j.total + ')' : '') +
+                (j.minutes > 0 ? ' · ' + j.minutes + '분째' : '') +
                 ' <span class="muted">' + esc(j.message) + '</span>' + link + close + bar + '</div>';
         });
         if (st) applyStatus(st);

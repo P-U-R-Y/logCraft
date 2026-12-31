@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
@@ -37,6 +38,9 @@ public class JobService {
 
         void step(String message);
 
+        /** 단계는 그대로 두고 지금 하는 일만 바꿔 적는다 */
+        void note(String message);
+
         /** 끝난 뒤 '결과 보기'로 갈 주소 */
         void resultUrl(String url);
     }
@@ -54,6 +58,7 @@ public class JobService {
         public volatile int total;
         public volatile String message = "대기 중";
         public volatile String resultUrl;
+        public volatile OffsetDateTime runningAt;
         public volatile OffsetDateTime finishedAt;
 
         Job(long id, String label) {
@@ -73,12 +78,23 @@ public class JobService {
         }
 
         @Override
+        public void note(String message) {
+            this.message = message;
+        }
+
+        @Override
         public void resultUrl(String url) {
             this.resultUrl = url;
         }
 
         public boolean isActive() {
             return Status.Job.QUEUED.equals(status) || Status.Job.RUNNING.equals(status);
+        }
+
+        /** 돌기 시작한 지 몇 분째인지 (기다리는 중이거나 끝났으면 0) */
+        public long minutes() {
+            OffsetDateTime since = runningAt;
+            return since == null || !Status.Job.RUNNING.equals(status) ? 0 : Duration.between(since, OffsetDateTime.now()).toMinutes();
         }
 
         public int percent() {
@@ -93,8 +109,9 @@ public class JobService {
             while (jobs.size() > KEEP) jobs.removeLast();
         }
         executor.submit(() -> {
-            job.status = Status.Job.RUNNING;
+            job.runningAt = OffsetDateTime.now();
             job.message = "시작";
+            job.status = Status.Job.RUNNING;
             try {
                 String result = work.run(job);
                 job.message = result == null ? "완료" : result;

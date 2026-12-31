@@ -73,12 +73,12 @@ public class DocumentPageController {
         cfg.setDocLang(lang); // 다음에도 같은 언어를 기본으로
         jobs.submit("문서 만들기: " + label + ("ko".equals(lang) ? "" : " (" + Document.LANGUAGES.get(lang) + ")"), p -> {
             p.total(1);
-            Document d = documents.generate(type, focus, from, to, confirmedOnly, highlightOnly, lang);
+            Document d = documents.generate(type, focus, from, to, confirmedOnly, highlightOnly, lang, p::note);
             p.resultUrl("/documents/" + d.id);
             p.step("완료");
             return "'" + d.title + "' 문서를 만들었습니다";
         });
-        ra.addFlashAttribute("ok", "백그라운드에서 문서를 쓰고 있어요 (1분 정도). 끝나면 화면 위쪽에 '결과 보기'가 나타납니다");
+        ra.addFlashAttribute("ok", "백그라운드에서 문서를 쓰고 있어요 (1~2분 정도). 끝나면 화면 위쪽에 '결과 보기'가 나타납니다");
         return "redirect:/documents";
     }
 

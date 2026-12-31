@@ -5,6 +5,7 @@ import dev.logcraft.support.NotFoundException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import dev.logcraft.domain.*;
+import dev.logcraft.llm.LlmException;
 import dev.logcraft.llm.LlmRouter;
 import dev.logcraft.llm.LlmTask;
 import dev.logcraft.mapper.*;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -55,6 +57,12 @@ public class DocumentService {
     /** @param lang 문서를 쓸 언어 (ko / en / ja). 작업 기록은 한국어 그대로 두고 문서만 그 언어로 쓴다 */
     public Document generate(String type, String focus, LocalDate from, LocalDate to,
                              boolean confirmedOnly, boolean highlightOnly, String lang) {
+        return generate(type, focus, from, to, confirmedOnly, highlightOnly, lang, m -> { });
+    }
+
+    /** @param progress 지금 하는 일을 화면에 알리는 곳 */
+    public Document generate(String type, String focus, LocalDate from, LocalDate to,
+                             boolean confirmedOnly, boolean highlightOnly, String lang, Consumer<String> progress) {
         if (lang != null && !lang.isBlank() && !Document.LANGUAGES.containsKey(lang)) {
             throw new IllegalArgumentException("지원하지 않는 언어입니다: " + lang + " (" + String.join(", ", Document.LANGUAGES.keySet()) + ")");
         }
@@ -68,7 +76,15 @@ public class DocumentService {
         }
         String input = buildInput(ws, kind.external(), from, to);
         String system = types.systemPrompt(kind, focus, Document.LANGUAGES.get(code));
-        LlmRouter.Result res = llm.complete(LlmTask.DOCUMENT, system, input);
+        progress.accept("작업 " + ws.size() + "개로 문서를 쓰고 있습니다");
+        LlmRouter.Result res;
+        try {
+            res = llm.complete(LlmTask.DOCUMENT, system, input);
+        } catch (LlmException e) {
+            if (e.getClass() != LlmException.class) throw e; // 한도·연결·설정 문제는 양을 줄여도 풀리지 않는다
+            throw new LlmException(e.getMessage() + " — 작업 " + ws.size()
+                    + "개를 한 번에 썼습니다. 기간을 나누거나 '주요 성과만'을 골라 다시 만들어 보세요", e);
+        }
 
         Document d = new Document();
         d.type = kind.code();

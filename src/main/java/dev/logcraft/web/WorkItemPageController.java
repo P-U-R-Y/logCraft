@@ -70,6 +70,7 @@ public class WorkItemPageController {
             JobService.Progress acc = new JobService.Progress() {
                 public void total(int t) { cur[0] = t; p.total(base[0] + t); }
                 public void step(String m) { p.step(m); }
+                public void note(String m) { p.note(m); }
                 public void resultUrl(String u) { p.resultUrl(u); }
             };
             for (Repo r : repos.listActive()) {
