@@ -230,6 +230,8 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
             pg.goto(base + "/documents/1")
             card = pg.locator("#coverage").inner_text()
             ok("빠진 일 확인", "문서에 있습니다" in card and "커밋" in card and "직접 채울 칸이 1곳" in card, card[:300])
+            ref = pg.locator("#doc-body .ref a").first
+            ok("근거 번호에서 한 일을 바로 봄", "한 일:" in (ref.get_attribute("title") or "") and re.fullmatch(r"/work-items/\d+", ref.get_attribute("href") or ""), ref.get_attribute("title"))
             pg.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
             shown = pg.locator("#doc-body").inner_text()
             pg.click("[data-copy-clean]")
