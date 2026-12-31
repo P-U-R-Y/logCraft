@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -80,11 +81,7 @@ public final class CliProcess {
         }
         CompletableFuture<byte[]> out = readAsync(p.getInputStream());
         CompletableFuture<byte[]> err = readAsync(p.getErrorStream());
-        try (OutputStream os = p.getOutputStream()) {
-            if (stdin != null) os.write(stdin.getBytes(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            // 프로세스가 입력을 받기 전에 끝난 경우: 아래에서 종료 코드와 오류로 판단
-        }
+        writeAsync(p.getOutputStream(), stdin);
         try {
             if (!p.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
                 killTree(p);
@@ -206,6 +203,30 @@ public final class CliProcess {
         return l;
     }
 
+    /**
+     * 입출력 전용 스레드. 끝날 때까지 막혀 있는 일이라, 다른 일과 나눠 쓰는 공용 풀(코어 수만큼)에 맡기면
+     * 여러 명령이 겹칠 때 시작조차 못 할 수 있다
+     */
+    private static final Executor IO = task -> {
+        Thread t = new Thread(task, "cli-io");
+        t.setDaemon(true);
+        t.start();
+    };
+
+    /**
+     * 입력을 따로 넘긴다. 받는 쪽이 읽지 않으면 큰 입력은 파이프가 차서 끝없이 막히는데,
+     * 여기서 기다리면 시간 제한이 시작되지도 않는다. 프로세스가 끝나거나 꺼지면 풀린다
+     */
+    private static void writeAsync(OutputStream os, String stdin) {
+        IO.execute(() -> {
+            try (os) {
+                if (stdin != null) os.write(stdin.getBytes(StandardCharsets.UTF_8));
+            } catch (IOException e) {
+                // 프로세스가 입력을 받기 전에 끝난 경우: 종료 코드와 오류로 판단한다
+            }
+        });
+    }
+
     private static CompletableFuture<byte[]> readAsync(InputStream in) {
         return CompletableFuture.supplyAsync(() -> {
             try (in; ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
@@ -214,6 +235,6 @@ public final class CliProcess {
             } catch (IOException e) {
                 return new byte[0];
             }
-        });
+        }, IO);
     }
 }

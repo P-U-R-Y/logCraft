@@ -85,6 +85,7 @@ public class StatusApiController extends ApiSupport {
             m.put("done", j.done);
             m.put("total", j.total);
             m.put("percent", j.percent());
+            m.put("minutes", j.minutes());
             m.put("message", j.message);
             m.put("resultUrl", j.resultUrl);
             out.add(m);

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Windows 실행 창은 안을 클릭하기만 해도 '선택' 상태가 되고, 풀 때까지 창에 쓰는 동작이 막힌다.
+  로그를 창에 바로 쓰면 로그를 남긴 일(문서 만들기, 분석, 내보내기)이 그 자리에서 함께 멈춘다.
+  그래서 창에는 따로 도는 스레드가 쓰고, 막혀서 줄이 다 차면 창에 쓸 것만 버린다. 파일에는 모두 남는다.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+    <include resource="org/springframework/boot/logging/logback/file-appender.xml"/>
+
+    <appender name="ASYNC_CONSOLE" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>1000</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>true</neverBlock>
+        <appender-ref ref="CONSOLE"/>
+    </appender>
+
+    <!-- 창에만 보일 말 (접근 토큰이 든 주소). 파일에는 남기지 않는다 -->
+    <logger name="logcraft.console" level="INFO" additivity="false">
+        <appender-ref ref="ASYNC_CONSOLE"/>
+    </logger>
+
+    <root level="INFO">
+        <appender-ref ref="FILE"/>
+        <appender-ref ref="ASYNC_CONSOLE"/>
+    </root>
+</configuration>

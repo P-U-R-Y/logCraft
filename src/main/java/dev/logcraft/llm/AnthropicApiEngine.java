@@ -19,6 +19,8 @@ import java.time.Duration;
 @Component
 public class AnthropicApiEngine implements LlmEngine {
 
+    /** 문서는 작업 수만큼 길어진다. 커밋 분석에 맞춘 기본값(4096)으로는 중간에 잘린다 */
+    private static final int DOCUMENT_MAX_TOKENS = 16_000;
     private final AppProperties.Anthropic props;
     private final ObjectMapper om;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
@@ -54,7 +56,7 @@ public class AnthropicApiEngine implements LlmEngine {
         try {
             ObjectNode body = om.createObjectNode();
             body.put("model", modelFor(task));
-            body.put("max_tokens", props.maxTokens());
+            body.put("max_tokens", task == LlmTask.DOCUMENT ? Math.max(props.maxTokens(), DOCUMENT_MAX_TOKENS) : props.maxTokens());
             body.put("system", system);
             ObjectNode msg = body.putArray("messages").addObject();
             msg.put("role", "user");
@@ -82,6 +84,9 @@ public class AnthropicApiEngine implements LlmEngine {
                     u.path("input_tokens").asLong(0), u.path("output_tokens").asLong(0),
                     u.path("cache_creation_input_tokens").asLong(0), u.path("cache_read_input_tokens").asLong(0),
                     null, null));
+            if (task == LlmTask.DOCUMENT && "max_tokens".equals(root.path("stop_reason").asString(""))) {
+                throw new LlmException("답이 길어 중간에서 잘렸습니다");   // 잘린 글을 다 쓴 것처럼 돌려주지 않는다
+            }
             StringBuilder sb = new StringBuilder();
             for (JsonNode c : root.path("content")) {
                 if ("text".equals(c.path("type").asString(""))) sb.append(c.path("text").asString(""));
