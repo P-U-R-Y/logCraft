@@ -160,7 +160,7 @@ public class DemoEngine implements LlmEngine {
             if (works.size() <= 5) {
                 sb.append("\n## 한 일\n");
                 for (Work w : works) sb.append(w.bullet());
-                return sb.toString();
+                return sb.append("\n## 다음 계획\n- [다음 기간에 새로 할 일]\n").toString();
             }
             sb.append("\n## 핵심 성과\n");
             int n = 1;

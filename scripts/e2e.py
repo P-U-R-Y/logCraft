@@ -229,7 +229,7 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
         def _s4b():
             pg.goto(base + "/documents/1")
             card = pg.locator("#coverage").inner_text()
-            ok("빠진 일 확인", "문서에 있습니다" in card and "커밋" in card, card[:200])
+            ok("빠진 일 확인", "문서에 있습니다" in card and "커밋" in card and "직접 채울 칸이 1곳" in card, card[:300])
             pg.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
             shown = pg.locator("#doc-body").inner_text()
             pg.click("[data-copy-clean]")
