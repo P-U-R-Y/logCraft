@@ -116,6 +116,13 @@ class LongDocumentTest {
     }
 
     @Test
+    void blanksToFillInAreFound() {
+        assertThat(DocumentService.blanks("- 응답 [전] → [후]\n- [다음 기간에 새로 할 일]\n- 규모 [ ]건")).containsExactly("[전]", "[후]", "[다음 기간에 새로 할 일]", "[ ]");
+        assertThat(DocumentService.blanks("- [ ] 할 일\n- [x] 한 일\n[링크](https://a.b) ![그림](a.png) [글][1]\n\n[1]: https://a.b")).isEmpty();
+        assertThat(DocumentService.blanks(null)).isEmpty();
+    }
+
+    @Test
     void nothingIsAddedWhenAllWorkIsThere() {
         String all = "# 업무 보고\n- 한 일 (근거: W1, W2)\n- 또 한 일 (근거: W3)";
         when(llm.complete(any(), any(), any())).thenReturn(new LlmRouter.Result(all, "m"));

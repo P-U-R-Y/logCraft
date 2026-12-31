@@ -56,6 +56,8 @@
                         <p class="muted small">'확정한 작업만'·'주요 성과만'으로 뺀 작업과, 문서를 만든 뒤 생긴 작업도 나옵니다.</p>
                     </details>
                 </th:block>
+                <p class="small" th:unless="${#lists.isEmpty(cov.blanks())}">직접 채울 칸이 <b th:text="${#lists.size(cov.blanks())}"></b>곳 있습니다. 내기 전에 아래 '직접 고치기'에서 채우거나 지우세요.
+                    <span class="muted" th:text="${#strings.listJoin(cov.blanks(), ' ')}"></span></p>
                 <p class="small" th:if="${cov.loose().notAnalyzed > 0}">아직 분석하지 않은 커밋 <a th:href="@{/timeline(from=${d.periodFrom},to=${d.periodTo},status='PENDING')}" th:text="${cov.loose().notAnalyzed} + '개'"></a></p>
                 <p class="small" th:if="${cov.loose().notGrouped > 0}">작업으로 묶지 않은 커밋 <a href="/work-items" th:text="${cov.loose().notGrouped} + '개'"></a></p>
                 <p class="small muted" th:if="${cov.loose().minor > 0}">기록할 일이 아니라고 본 커밋 <a th:href="@{/timeline(from=${d.periodFrom},to=${d.periodTo},resumeValue='대상 아님')}" th:text="${cov.loose().minor} + '개'"></a> — 빠진 일이 없는지 한 번 훑어보세요.</p>

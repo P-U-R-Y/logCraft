@@ -26,6 +26,7 @@ public class DocumentService {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
     /** 뒤의 숫자가 너무 길면 작업 번호가 아니다 */
+    private static final Pattern BLANK = Pattern.compile("(?m)(?<![!\\]])(?!(?<=^ {0,8}[-*+] )\\[[ xX]\\])\\[[^\\[\\]\\n]{1,60}\\](?![(\\[:])");
     private static final Pattern WORK_REF = Pattern.compile("(?<![A-Za-z0-9])W(\\d{1,9})(?!\\d)");
 
     private final WorkItemMapper items;
@@ -159,8 +160,9 @@ public class DocumentService {
      * 이 문서의 기간에 한 일 가운데 무엇이 들어가지 않았는지. AI 가 빠뜨려도 문장만 읽어서는 알 수 없으므로 세어서 보여 준다.
      * @param total   기간 안의 작업 수
      * @param omitted 문서에 근거로 나오지 않은 작업 (문서를 만든 뒤 생긴 작업도 포함)
+     * @param blanks  입력에 근거가 없어 [전], [다음 기간에 새로 할 일]처럼 비워 둔 칸
      */
-    public record Coverage(int total, List<WorkItem> omitted, LooseCommits loose) {
+    public record Coverage(int total, List<WorkItem> omitted, LooseCommits loose, List<String> blanks) {
         public int included() {
             return total - omitted.size();
         }
@@ -170,7 +172,14 @@ public class DocumentService {
         Set<Long> used = new HashSet<>(docs.sourceIds(d.id));
         List<WorkItem> all = items.findInPeriod(d.periodFrom, d.periodTo, false, false);
         return new Coverage(all.size(), all.stream().filter(w -> !used.contains(w.id)).toList(),
-                commits.countLoose(d.periodFrom, d.periodTo));
+                commits.countLoose(d.periodFrom, d.periodTo), blanks(d.contentMd));
+    }
+
+    /** 대괄호로 남은 칸. 링크([글](주소))와 할 일 목록의 체크 칸(- [ ])은 뺀다 */
+    static List<String> blanks(String md) {
+        List<String> out = new ArrayList<>();
+        if (md != null) BLANK.matcher(md).results().forEach(m -> out.add(m.group()));
+        return out;
     }
 
     /** 근거 작업 번호 (지워진 작업 번호도 그대로) */
