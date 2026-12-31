@@ -17,6 +17,7 @@ import dev.logcraft.mapper.UsageMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -43,6 +44,7 @@ class AnalysisRetryTest {
     final UsageMapper usageStore = mock(UsageMapper.class);
     String failure = OFFLINE;
     int calls;
+    String answer = "{\"summary\":\"요약\",\"type\":\"기능\",\"resume_value\":\"상\"}";
     AnalysisService analysis;
 
     @BeforeEach
@@ -57,7 +59,7 @@ class AnalysisRetryTest {
             public String complete(LlmTask task, String system, String user) {
                 calls++;
                 if (failure != null) throw new LlmException(failure);
-                return "{\"summary\":\"요약\",\"type\":\"기능\",\"resume_value\":\"상\"}";
+                return answer;
             }
 
             @Override
@@ -110,6 +112,20 @@ class AnalysisRetryTest {
         verify(effects, org.mockito.Mockito.atLeastOnce()).closeOutage(false);
         assertThat(analysis.waitingForNetworkUntil()).isNull();
         assertThat(analysis.processPending()).isEqualTo(2);
+    }
+
+    /** 라이브러리 버전만 올린 커밋을 AI 가 '대상 아님'으로 보면 보고서에서 통째로 빠진다 */
+    @ParameterizedTest
+    @CsvSource({"CVE-2026-134841 JDBC 드라이버 취약점 패치, 중", "드라이버 42.5.2 -> 42.7.15 (보안패치), 중", "fix vulnerabilities in deps, 중",
+            "chore: 버전 1.4.2 로 올림, 대상 아님", "문구 띄어쓰기 수정, 대상 아님"})
+    void 취약점_조치는_대상_아님으로_버리지_않는다(String message, String expected) {
+        failure = null;
+        answer = "{\"summary\":\"요약\",\"type\":\"설정\",\"resume_value\":\"대상 아님\"}";
+        CommitLog c = commit("c3");
+        c.message = message;
+        when(commits.findPending(anyInt(), anyInt())).thenReturn(List.of(c));
+        assertThat(analysis.processPending()).isEqualTo(1);
+        assertThat(c.resumeValue).isEqualTo(expected);
     }
 
     @Test

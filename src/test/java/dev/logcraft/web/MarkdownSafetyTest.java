@@ -38,6 +38,18 @@ class MarkdownSafetyTest {
         assertTrue(html.contains("href=\"mailto:a@b.c\""), html);
     }
 
+    /** 제출할 때 빼야 하는 근거 번호만 표시하고, 비슷하게 생긴 다른 괄호는 두어야 한다 */
+    @Test
+    void sourceNumbersAreMarkedInAnyLanguage() {
+        String html = md.document("- 연동 (근거: W12, W15)\n- API (Source: W3)\n- 連携 (根拠：W7、W8)\n\n| 항목 | 현황 |\n|---|---|\n| 이관 | 진행 중 (근거: W9) |");
+        assertEquals(4, html.split("<span class=\"ref\">", -1).length - 1, html);
+        assertTrue(html.contains("연동<span class=\"ref\"> (근거: W12, W15)</span>"), html);
+        String other = md.document("WAS (포트: 8080), 심각도 (CVE-2026-1: 높음), (W12), W12 배포, <b>(근거: W1)</b>");
+        assertEquals(1, other.split("class=\"ref\"", -1).length - 1, other);
+        assertTrue(other.contains("&lt;b&gt;"), other);
+        assertEquals("", md.document(null));
+    }
+
     @Test
     void normalMarkdownStillRenders() {
         String html = md.html("# 제목\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n[링크](https://example.com)");

@@ -108,6 +108,21 @@ class LongDocumentTest {
     }
 
     @Test
+    void reportNeverLeavesWorkOut() {
+        when(llm.complete(any(), any(), any())).thenReturn(new LlmRouter.Result("# 업무 보고\n\n## 핵심 성과\n- 한 일 (근거: W1, W2)\n\n## 별첨. 상세 내역\n- 그 밖 (근거: W3)", "m"));
+        Document d = generate(6);
+        assertThat(d.contentMd).startsWith("# 업무 보고").endsWith("### 그 밖의 작업\n- 작업 4 (근거: W4)\n- 작업 5 (근거: W5)\n- 작업 6 (근거: W6)");
+        for (long id = 1; id <= 6; id++) verify(docs).insertSource(1L, id);
+    }
+
+    @Test
+    void nothingIsAddedWhenAllWorkIsThere() {
+        String all = "# 업무 보고\n- 한 일 (근거: W1, W2)\n- 또 한 일 (근거: W3)";
+        when(llm.complete(any(), any(), any())).thenReturn(new LlmRouter.Result(all, "m"));
+        assertThat(generate(3).contentMd).isEqualTo(all);
+    }
+
+    @Test
     void failureSaysHowToMakeItSmaller() {
         when(llm.complete(any(), any(), any())).thenThrow(new LlmException("claude 응답 시간 초과 (300초)"));
         assertThatThrownBy(() -> generate(300)).isInstanceOf(LlmException.class)

@@ -197,6 +197,33 @@ document.querySelectorAll('[data-copy]').forEach((b) => {
     });
 });
 
+// 제출용으로 복사: 근거 번호를 빼고 서식(제목·굵게·표)을 함께 넣는다. 서식을 못 넣는 브라우저에서는 글만
+document.querySelectorAll('[data-copy-clean]').forEach((b) => {
+    b.addEventListener('click', async () => {
+        const body = document.getElementById(b.getAttribute('data-copy-clean')).cloneNode(true);
+        body.querySelectorAll('.ref').forEach((r) => r.remove());
+        // 붙여 넣는 쪽에는 이 화면의 스타일이 없다: 표에 선이 보이게
+        body.querySelectorAll('table').forEach((t) => { t.border = '1'; t.style.borderCollapse = 'collapse'; });
+        const probe = document.createElement('div');   // innerText 는 화면에 붙어 있어야 줄을 나눈다
+        probe.style.cssText = 'position:fixed;left:-9999px;width:800px';
+        probe.append(body);
+        document.body.append(probe);
+        const text = body.innerText.trim();
+        probe.remove();
+        try {
+            await navigator.clipboard.write([new ClipboardItem({
+                'text/html': new Blob([body.innerHTML], { type: 'text/html' }),
+                'text/plain': new Blob([text], { type: 'text/plain' }),
+            })]);
+        } catch (e) {
+            await navigator.clipboard.writeText(text);
+        }
+        const t = b.textContent;
+        b.textContent = '복사했어요';
+        setTimeout(() => (b.textContent = t), 1500);
+    });
+});
+
 // 체크박스는 form 속성으로 다른 곳의 폼에 붙을 수 있어, 폼 안쪽이 아니라 form.elements 에서 찾는다
 function boxesOf(form, name) {
     return [...form.elements].filter((c) => c.type === 'checkbox' && c.name === name);

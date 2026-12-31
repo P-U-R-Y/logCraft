@@ -60,6 +60,7 @@ class WebFlowTest {
     }
 
     @Autowired MockMvc mvc;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired RuntimeConfig cfg;
     @Autowired SettingsMapper settings;
     @Autowired UsageMapper usageStore;
@@ -520,6 +521,21 @@ class WebFlowTest {
             } finally {
                 docs.setExportable(doc, false);
             }
+        }
+
+        /** AI 가 작업을 빠뜨려도 문장만 읽어서는 알 수 없다: 세어서 보여 준다 */
+        @Test
+        void showsWhatTheDocumentLeavesOut() throws Exception {
+            dev.logcraft.domain.Document d = docs.findAll().get(0);
+            List<Long> all = items.findInPeriod(d.periodFrom, d.periodTo, false, false).stream().map(w -> w.id).toList();
+            assertTrue(all.size() >= 2);
+            jdbc.update("DELETE FROM document_source WHERE document_id = ?", d.id);
+            all.forEach(w -> docs.insertSource(d.id, w));
+            mvc.perform(get("/documents/" + d.id)).andExpect(content().string(allOf(containsString("빠진 일 확인"), containsString("<b>모두</b> 문서에"),
+                    not(containsString("문서에 없는 작업")))));
+            jdbc.update("DELETE FROM document_source WHERE document_id = ? AND work_item_id = ?", d.id, all.get(0));
+            mvc.perform(get("/documents/" + d.id)).andExpect(content().string(allOf(containsString("문서에 없는 작업 1개"),
+                    containsString(items.find(all.get(0)).title), containsString("기록할 일이 아니라고 본 커밋"))));
         }
 
         @Test

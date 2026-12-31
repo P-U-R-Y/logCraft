@@ -153,6 +153,26 @@ public class DemoEngine implements LlmEngine {
             }
             return sb.toString();
         }
+        if (system.contains("'## 핵심 성과'")) { // 기간 업무 보고
+            List<Work> top = works.stream().filter(w -> w.highlight).limit(5).toList();
+            sb.append("## 요약\n- 이 기간의 작업 ").append(works.size()).append("개를 정리했습니다.\n");
+            for (Work w : top) sb.append("- ").append(w.title).append(" (근거: W").append(w.id).append(")\n");
+            if (works.size() <= 5) {
+                sb.append("\n## 한 일\n");
+                for (Work w : works) sb.append(w.bullet());
+                return sb.toString();
+            }
+            sb.append("\n## 핵심 성과\n");
+            int n = 1;
+            for (Work w : top) {
+                sb.append("\n### ").append(n++).append(". ").append(w.title).append("\n\n");
+                if (w.solution != null) sb.append("- **한 일:** ").append(w.solution).append(" (근거: W").append(w.id).append(")\n");
+                if (w.result != null) sb.append("- **달라진 점:** ").append(w.result).append(" (근거: W").append(w.id).append(")\n");
+            }
+            sb.append("\n## 다음 계획\n- [다음 기간에 새로 할 일]\n\n## 별첨. 상세 내역\n");
+            for (Work w : works) if (!top.contains(w)) sb.append(w.bullet());
+            return sb.toString();
+        }
         List<Work> main = works.stream().filter(w -> w.highlight).toList();
         List<Work> rest = works.stream().filter(w -> !w.highlight).toList();
         sb.append("## 주요 작업\n");

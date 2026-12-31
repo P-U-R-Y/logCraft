@@ -226,6 +226,23 @@ def run_checks(base: str, export_dir: Path, remote: Path | None, token: str):
             ok("문서 만들기(English)", wait_until(written, 40, every=1))
         step("문서 만들기(English)", _s4)
 
+        def _s4b():
+            pg.goto(base + "/documents/1")
+            card = pg.locator("#coverage").inner_text()
+            ok("빠진 일 확인", "문서에 있습니다" in card and "커밋" in card, card[:200])
+            pg.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
+            shown = pg.locator("#doc-body").inner_text()
+            pg.click("[data-copy-clean]")
+            wait_until(lambda: pg.locator("[data-copy-clean]").inner_text() == "복사했어요", 5)
+            html, text = pg.evaluate("""async () => { const [i] = await navigator.clipboard.read();
+                return [await (await i.getType('text/html')).text(), await (await i.getType('text/plain')).text()]; }""")
+            ok("제출용으로 복사: 근거 번호는 빼고 서식은 그대로", re.search(r"W\d", shown) and not re.search(r"W\d", html + text)
+               and "<h2>" in html and "근거" not in text and "\n" in text, text[:200])
+            pg.emulate_media(media="print")
+            ok("인쇄에도 근거 번호가 없음", not re.search(r"W\d", pg.locator("#doc-body").inner_text()))
+            pg.emulate_media(media="screen")
+        step("빠진 일 확인·제출용으로 복사", _s4b)
+
         def _s5():
             pg.goto(base + "/documents/1")
             pg.select_option("#tr-lang", "ja")
