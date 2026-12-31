@@ -97,6 +97,18 @@ class ScanCompletenessTest extends ScanFixture {
     }
 
     @Test
+    @DisplayName("라이브러리 파일만 바꾼 커밋도 분석하고, 바뀐 파일이 없는 커밋만 넘긴다")
+    void libraryOnlyCommits() throws Exception {
+        String jar = commit("chore: driver 42.7.15", "driver.jar"), lock = commit("chore: audit", "package-lock.json");
+        git("commit", "-q", "--allow-empty", "-m", "trigger ci");
+        String empty = git("rev-parse", "HEAD").trim();
+        scan.scan(repoId);
+        assertThat(status(jar)).endsWith("/PENDING/null");
+        assertThat(status(lock)).endsWith("/PENDING/null");
+        assertThat(status(empty)).endsWith("/SKIPPED/null");
+    }
+
+    @Test
     @DisplayName("같은 시각의 커밋이 많아도 쪽을 넘기며 모두 한 번씩 보인다")
     void pagesShowEveryCommitOnce() {
         JdbcTemplate db = new JdbcTemplate(ds);

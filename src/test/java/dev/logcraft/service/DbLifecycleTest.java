@@ -107,6 +107,27 @@ class DbLifecycleTest {
     }
 
     @Test
+    void 놓쳤을_만한_커밋만_다시_분석한다(@TempDir Path tmp) {
+        DriverManagerDataSource ds = ds(tmp.resolve("db").resolve("logcraft"));
+        flyway(ds, "9").migrate();
+        JdbcTemplate jdbc = new JdbcTemplate(ds);
+        jdbc.update("INSERT INTO repository (id, name, local_path, export_name) VALUES (1, 'shop', '/w/shop', 'shop')");
+        String c = "INSERT INTO commit_log (hash, repository_id, committed_at, message, files, summary_status, resume_value, error_message) VALUES (?, 1, DATEADD(MONTH, ?, CURRENT_TIMESTAMP), ?, ?, ?, ?, ?)";
+        String jar = "[{\"path\":\"a.jar\"}]";
+        jdbc.update(c, "jar", -1, "driver", jar, "SKIPPED", null, null);
+        jdbc.update(c, "jar-old", -14, "driver", jar, "SKIPPED", null, null);
+        jdbc.update(c, "empty", -1, "ci", "[]", "SKIPPED", null, null);
+        jdbc.update(c, "by-date", -1, "x", jar, "SKIPPED", null, "건너뜀: 날짜 기준");
+        jdbc.update(c, "cve", -1, "bump: cve-2026-1234", jar, "DONE", "대상 아님", null);
+        jdbc.update(c, "typo", -1, "오타", jar, "DONE", "대상 아님", null);
+        jdbc.update(c, "feature", -1, "CVE-2026-1234 대응", jar, "DONE", "상", null);
+
+        flyway(ds, null).migrate();
+        assertThat(jdbc.queryForList("SELECT hash FROM commit_log WHERE summary_status = 'PENDING' ORDER BY hash", String.class)).containsExactly("cve", "jar");
+        close(jdbc);
+    }
+
+    @Test
     void 한_번도_내보내지_않았으면_모두_꺼져_있다(@TempDir Path tmp) {
         DriverManagerDataSource ds = ds(tmp.resolve("db").resolve("logcraft"));
         flyway(ds, "5").migrate();

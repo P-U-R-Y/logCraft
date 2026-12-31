@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 
 /** 커밋 메시지와 diff를 LLM으로 분석해 요약·중요도·성과 문장 초안을 만든다. diff 원문은 저장하지 않는다. */
 @Service
@@ -172,6 +173,8 @@ public class AnalysisService {
             c.category = clip(JsonExtractor.textOrNull(j, "type"), 30); // DB 칸 크기를 넘는 LLM 답이 실패로 이어지지 않게
             c.resumeValue = normalizeValue(JsonExtractor.textOrNull(j, "resume_value"));
             c.techTags = arrayOrEmpty(j.get("tech"));
+            // 버전만 올린 것처럼 보여도 취약점 조치는 꼭 남긴다. AI 의 판단에만 맡기지 않는다
+            if ("대상 아님".equals(c.resumeValue) && SECURITY_FIX.matcher(c.message).find()) c.resumeValue = "중";
             boolean notTarget = "대상 아님".equals(c.resumeValue);
             c.missing = notTarget ? "[]" : arrayOrEmpty(j.get("missing"));
             c.draft = notTarget ? null : JsonExtractor.textOrNull(j, "draft");
@@ -200,6 +203,9 @@ public class AnalysisService {
             return false;
         }
     }
+
+    /** 커밋 메시지에 보안 취약점 조치라고 적혀 있는지 */
+    private static final Pattern SECURITY_FIX = Pattern.compile("(?i)\\bCVE-\\d{4}-\\d{4,}|취약점|vulnerabilit(?:y|ies)|보안 ?패치|security (?:patch|fix)");
 
     private String buildInput(Repo repo, CommitLog c, String diff) throws Exception {
         StringBuilder sb = new StringBuilder();
